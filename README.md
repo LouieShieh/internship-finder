@@ -256,11 +256,12 @@ list's URL is set per cycle in `internship_finder/sources.py`, or you can overri
 列表在运行时下载，本仓库不转发这些数据，它们归各自的维护者所有。换年份用 `--year 2028`：前三个列表每年按固定规则命名，自动列表的地址按招聘季写在 `internship_finder/sources.py` 里，也可以用 `[search] source_urls` 覆盖。
 
 **Etiquette.** The tool only reads public lists and the public posting APIs that job sites provide for
-career pages. It identifies itself with a `User-Agent` of `internship-finder/<version>`. It doesn't log in
-anywhere, doesn't scrape LinkedIn or Indeed (their terms forbid it), and caches what it can (short links,
+career pages. It identifies itself with a `User-Agent` of `internship-finder/<version>`. It spaces out its
+requests to each site, waits when a site says it is busy, and stops asking a site that turns scripts away. It
+doesn't log in anywhere, doesn't scrape LinkedIn or Indeed (their terms forbid it), and caches what it can (short links,
 H-1B files).
 
-**使用规范。** 程序只读公开列表，以及招聘系统为招聘页面提供的公开职位接口。请求时如实标明身份，`User-Agent` 为 `internship-finder/<版本号>`。它不登录任何网站，不爬 LinkedIn 或 Indeed（它们的条款禁止爬取），能缓存的都会缓存（短链接、H-1B 文件）。
+**使用规范。** 程序只读公开列表，以及招聘系统为招聘页面提供的公开职位接口。请求时如实标明身份，`User-Agent` 为 `internship-finder/<版本号>`。对同一个网站的请求会隔开时间，网站说忙就等一等，网站拒绝脚本就不再去问。它不登录任何网站，不爬 LinkedIn 或 Indeed（它们的条款禁止爬取），能缓存的都会缓存（短链接、H-1B 文件）。
 
 ## Exclusion list / 排除表
 
@@ -291,6 +292,7 @@ python3 -m unittest discover -s tests -v    # offline; about 60 tests / 离线�
 | `filters.py` | Tech-title, underclass-program and exclusion-list rules<br>技术岗判断、低年级项目识别、排除表规则 |
 | `places.py` | Tell US locations from foreign and unclear ones<br>判断地点在美国、在国外还是不清楚 |
 | `normalize.py` | Company keys, title tokens<br>公司名归一化、职位名关键词 |
+| `net.py` | HTTP requests: certificates, pacing per site, retries<br>网络请求：证书、按网站控制间隔、重试 |
 | `links.py` | Job-site link patterns (posting ID + company account), short-link resolution with cache<br>招聘系统链接规则（职位 ID + 公司账号），带缓存的短链接还原 |
 | `applied.py` | Read your CSV/XLSX (standard-library XLSX reader) and match roles against it<br>读你的 CSV/XLSX（用标准库实现的 XLSX 读取），判断岗位是否已投 |
 | `pipeline.py` | Filter → merge → compare with applications → H-1B → sort (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B → 排序（都是纯函数） |
