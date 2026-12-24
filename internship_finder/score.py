@@ -177,7 +177,9 @@ def score(role, today, profile=None, posting=None, check=None):
         add(5, "list says it sponsors")
     if role.h1b:
         add(min(6, 1 + round(2 * math.log10(role.h1b))), f"H-1B approvals {role.h1b}")
-    if not role.season_known and not (check and any(s.startswith("summer") for s in check.seasons)):
+    if role.other_season:
+        add(-8, f"a list says {role.other_season}")
+    elif not role.season_known and not (check and check.summer):
         add(-6, "season not stated")
     if role.place == "unknown":
         add(-4, "location unclear")

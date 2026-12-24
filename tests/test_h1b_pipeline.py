@@ -6,8 +6,9 @@ from pathlib import Path
 from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.pipeline import (LIMIT_REACHED, Role, add_h1b, compare_with_applied, keep, limit_for, merge,
-                                        refusal_history)
+from internship_finder.jd import JDCheck
+from internship_finder.pipeline import (LIMIT_REACHED, OTHER_SEASON, Role, add_h1b, compare_with_applied, keep,
+                                        keep_summer, limit_for, merge, refusal_history)
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -127,6 +128,22 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(roles[0].sources, {"Simplify", "vansh", "Speedy"})
         self.assertEqual(roles[0].posted, date(2026, 11, 17))
         self.assertEqual(roles[0].sponsorship, {"offers"})
+
+    def test_a_role_filed_under_another_season(self):
+        winter = listing(title="Backend Intern", url="https://boards.greenhouse.io/acme/jobs/7")
+        same_title = listing(url="https://boards.greenhouse.io/acme/jobs/8")
+        same_link = listing(source="vansh")
+        for row in (winter, same_title, same_link):
+            row.season_known, row.other_season = False, "Winter 2027"
+        roles = merge([winter, same_title, same_link, listing()], {})
+        self.assertEqual([(r.title, r.other_season) for r in roles],
+                         [("Software Engineer Intern", ""), ("Backend Intern", "Winter 2027"),
+                          ("Software Engineer Intern", "Winter 2027")])
+        self.assertEqual(roles[0].sources, {"Simplify", "vansh"})
+        # Only a posting that says summer brings one back; an unread one stays out.
+        checks = {winter.url: JDCheck(summer=True), same_title.url: JDCheck("blocked", summer=True)}
+        self.assertEqual([r.url for r in keep_summer(roles, checks)], [listing().url, winter.url])
+        self.assertEqual(roles[2].hidden, OTHER_SEASON)
 
     def test_compare_with_applied(self):
         roles = merge([listing(), listing(title="Data Intern", url="https://boards.greenhouse.io/acme/jobs/2"),

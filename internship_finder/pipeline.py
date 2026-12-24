@@ -26,6 +26,7 @@ class Role:
     grade: int = 0             # filters.STRONG, LIKELY or POSSIBLE
     place: str = "us"          # "us", or "unknown" when the lists don't say
     season_known: bool = False
+    other_season: str = ""     # what the lists say instead of this summer, e.g. "Winter 2027"
     refusals: tuple = (0, 0)   # (postings of this company that a list marks as closed to F-1, all its postings)
     applied_at_company: int = 0
     hidden: str = ""           # why it was left off the shortlist
@@ -44,6 +45,7 @@ class Role:
 
 
 LIMIT_REACHED = "company limit reached"
+OTHER_SEASON = "list gives another season, and the posting doesn't say summer"
 TOO_OLD = "posted more than {days} days ago"
 
 
@@ -80,15 +82,20 @@ def refusal_history(listings):
 
 
 def merge(listings, links):
-    """Combine rows that describe the same job: same company and title words, or the same posting link."""
+    """Combine rows that describe the same job: same company and title words, or the same posting link.
+
+    Rows filed under another season come last and only join a summer role through the same link: a winter opening
+    often has the same title as the summer one.
+    """
     roles, by_name, by_posting = [], {}, {}
-    for item in listings:
+    for item in sorted(listings, key=lambda row: bool(row.other_season)):
         url = links.get(item.url, item.url)
-        name_key = (company_key(item.company), " ".join(sorted(title_tokens(item.title, item.locations))))
+        name_key = (company_key(item.company), " ".join(sorted(title_tokens(item.title, item.locations))),
+                    bool(item.other_season))
         posting, _ = posting_keys(url)
-        role = by_name.get(name_key) or (by_posting.get(posting) if posting else None)
+        role = (by_posting.get(posting) if posting else None) or by_name.get(name_key)
         if role is None:
-            role = Role(company=item.company, title=item.title, posted=item.posted)
+            role = Role(company=item.company, title=item.title, posted=item.posted, other_season=item.other_season)
             roles.append(role)
         role.locations.update(loc for loc in item.locations if loc)
         role.urls.add(url)
@@ -108,6 +115,21 @@ def merge(listings, links):
         role.place = where(role.locations)
         role.underclass = is_underclass_program(role.title)
     return roles
+
+
+def keep_summer(roles, checks):
+    """Drop the roles a list files under another season, unless their own posting says summer.
+
+    checks is {url: jd.JDCheck}. A posting that couldn't be read doesn't count as proof.
+    """
+    kept = []
+    for role in roles:
+        check = checks.get(role.url)
+        if role.other_season and not (check and check.readable and check.summer):
+            role.hidden = OTHER_SEASON
+        else:
+            kept.append(role)
+    return kept
 
 
 def limit_for(company, limits, default):

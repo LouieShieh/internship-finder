@@ -80,6 +80,15 @@ MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?\s*(20[2-3]\d)\b"
 OR_LATER = re.compile(r"(20[2-3]\d)\s*(or|and)\s*(later|after|beyond)", re.I)
 SEASON_YEAR = re.compile(r"\b(spring|summer|fall|autumn|winter)(?: semester| term| intern\w*| of|,)?\s*(20[2-3]\d)|"
                          r"\b(20[2-3]\d)\s*(spring|summer|fall|autumn|winter)", re.I)
+# "Start date: January 2027", "to begin in Q1 2027", "from February - June 2027"
+OTHER_START = re.compile(
+    r"\b(start(s|ing)?( date)?|begin(s|ning)?|commenc\w+|internship dates|dates of (the )?internship)\b[^.;]{0,45}?"
+    r"\b(jan|feb|mar|sep|oct|nov|dec|q1|q4)(uary|ruary|ch|t|tember|ober|ember)?\b\.?[^.;]{0,20}?20[2-3]\d|"
+    r"\bfrom (early |mid[- ]|late )?(january|february|march|september|october)\b[^.;]{0,25}20[2-3]\d", re.I)
+NOT_THE_JOB = re.compile(
+    r"(appl(y|ication)|interview|recruit|posting|posted|review|offers?|hiring|deadline)[^.;]{0,60}", re.I)
+SUMMER = re.compile(r"\bsummer\b|\b(10|11|12|ten|eleven|twelve)(\s*(-|–|to|or)\s*\d\d)?[\s-]*weeks?\b[^.;]{0,20}\bintern|"
+                    r"\bintern\w*\b[^.;]{0,30}\b(10|11|12|ten|eleven|twelve)[\s-]*weeks?\b", re.I)
 
 
 @dataclass
@@ -90,6 +99,7 @@ class JDCheck:
     grad_mismatch: bool = False                     # those years don't include your graduation date
     grad_fit: bool = False                          # they do
     seasons: list = field(default_factory=list)     # ["summer 2027"]
+    summer: bool = False                            # it says it is a summer job, or is as long as one
 
     @property
     def readable(self):
@@ -165,10 +175,17 @@ def scan(text, window=None, year=None):
     result.grad_fit = bool(window and result.grad_years and not result.grad_mismatch)
 
     # The season is read outside the graduation sentences ("graduating Spring 2028" isn't when the job is).
-    found = {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(GRAD.sub(" ", text))}
+    rest = GRAD.sub(" ", text)
+    found = {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(rest)}
     result.seasons = sorted(found)
-    if year and found and f"summer {year}" not in found and not any(s.startswith("summer") for s in found):
+    if year and found and not any(season.startswith("summer") for season in found):
         result.flags.append((SEASON, ", ".join(result.seasons)))
+    elif year and not re.search(r"\bsummer\b", rest, re.I):
+        start = _first_match(OTHER_START, NOT_THE_JOB, rest)
+        if start:
+            result.flags.append((SEASON, start))
+    another_year = any(season.startswith("summer") for season in found) and f"summer {year}" not in found
+    result.summer = SEASON not in result.labels and not another_year and bool(SUMMER.search(rest))
     return result
 
 

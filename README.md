@@ -65,9 +65,10 @@ International students applying for internships run into the same problems again
    **收集**：从四个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
 2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "no
    sponsorship" or "citizens only", and companies on an exclusion list. When a list gives no clear
-   location or season, the role is kept and marked instead of dropped.
+   location or season, the role is kept and marked instead of dropped. A role filed under another season comes
+   back only if its own posting says summer.
 
-   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标了"不担保"或"仅限公民"的岗位，以及排除表里的公司，都会去掉。
+   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"或"仅限公民"的岗位，以及排除表里的公司，都会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to
    the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first.
 
@@ -174,7 +175,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `citizenship/clearance` | "must be a U.S. citizen", "ability to obtain a security clearance"<br>公民身份 / 安全许可：必须是美国公民、能拿到安全许可 |
 | `U.S. person/export control` | "U.S. person", ITAR, export licenses. These matter for some nationalities, so read the wording<br>U.S. Person / 出口管制：U.S. person、ITAR、出口许可。对部分国籍有影响，要读原文 |
 | `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
-| `season` | The posting names only other seasons, for example "Fall 2027"<br>季节不对：正文只写了别的季节，比如 "Fall 2027" |
+| `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |
 | graduation years | Years mentioned near "graduating" / "class of". With `--grad-window`, a ⚠ means the posting's range leaves you out, for example "graduating by June 2028" when you graduate in December 2028<br>毕业年份："graduating" / "class of" 附近出现的年份。设置了 `--grad-window` 时，⚠ 表示岗位要求的毕业时间不包括你，比如岗位写 "graduating by June 2028"，而你 2028 年 12 月毕业 |

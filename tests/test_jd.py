@@ -70,6 +70,20 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(scan(BODY + "Summer 2027 or Fall 2027.", year=2027).flags, [])
         self.assertEqual(scan(BODY + "Graduating Spring 2029.", year=2027).flags, [])
 
+    def test_start_dates_outside_the_summer(self):
+        for text in ("Start Date: January 2027.", "The internship will begin in mid January 2027.",
+                     "Full time and in person, from February - June 2027."):
+            self.assertEqual([label for label, _ in scan(BODY + text, year=2027).flags], [jd.SEASON], text)
+        for text in ("Interviews begin in January 2027.", "Summer internship. Orientation begins in March 2027.",
+                     "Applications start in October 2026."):
+            self.assertEqual(scan(BODY + text, year=2027).flags, [], text)
+
+    def test_proof_of_a_summer_job(self):
+        for text in ("Join us this summer!", "A 12-week internship in New York.", "Summer 2027 or Fall 2027."):
+            self.assertTrue(scan(BODY + text, year=2027).summer, text)
+        for text in ("", "Start Date: January 2027.", "Twelve weeks of parental leave.", "Summer 2026 internship."):
+            self.assertFalse(scan(BODY + text, year=2027).summer, text)
+
 
 class GraduationTest(unittest.TestCase):
     def check(self, text, window=WINDOW):

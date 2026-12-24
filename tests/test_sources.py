@@ -19,7 +19,6 @@ class SimplifyTest(unittest.TestCase):
         items = [
             item(terms=["Summer 2027"], degrees=["Bachelor's"]),
             item(terms=["Summer 2027"], degrees=[]),
-            item(terms=["Summer 2026"]),
             item(terms=["Summer 2027"], degrees=["PhD"]),
             item(terms=["Summer 2027"], category="Hardware"),
             item(terms=["Summer 2027"], active=False),
@@ -31,7 +30,8 @@ class SimplifyTest(unittest.TestCase):
 
     def test_unstated_season_is_kept_and_marked(self):
         rows = parse_simplify([item(terms=["N/A"]), item(terms=["Fall 2027"]), item(terms=["Summer 2027"])], 2027)
-        self.assertEqual([r.season_known for r in rows], [False, True])
+        self.assertEqual([(r.season_known, r.other_season) for r in rows],
+                         [(False, ""), (False, "Fall 2027"), (True, "")])
 
     def test_sponsorship_markers(self):
         rows = parse_simplify([item(terms=["Summer 2027"], sponsorship="Does Not Offer Sponsorship"),
@@ -41,10 +41,11 @@ class SimplifyTest(unittest.TestCase):
 
 
 class VanshTest(unittest.TestCase):
-    def test_summer_only(self):
+    def test_seasons_and_sponsorship(self):
         rows = parse_vansh([item(season="Summer"), item(season="Fall"),
                             item(season="Summer", sponsorship="U.S. Citizenship is Required")], 2027)
-        self.assertEqual([r.sponsorship for r in rows], ["", "citizens-only"])
+        self.assertEqual([(r.other_season, r.sponsorship) for r in rows],
+                         [("", ""), ("Fall", ""), ("", "citizens-only")])
 
 
 class SpeedyApplyTest(unittest.TestCase):

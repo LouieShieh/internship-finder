@@ -45,7 +45,8 @@ class Listing:
     salary: str = ""
     category: str = ""     # the list's own label, e.g. "Software"; a hint for vague titles
     skills: tuple = ()     # skills the list found in the posting
-    season_known: bool = True  # False when the list doesn't say which season the role is for
+    season_known: bool = True  # False when the list doesn't say the role is for the summer you want
+    other_season: str = ""     # the season the list gives instead, e.g. "Winter 2027"
 
 
 def _epoch_date(value):
@@ -58,16 +59,17 @@ def _epoch_date(value):
 def parse_simplify(items, year):
     """SimplifyJobs listings.json: open roles for Summer <year> that accept bachelor's students.
 
-    Roles filed under "N/A" are kept with season_known=False. Categories are passed on rather than filtered:
-    "Hardware" and "Product" also hold software jobs, and the title filter tells them apart.
+    Roles filed under "N/A" or another season are kept with season_known=False: the lists guess the season, and
+    some summer roles end up under "Winter". The posting decides later (pipeline.keep_summer). Categories are
+    passed on rather than filtered: "Hardware" and "Product" also hold software jobs, and the title filter tells
+    them apart.
     """
     rows = []
     for item in items:
         if not (item.get("active") and item.get("is_visible")):
             continue
         terms = [term for term in item.get("terms") or [] if term != "N/A"]
-        if terms and f"Summer {year}" not in terms:
-            continue
+        known = f"Summer {year}" in terms
         degrees = item.get("degrees") or []
         if degrees and "Bachelor's" not in degrees:
             continue
@@ -75,23 +77,24 @@ def parse_simplify(items, year):
             company=item["company_name"], title=item["title"], locations=item.get("locations") or [],
             url=item.get("url", ""), posted=_epoch_date(item.get("date_posted")), source="Simplify",
             sponsorship=SPONSORSHIP.get(item.get("sponsorship", ""), ""),
-            category=item.get("category") or "", season_known=bool(terms),
+            category=item.get("category") or "", season_known=known,
+            other_season="" if known else ", ".join(terms),
         ))
     return rows
 
 
 def parse_vansh(items, year):
-    """vanshb03 listings.json: the repository is per year, so only the season is checked."""
+    """vanshb03 listings.json: the repository is per year, so rows only name the season."""
     rows = []
     for item in items:
         if not (item.get("active") and item.get("is_visible")):
             continue
-        if item.get("season") != "Summer":
-            continue
+        season = item.get("season") or ""
         rows.append(Listing(
             company=item["company_name"], title=item["title"], locations=item.get("locations") or [],
             url=item.get("url", ""), posted=_epoch_date(item.get("date_posted")), source="vansh",
             sponsorship=SPONSORSHIP.get(item.get("sponsorship", ""), ""),
+            season_known=season == "Summer", other_season="" if season == "Summer" else season,
         ))
     return rows
 
@@ -123,8 +126,7 @@ def parse_automated(data, year):
     rows = []
     for item in data.get("jobs", []):
         seasons = [s for s in item.get("seasons") or [item.get("season")] if s and s != "Not stated"]
-        if seasons and f"Summer {year}" not in seasons:
-            continue
+        known = f"Summer {year}" in seasons
         posted = item.get("posted_at") or item.get("first_seen_at") or ""
         try:
             posted = datetime.fromisoformat(posted.replace("Z", "+00:00")).date()
@@ -135,7 +137,8 @@ def parse_automated(data, year):
             url=item.get("url", ""), posted=posted, source="Automated",
             sponsorship=SPONSORSHIP.get(item.get("sponsorship", ""), ""),
             salary=str(item.get("salary") or ""), category=item.get("category") or "",
-            skills=tuple(item.get("skills") or ()), season_known=bool(seasons),
+            skills=tuple(item.get("skills") or ()), season_known=known,
+            other_season="" if known else ", ".join(seasons),
         ))
     return rows
 
