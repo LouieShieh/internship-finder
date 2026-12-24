@@ -65,7 +65,8 @@ International students applying for internships run into the same problems again
 
    **收集**：从四个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
 2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "no
-   sponsorship" or "citizens only", and companies on an exclusion list.
+   sponsorship" or "citizens only", and companies on an exclusion list. When a list gives no clear
+   location or season, the role is kept and marked instead of dropped.
 
    **过滤**：只留下美国、最近发布、面向本科生的技术岗。列表标了"不担保"或"仅限公民"的岗位，以及排除表里的公司，都会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to

@@ -43,6 +43,9 @@ class Listing:
     source: str
     sponsorship: str = ""  # "offers", "no-sponsorship", "citizens-only" or "" (the list doesn't say)
     salary: str = ""
+    category: str = ""     # the list's own label, e.g. "Software"; a hint for vague titles
+    skills: tuple = ()     # skills the list found in the posting
+    season_known: bool = True  # False when the list doesn't say which season the role is for
 
 
 def _epoch_date(value):
@@ -53,22 +56,26 @@ def _epoch_date(value):
 
 
 def parse_simplify(items, year):
-    """SimplifyJobs listings.json: open roles for Summer <year> that accept bachelor's students."""
+    """SimplifyJobs listings.json: open roles for Summer <year> that accept bachelor's students.
+
+    Roles filed under "N/A" are kept with season_known=False. Categories are passed on rather than filtered:
+    "Hardware" and "Product" also hold software jobs, and the title filter tells them apart.
+    """
     rows = []
     for item in items:
         if not (item.get("active") and item.get("is_visible")):
             continue
-        if f"Summer {year}" not in (item.get("terms") or []):
+        terms = [term for term in item.get("terms") or [] if term != "N/A"]
+        if terms and f"Summer {year}" not in terms:
             continue
         degrees = item.get("degrees") or []
         if degrees and "Bachelor's" not in degrees:
-            continue
-        if item.get("category") in ("Hardware", "Product"):
             continue
         rows.append(Listing(
             company=item["company_name"], title=item["title"], locations=item.get("locations") or [],
             url=item.get("url", ""), posted=_epoch_date(item.get("date_posted")), source="Simplify",
             sponsorship=SPONSORSHIP.get(item.get("sponsorship", ""), ""),
+            category=item.get("category") or "", season_known=bool(terms),
         ))
     return rows
 
@@ -115,8 +122,8 @@ def parse_automated(data, year):
     sponsorship from the posting text, so it finds roles the hand-curated lists haven't added yet."""
     rows = []
     for item in data.get("jobs", []):
-        seasons = item.get("seasons") or [item.get("season")]
-        if f"Summer {year}" not in seasons:
+        seasons = [s for s in item.get("seasons") or [item.get("season")] if s and s != "Not stated"]
+        if seasons and f"Summer {year}" not in seasons:
             continue
         posted = item.get("posted_at") or item.get("first_seen_at") or ""
         try:
@@ -127,7 +134,8 @@ def parse_automated(data, year):
             company=item.get("company", ""), title=item.get("title", ""), locations=[item.get("location") or ""],
             url=item.get("url", ""), posted=posted, source="Automated",
             sponsorship=SPONSORSHIP.get(item.get("sponsorship", ""), ""),
-            salary=str(item.get("salary") or ""),
+            salary=str(item.get("salary") or ""), category=item.get("category") or "",
+            skills=tuple(item.get("skills") or ()), season_known=bool(seasons),
         ))
     return rows
 

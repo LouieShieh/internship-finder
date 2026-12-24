@@ -75,6 +75,12 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("days", keep(listing(posted=date(2026, 10, 1)), self.today, 14, set()))
         self.assertIsNone(keep(listing(posted=None), self.today, 14, set()))
 
+    def test_unstated_season_needs_an_internship_title(self):
+        row = listing(title="Software Engineer")
+        self.assertIsNone(keep(row, self.today, 14, set()))
+        row.season_known = False
+        self.assertEqual(keep(row, self.today, 14, set()), "title: not an internship")
+
     def test_merge_by_title_and_by_link(self):
         rows = [
             listing(source="Simplify", posted=date(2026, 11, 18)),

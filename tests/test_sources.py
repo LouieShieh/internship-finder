@@ -25,9 +25,13 @@ class SimplifyTest(unittest.TestCase):
             item(terms=["Summer 2027"], active=False),
         ]
         rows = parse_simplify(items, 2027)
-        self.assertEqual(len(rows), 2)
+        self.assertEqual([r.category for r in rows], ["", "", "Hardware"])  # the title filter decides on those
         self.assertEqual(rows[0].source, "Simplify")
         self.assertIsInstance(rows[0].posted, date)
+
+    def test_unstated_season_is_kept_and_marked(self):
+        rows = parse_simplify([item(terms=["N/A"]), item(terms=["Fall 2027"]), item(terms=["Summer 2027"])], 2027)
+        self.assertEqual([r.season_known for r in rows], [False, True])
 
     def test_sponsorship_markers(self):
         rows = parse_simplify([item(terms=["Summer 2027"], sponsorship="Does Not Offer Sponsorship"),
@@ -73,7 +77,7 @@ class AutomatedTest(unittest.TestCase):
             {"company": "Acme", "title": "SWE Intern", "season": "Not stated", "url": "u3"},
         ]}
         rows = parse_automated(data, 2027)
-        self.assertEqual([r.url for r in rows], ["u1", "u2"])
+        self.assertEqual([(r.url, r.season_known) for r in rows], [("u1", True), ("u2", True), ("u3", False)])
         self.assertEqual(rows[0].sponsorship, "citizens-only")
         self.assertEqual(rows[1].sponsorship, "")
         self.assertEqual(rows[1].posted, date(2026, 11, 16))
