@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from internship_finder.filters import is_tech, is_underclass_program, load_exclusions
+from internship_finder.filters import (LIKELY, NO, POSSIBLE, STRONG, grade_title, is_tech, is_underclass_program,
+                                       load_exclusions)
 from internship_finder.links import posting_keys, resolve_short_links
 from internship_finder.normalize import company_key, is_us, similarity, title_tokens
 
@@ -36,6 +37,38 @@ class FilterTest(unittest.TestCase):
         self.assertFalse(is_tech("PhD Research Intern, ML"))
         self.assertFalse(is_tech("Software Engineer Co-op"))
         self.assertFalse(is_tech("Marketing Intern"))
+
+    def test_a_software_job_counts_in_any_department(self):
+        for title in ("Software Engineer Intern - HR Platform", "Linux Software Development Intern",
+                      "Finance AI Engineering Intern", "Software Engineering Intern/Co-op",
+                      "Data Scientist Intern - Marketing", "Hardware and Software Engineering Intern"):
+            self.assertEqual(grade_title(title)[0], STRONG, title)
+
+    def test_grades(self):
+        self.assertEqual(grade_title("GenAI Intern")[0], LIKELY)
+        self.assertEqual(grade_title("Linux Intern")[0], LIKELY)
+        self.assertEqual(grade_title("Cybersecurity Operations Intern")[0], LIKELY)
+        self.assertEqual(grade_title("HR Data Intern")[0], POSSIBLE)
+        self.assertEqual(grade_title("Summer Engineering Internship 2027")[0], POSSIBLE)
+        self.assertEqual(grade_title("Intern - Multiple Teams", category="Software")[0], POSSIBLE)
+        self.assertEqual(grade_title("Intern - Multiple Teams")[0], NO)
+
+    def test_reasons_for_dropping_a_title(self):
+        for title, reason in (("HR Intern", "business role"),
+                              ("UX Design Intern", "another kind of job"),
+                              ("Product Manager Intern, AI", "another kind of job"),
+                              ("ASIC Design Engineer Intern", "another engineering field"),
+                              ("Software Engineer Graduate Intern", "for graduate students"),
+                              ("Rising Senior Software Intern", "for juniors or seniors only"),
+                              ("Software Engineer Intern - Fall 2026", "not a summer role"),
+                              ("Software Engineer Intern (6-Month)", "longer than a summer"),
+                              ("Software Engineering Co-op - Spring/Summer 2027", "co-op during the school year")):
+            self.assertEqual(grade_title(title), (NO, reason), title)
+
+    def test_undergraduates_are_not_graduates(self):
+        for title in ("Undergraduate Data Science Intern", "Software Intern - Bachelor's/Master's",
+                      "Software Engineer Co-op - Summer 2027"):
+            self.assertEqual(grade_title(title)[0], STRONG, title)
 
     def test_underclass_programs(self):
         self.assertTrue(is_underclass_program("STEP Intern 2027"))

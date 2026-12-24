@@ -289,7 +289,7 @@ python3 -m unittest discover -s tests -v    # offline; about 60 tests / 离线�
 | Module 模块 | Responsibility 职责 |
 |---|---|
 | `sources.py` | Download and parse each list into `Listing` records<br>下载并解析每个列表，转成 `Listing` 记录 |
-| `filters.py` | Tech-title, underclass-program and exclusion-list rules<br>技术岗判断、低年级项目识别、排除表规则 |
+| `filters.py` | Grade titles (software / technical / vague / not a fit, with a reason), underclass programs, exclusion list<br>给职位名分级（软件 / 技术 / 笼统 / 不合适，并写明原因）、低年级项目识别、排除表规则 |
 | `places.py` | Tell US locations from foreign and unclear ones<br>判断地点在美国、在国外还是不清楚 |
 | `normalize.py` | Company keys, title tokens<br>公司名归一化、职位名关键词 |
 | `net.py` | HTTP requests: certificates, pacing per site, retries<br>网络请求：证书、按网站控制间隔、重试 |

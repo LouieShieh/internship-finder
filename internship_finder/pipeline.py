@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
-from .filters import is_tech, is_underclass_program
+from .filters import NO, grade_title, is_underclass_program
 from .links import SHORT_LINK, posting_keys
 from .normalize import company_key, title_tokens
 from .places import where
@@ -43,8 +43,9 @@ def keep(listing, today, days, excluded):
         return "company in exclusion list"
     if where(listing.locations) == "abroad":
         return "not in the US"
-    if not is_tech(listing.title):
-        return "not a tech role for undergrads"
+    grade, reason = grade_title(listing.title)
+    if grade == NO:
+        return f"title: {reason}"
     if listing.posted and (today - listing.posted).days > days:
         return f"posted more than {days} days ago"
     return None
