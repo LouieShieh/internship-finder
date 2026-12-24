@@ -2,7 +2,7 @@ import unittest
 
 from internship_finder import jd
 from internship_finder.jd import JDCheck, graduation_mismatch, scan
-from internship_finder.readers import BLOCKED, CLOSED, OK, UNREADABLE, Posting
+from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, Posting
 
 BODY = "About the role: you will build services. Qualifications: Python. "
 WINDOW = ((2028, 12), (2030, 5))  # graduating between December 2028 and May 2030
@@ -14,7 +14,8 @@ def labels(text):
 
 class ScanTest(unittest.TestCase):
     def test_postings_that_could_not_be_read(self):
-        for status, words in ((CLOSED, "gone"), (BLOCKED, "only answers a browser"), (UNREADABLE, "could not read")):
+        for status, words in ((CLOSED, "gone"), (BLOCKED, "browser check"), (SKIPPED, "not read yet"),
+                              (UNREADABLE, "could not read")):
             result = jd.check(Posting(status), WINDOW, 2027)
             self.assertFalse(result.readable)
             self.assertIn(words, result.summary())

@@ -16,6 +16,7 @@ class Settings:
     days: int = 14
     max_per_company: int = 2
     check_jd: int = ALL            # how many job descriptions to read, best-looking roles first
+    read_minutes: float = 10       # time limit for sites that have to be read slowly (Workday)
     company_limits: dict = field(default_factory=dict)  # {"Cisco": 4}: overrides max_per_company
     # What you can do and want: used for the ranking
     skills: list = field(default_factory=list)
@@ -68,7 +69,7 @@ def parse_window(values):
 # config.toml layout: section -> {key in the file: Settings field}
 CONFIG_KEYS = {
     "search": {"year": "year", "days": "days", "max_per_company": "max_per_company", "check_jd": "check_jd",
-               "sources": "sources", "source_urls": "source_urls"},
+               "read_minutes": "read_minutes", "sources": "sources", "source_urls": "source_urls"},
     "profile": {"skills": "skills", "roles": "roles"},
     "applied": {"path": "applied", "sheet": "applied_sheet", "header_row": "applied_header_row",
                 "first_data_row": "applied_first_data_row", "columns": "applied_columns"},

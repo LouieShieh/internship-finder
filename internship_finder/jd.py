@@ -8,7 +8,7 @@ import html
 import re
 from dataclasses import dataclass, field
 
-from .readers import BLOCKED, CLOSED, OK, UNREADABLE
+from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE
 
 # Labels. The first group rules a role out for most F-1 undergraduates; the second makes it less likely.
 VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance", "U.S. person/export control",
@@ -153,7 +153,8 @@ class JDCheck:
     def summary(self):
         if self.status != OK:
             return {CLOSED: "⚠ the posting is gone (closed, or open to employees only)",
-                    BLOCKED: "the site only answers a browser; open it yourself",
+                    BLOCKED: "the site asked for a browser check; open it yourself",
+                    SKIPPED: "not read yet: the site was refusing requests; run again later or open it yourself",
                     UNREADABLE: "could not read the posting; open it yourself"}[self.status]
         parts = [f"⚠ {label}: {words}" for label, words in self.flags] or ["no restriction wording found"]
         if self.takes_opt:

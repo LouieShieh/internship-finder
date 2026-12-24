@@ -218,7 +218,8 @@ wording found". If a posting can't be read, `jd_check` says why:
 | `jd_check` says 显示 | Meaning 含义 |
 |---|---|
 | the posting is gone | Closed, or open to employees only<br>已经关闭，或者只对内部员工开放 |
-| the site only answers a browser | The site runs a browser check (many Workday sites do). The tool doesn't try to get around it, so open the link yourself<br>网站有浏览器验证（很多 Workday 网站都有）。程序不会去绕过它，需要你自己打开 |
+| the site asked for a browser check | It refused twice in this run (Workday does this when it is busy). The tool doesn't try to get around the check, so open the link yourself or run again later<br>网站这次两遍都要求浏览器验证（Workday 忙的时候会这样）。程序不会去绕过它，可以自己打开，或者晚点再跑一次 |
+| not read yet | The site was refusing requests, so this one wasn't sent. Run again later: what was read is kept<br>网站正在拒绝请求，这一条没有去问。晚点再跑一次就行，读过的都有缓存 |
 | could not read the posting | The site was down, or its text needs JavaScript<br>网站出了故障，或者正文要靠 JavaScript 加载 |
 
 **Closed roles lose 100 points; unread ones are scored as average**, because missing text says nothing

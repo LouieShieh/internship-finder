@@ -5,8 +5,9 @@ _context() finds a bundle that is already on the computer (certifi, or the syste
 straight through instead of failing first. curl is only a last resort.
 
 Two rules keep the tool a polite client. Each site gets requests no faster than its gap in GAPS, and when a site
-answers with a browser check ("are you human?"), the request raises Blocked: it is not retried or worked around,
-and after a few checks in a row the rest of that site is skipped for this run.
+answers with a browser check ("are you human?"), the request raises Blocked and the gap for that site grows. The
+check is never worked around; after several in a row the site is left alone (NotAsked) until the caller decides to
+come back later.
 """
 
 import email.message
@@ -32,14 +33,19 @@ MAX_WAIT = 30  # seconds; a longer Retry-After is treated as "not now"
 # Sites that share one front door are paced together, whatever the company's subdomain is.
 SITE_GROUPS = (("myworkdayjobs.com", "workday"), ("myworkdaysite.com", "workday"), ("icims.com", "icims"),
                ("ultipro.com", "ukg"), ("ukg.net", "ukg"), ("oraclecloud.com", "oracle"), ("adp.com", "adp"))
-GAPS = {"workday": 1.5}  # seconds between requests to one site
+GAPS = {"workday": 2.0}  # seconds between requests to one site
 DEFAULT_GAP = 0.12
-BLOCKS_BEFORE_SKIPPING = 5
+LONGEST_GAP = 8.0  # each browser check makes the gap 1.5 times as long, up to this; answers bring it back down
+BLOCKS_BEFORE_SKIPPING = 6
 FAILURES_BEFORE_SKIPPING = 3  # no answer at all: timeouts, unknown host
 
 
 class Blocked(Exception):
-    """The site asked for a browser check, or has done so several times in this run."""
+    """The site asked for a browser check."""
+
+
+class NotAsked(Blocked):
+    """The site has just refused several requests in a row, so this one was not sent."""
 
 
 def _context():
@@ -77,17 +83,22 @@ class Pacer:
         self.default, self.clock, self.sleep = default, clock, sleep
         self.lock = threading.Lock()
         self.next_time, self.blocks, self.failures = {}, {}, {}
+        self.slower = {}  # site -> how many times longer than usual its gap is at the moment
+
+    def gap(self, site):
+        usual = self.gaps.get(site, self.default)
+        return max(usual, min(usual * self.slower.get(site, 1), LONGEST_GAP))
 
     def wait(self, site):
         """Block until it is this request's turn, or raise if the site has failed several times in a row."""
         with self.lock:
             if self.blocks.get(site, 0) >= BLOCKS_BEFORE_SKIPPING:
-                raise Blocked(f"{site} keeps asking for a browser check; skipped for this run")
+                raise NotAsked(f"{site} keeps asking for a browser check")
             if self.failures.get(site, 0) >= FAILURES_BEFORE_SKIPPING:
                 raise urllib.error.URLError(f"{site} isn't answering; skipped for this run")
             now = self.clock()
             start = max(now, self.next_time.get(site, 0))
-            self.next_time[site] = start + self.gaps.get(site, self.default)
+            self.next_time[site] = start + self.gap(site)
         if start > now:
             self.sleep(start - now)
 
@@ -99,7 +110,15 @@ class Pacer:
     def record(self, site, blocked=False, failed=False):
         with self.lock:
             self.blocks[site] = self.blocks.get(site, 0) + 1 if blocked else 0
+            slower = self.slower.get(site, 1)
+            self.slower[site] = min(slower * 1.5, 8) if blocked else max(slower * 0.8, 1)
             self.failures[site] = self.failures.get(site, 0) + 1 if failed else 0
+
+    def come_back(self, site, seconds):
+        """Ask a site again that was being left alone, after a pause."""
+        with self.lock:
+            self.blocks[site] = 0
+            self.next_time[site] = max(self.next_time.get(site, 0), self.clock() + seconds)
 
 
 PACER = Pacer()

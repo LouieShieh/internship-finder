@@ -16,7 +16,7 @@ from .links import resolve_short_links
 from .normalize import company_key
 from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, add_h1b, compare_with_applied, keep, keep_summer, merge,
                        refusal_history)
-from .readers import BLOCKED, CLOSED, OK, UNREADABLE, PostingCache, read_all
+from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
 COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "salary", "h1b_approvals",
@@ -136,7 +136,8 @@ def read_postings(roles, settings):
             print(f"  {done}/{len(urls)}", file=sys.stderr)
 
     print(f"reading {len(urls)} job descriptions (kept in {settings.cache_dir} for a few days)...", file=sys.stderr)
-    return read_all(urls, PostingCache(settings.cache_dir / "postings"), progress=progress)
+    return read_all(urls, PostingCache(settings.cache_dir / "postings"), progress=progress,
+                    minutes=settings.read_minutes)
 
 
 def score_roles(roles, today, profile, postings=None, checks=None):
@@ -230,15 +231,15 @@ def main(argv=None):
     if postings:
         status = [posting.status for posting in postings.values()]
         print(f"job descriptions: {status.count(OK)} of {len(status)} read, {status.count(CLOSED)} gone, "
-              f"{status.count(BLOCKED)} on sites that only answer a browser, "
-              f"{len(status) - sum(map(status.count, (OK, CLOSED, BLOCKED)))} unreadable")
+              f"{status.count(BLOCKED)} refused with a browser check, {status.count(UNREADABLE)} unreadable"
+              + (f", {status.count(SKIPPED)} left for the next run" if SKIPPED in status else ""))
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
     for role in shortlist[: settings.console_rows]:
         star = "★" if role.underclass else " "
         posted = role.posted.isoformat()[5:] if role.posted else "     "
         print(f"{role.score:4} {star} {posted} | {role.company[:22]:22} | {role.title[:56]:56} | {role.why}")
     unread = [role for role in shortlist[settings.console_rows:] if postings.get(role.url)
-              and postings[role.url].status in (BLOCKED, UNREADABLE)][:8]
+              and postings[role.url].status in (BLOCKED, SKIPPED, UNREADABLE)][:8]
     if unread:
         print("next best roles whose posting could not be read (their score is a guess; open them yourself):")
         for role in unread:

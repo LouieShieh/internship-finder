@@ -105,6 +105,29 @@ class PacerTest(unittest.TestCase):
         pacer.wait("example.com")
         self.assertEqual(sleeps, [2, 4])
 
+    def test_browser_checks_make_the_gap_longer_and_answers_shorten_it_again(self):
+        pacer = net.Pacer(gaps={"workday": 2}, default=0)
+        for _ in range(2):
+            pacer.record("workday", blocked=True)
+        self.assertEqual(pacer.gap("workday"), 4.5)
+        for _ in range(20):
+            pacer.record("workday", blocked=True)
+        self.assertEqual(pacer.gap("workday"), net.LONGEST_GAP)
+        for _ in range(20):
+            pacer.record("workday")
+        self.assertEqual(pacer.gap("workday"), 2)
+
+    def test_a_refusing_site_is_left_alone_until_the_caller_comes_back(self):
+        now, sleeps = [100.0], []
+        pacer = net.Pacer(gaps={"workday": 2}, default=0, clock=lambda: now[0], sleep=sleeps.append)
+        for _ in range(net.BLOCKS_BEFORE_SKIPPING):
+            pacer.record("workday", blocked=True)
+        with self.assertRaises(net.NotAsked):
+            pacer.wait("workday")
+        pacer.come_back("workday", 20)
+        pacer.wait("workday")
+        self.assertEqual(sleeps, [20])
+
     def test_company_subdomains_share_one_site(self):
         self.assertEqual(net.site_of("https://acme.wd1.myworkdayjobs.com/x"), "workday")
         self.assertEqual(net.site_of("https://beta.wd5.myworkdayjobs.com/x"), "workday")

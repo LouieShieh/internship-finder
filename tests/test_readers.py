@@ -7,7 +7,7 @@ from unittest import mock
 
 from internship_finder import readers
 from internship_finder.net import Blocked
-from internship_finder.readers import BLOCKED, CLOSED, OK, UNREADABLE, Posting, PostingCache, plain_text, read_all
+from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, Posting, PostingCache, plain_text, read_all
 
 LONG = "You will build internal tools for the data team and learn from senior engineers every week. " * 4
 
@@ -185,6 +185,30 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(set(results), {*workday, *others})
         self.assertEqual([url for url in order if url in workday], workday)
         self.assertEqual(len(order), 25)
+
+    def test_links_a_slow_site_refused_get_a_second_round(self):
+        links, asked = [f"https://a{i}.wd1.myworkdayjobs.com/x" for i in range(4)], []
+
+        def reader(url):
+            asked.append(url)
+            if url == links[1] and asked.count(url) == 1:
+                return Posting(BLOCKED)
+            return Posting({links[2]: BLOCKED, links[3]: SKIPPED}.get(url, OK), url)
+
+        with mock.patch.object(readers.PACER, "come_back") as pause:
+            results = read_all(links, reader=reader)
+        self.assertEqual([results[url].status for url in links], [OK, OK, BLOCKED, SKIPPED])
+        self.assertEqual(asked, links + links[1:])
+        pause.assert_called_once_with("workday", readers.PAUSE)
+
+    def test_the_slow_part_stops_when_the_time_is_up(self):
+        links = [f"https://a{i}.wd1.myworkdayjobs.com/x" for i in range(3)]
+        cache = self.cache(20)
+        cache.put(links[2], Posting(OK, "older text", True, "2026-12-01"))
+        with mock.patch.object(readers.time, "monotonic", side_effect=[0, 0, *[1000] * 20]):
+            results = read_all(links, cache, reader=lambda url: Posting(OK, "new"), minutes=5)
+        self.assertEqual([results[url].status for url in links], [OK, SKIPPED, OK])
+        self.assertEqual(results[links[2]].text, "older text")
 
 
 if __name__ == "__main__":

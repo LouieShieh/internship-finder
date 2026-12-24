@@ -11,7 +11,9 @@ a site that refuses today (Workday often does) can still be answered from an ear
 import hashlib
 import html
 import json
+import math
 import re
+import time
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -21,10 +23,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .links import SHORT_LINK
-from .net import GAPS, Blocked, final_url, request, site_of
+from .net import GAPS, PACER, Blocked, NotAsked, final_url, request, site_of
 
 TIMEOUT = 8
 OK, CLOSED, BLOCKED, UNREADABLE = "ok", "closed", "blocked", "unreadable"
+SKIPPED = "skipped"  # not asked in this run: the site was refusing requests, or the time was up
+PAUSE = 20           # seconds to leave a refusing site alone before its second round
+PACED_FRESH_DAYS = 7  # text from sites that have to be read slowly is kept longer
 
 # What a page says when the job is gone, or only visible to employees.
 GONE = re.compile(r"no longer (accepting (applications|candidates)|available|open|active|posted)|"
@@ -389,6 +394,8 @@ def read_posting(url):
         if SHORT_LINK.search(url):
             url = final_url(url)
         return _read_with(url) or _greenhouse_by_name(url) or _read_page(url)
+    except NotAsked:
+        return Posting(SKIPPED)
     except Blocked:
         return Posting(BLOCKED)
     except urllib.error.HTTPError as error:
@@ -416,8 +423,8 @@ class PostingCache:
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
-    def is_fresh(self, posting):
-        return (self.today - date.fromisoformat(posting.read_on)).days < self.fresh_days
+    def is_fresh(self, posting, days=None):
+        return (self.today - date.fromisoformat(posting.read_on)).days < (days or self.fresh_days)
 
     def put(self, url, posting):
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -430,7 +437,7 @@ class PostingCache:
 def read_cached(url, cache=None, reader=read_posting):
     """The cached text while it is fresh, else download it. If the site refuses, older text beats none."""
     known = cache.get(url) if cache else None
-    if known and cache.is_fresh(known):
+    if known and cache.is_fresh(known, PACED_FRESH_DAYS if site_of(url) in GAPS else None):
         return known
     posting = reader(url)
     if posting.status == OK:
@@ -441,12 +448,16 @@ def read_cached(url, cache=None, reader=read_posting):
     return known if known and posting.status != CLOSED else posting
 
 
-def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting):
+def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting, minutes=None):
     """Read many postings, best first. Returns {url: Posting}.
 
     Sites that need a pause between requests (net.GAPS) each get one worker that goes through their links in the
-    order given, so waiting for them never holds up the others and the most promising links are tried first.
+    order given, so waiting for them never holds up the others and the most promising links are tried first. Links
+    such a site refused get a second round after a pause: whether it asks for a browser check depends on how busy
+    it is, and most links answer the second time. minutes limits this slow part; what is left is SKIPPED, and
+    since text is cached, the next run starts where this one stopped.
     """
+    end = time.monotonic() + minutes * 60 if minutes else math.inf
     results, queues, quick = {}, {}, []
     for url in dict.fromkeys(urls):
         site = site_of(url)
@@ -461,7 +472,24 @@ def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting):
             if progress:
                 progress(len(results))
 
+    def run_slowly(site, batch):
+        for again in (False, True):
+            for url in batch:
+                if time.monotonic() < end:
+                    posting = read_cached(url, cache, reader)
+                else:  # no time left: older text beats none
+                    posting = (cache and cache.get(url)) or Posting(SKIPPED)
+                if not (again and posting.status == SKIPPED):  # keep saying "refused" if it was refused before
+                    results[url] = posting
+                if progress and not again:
+                    progress(len(results))
+            batch = [url for url in batch if results[url].status in (BLOCKED, SKIPPED)]
+            if again or not batch or time.monotonic() + PAUSE > end:
+                return
+            PACER.come_back(site, PAUSE)
+
     with ThreadPoolExecutor(max_workers=workers + len(queues)) as pool:
-        for job in [pool.submit(run, batch) for batch in [*queues.values(), *([url] for url in quick)]]:
+        jobs = [pool.submit(run_slowly, site, batch) for site, batch in queues.items()]
+        for job in [*jobs, *(pool.submit(run, [url]) for url in quick)]:
             job.result()
     return results

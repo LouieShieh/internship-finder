@@ -46,7 +46,7 @@ class RunTest(unittest.TestCase):
             '[h1b]\nenabled = false\n[profile]\nskills = ["Python", "React"]\n', encoding="utf-8")
         self.asked = []
 
-        def read_all(urls, cache, progress=None):
+        def read_all(urls, cache, progress=None, minutes=None):
             self.asked = list(urls)
             return {url: self.POSTINGS[url] for url in urls}
 
@@ -67,7 +67,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(self.asked), 3)
         self.assertIn("no visa holders", tables["shortlist"][-1]["jd_check"])
         self.assertIn("skills 2/2: python, react", tables["shortlist"][0]["why"])
-        self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 on sites that only answer a browser", printed)
+        self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 refused with a browser check", printed)
 
     def test_everything_left_out_is_written_down(self):
         tables, printed = self.run_cli()
