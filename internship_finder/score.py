@@ -11,7 +11,7 @@ from collections import Counter
 
 from . import jd
 from .filters import LIKELY, OTHER_ENGINEERING, STRONG
-from .normalize import company_key, similarity, title_tokens
+from .normalize import company_key, job_words, similarity
 from .readers import CLOSED
 from .sources import NO_SPONSORSHIP
 
@@ -230,7 +230,7 @@ def rank(roles, postings=None):
         posting = (postings or {}).get(role.url)
         if posting and len(posting.text) >= 500:
             words = set(posting.text.lower().split())
-            same_title = texts.setdefault(frozenset(title_tokens(role.title)), [])
+            same_title = texts.setdefault(frozenset(job_words(role.title)), [])
             first = next((other for other, text in same_title if similarity(words, text) >= 0.9), None)
             if first:
                 role.score -= 25

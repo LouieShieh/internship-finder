@@ -5,13 +5,24 @@ from pathlib import Path
 from internship_finder.filters import (LIKELY, NO, POSSIBLE, STRONG, grade_title, is_tech, is_underclass_program,
                                        load_exclusions)
 from internship_finder.links import posting_keys, resolve_short_links
-from internship_finder.normalize import company_key, is_us, similarity, title_tokens
+from internship_finder.normalize import company_key, is_us, job_words, similarity, title_tokens
 
 
 class NormalizeTest(unittest.TestCase):
     def test_company_key_ignores_legal_words_and_parentheses(self):
         self.assertEqual(company_key("The Walt Disney Company (Parks)"), "waltdisney")
         self.assertEqual(company_key("Capital One, Inc."), company_key("capital one"))
+
+    def test_company_key_with_legal_words_glued_on(self):
+        for glued, name in (("Faithtechnologies", "Faith Technologies"), ("Fiveringsllc", "Five Rings"),
+                            ("Micron Technology", "Micron"), ("Baidu USA", "Baidu")):
+            self.assertEqual(company_key(glued), company_key(name), glued)
+        self.assertNotEqual(company_key("Apex Technology"), company_key("Apex"))  # too short to be sure
+        self.assertEqual(company_key("Zinc"), "zinc")
+
+    def test_job_words(self):
+        self.assertEqual(job_words("Software Engineering Intern"), job_words("Software Engineer Intern - Summer 2027"))
+        self.assertNotEqual(job_words("Data Engineer Intern"), job_words("Data Scientist Intern"))
 
     def test_title_tokens_drop_filler_years_and_place_names(self):
         tokens = title_tokens("Software Engineer Intern - Summer 2027 - Austin, TX", ["Austin, TX"])
