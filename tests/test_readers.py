@@ -214,6 +214,20 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(asked, links + links[1:])
         pause.assert_called_once_with("workday", readers.PAUSE)
 
+    def test_after_a_refusal_other_employers_go_first(self):
+        asked = []
+        links = [f"https://{name}.wd1.myworkdayjobs.com/Careers/job/NYC/Intern_R-100{i}"
+                 for i, name in enumerate(("acme", "acme", "beta"))]
+
+        def reader(url):
+            asked.append(url)
+            return Posting(BLOCKED if "acme" in url and len(asked) < 3 else OK, "text")
+
+        with mock.patch.object(readers.PACER, "come_back"):
+            results = read_all(links, reader=reader)
+        self.assertEqual(asked, [links[0], links[2], links[0], links[1]])
+        self.assertEqual({posting.status for posting in results.values()}, {OK})
+
     def test_the_slow_part_stops_when_the_time_is_up(self):
         links = [f"https://a{i}.wd1.myworkdayjobs.com/x" for i in range(3)]
         cache = self.cache(20)

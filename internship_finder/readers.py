@@ -22,7 +22,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .links import SHORT_LINK
+from .links import SHORT_LINK, posting_keys
 from .net import GAPS, PACER, Blocked, NotAsked, final_url, request, site_of
 
 TIMEOUT = 8
@@ -482,9 +482,9 @@ def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting, m
 
     Sites that need a pause between requests (net.GAPS) each get one worker that goes through their links in the
     order given, so waiting for them never holds up the others and the most promising links are tried first. Links
-    such a site refused get a second round after a pause: whether it asks for a browser check depends on how busy
-    it is, and most links answer the second time. minutes limits this slow part; what is left is SKIPPED, and
-    since text is cached, the next run starts where this one stopped.
+    such a site refused get a second round after a pause. Refusals often depend on the employer, so once one of its
+    links is refused, its other links wait for the second round too. minutes limits this slow part; what is left is
+    SKIPPED, and since text is cached, the next run starts where this one stopped.
     """
     end = time.monotonic() + minutes * 60 if minutes else math.inf
     results, queues, quick = {}, {}, []
@@ -502,12 +502,18 @@ def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting, m
                 progress(len(results))
 
     def run_slowly(site, batch):
+        refused = set()  # employers
         for again in (False, True):
             for url in batch:
-                if time.monotonic() < end:
+                employer = posting_keys(url)[1] or url
+                if employer in refused and not again and not (cache and cache.get(url)):
+                    posting = Posting(SKIPPED)
+                elif time.monotonic() < end:
                     posting = read_cached(url, cache, reader)
                 else:  # no time left: older text beats none
                     posting = (cache and cache.get(url)) or Posting(SKIPPED)
+                if posting.status == BLOCKED:
+                    refused.add(employer)
                 if not (again and posting.status == SKIPPED):  # keep saying "refused" if it was refused before
                     results[url] = posting
                 if progress and not again:

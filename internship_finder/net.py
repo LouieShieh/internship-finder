@@ -35,7 +35,9 @@ SITE_GROUPS = (("myworkdayjobs.com", "workday"), ("myworkdaysite.com", "workday"
                ("ultipro.com", "ukg"), ("ukg.net", "ukg"), ("oraclecloud.com", "oracle"), ("adp.com", "adp"))
 GAPS = {"workday": 2.0}  # seconds between requests to one site
 DEFAULT_GAP = 0.12
-LONGEST_GAP = 8.0  # each browser check makes the gap 1.5 times as long, up to this; answers bring it back down
+# Each browser check makes the gap 1.5 times as long, up to this; answers bring it back down. Asked every 12 seconds,
+# Workday answered about 6 of 10 links for a quarter of an hour, and never refused more than five in a row.
+LONGEST_GAP = 12.0
 BLOCKS_BEFORE_SKIPPING = 6
 FAILURES_BEFORE_SKIPPING = 3  # no answer at all: timeouts, unknown host
 
