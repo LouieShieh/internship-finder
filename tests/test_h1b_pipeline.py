@@ -6,7 +6,8 @@ from pathlib import Path
 from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.pipeline import LIMIT_REACHED, Role, add_h1b, compare_with_applied, keep, limit_for, merge
+from internship_finder.pipeline import (LIMIT_REACHED, Role, add_h1b, compare_with_applied, keep, limit_for, merge,
+                                        refusal_history)
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -92,6 +93,11 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(hidden[LIMIT_REACHED], 1)
         self.assertEqual(limit_for("Lucid Motors", {"lucid": 6}, 2), 6)
         self.assertEqual(limit_for("Meta", {"metalab": 6}, 2), 2)
+
+    def test_refusal_history(self):
+        rows = [listing(url="1", sponsorship="citizens-only"), listing(url="1", sponsorship="citizens-only"),
+                listing(url="2", sponsorship="no-sponsorship"), listing(url="3"), listing(company="Beta", url="4")]
+        self.assertEqual(refusal_history(rows), {"acme": (2, 3), "beta": (0, 1)})
 
     def test_merge_by_title_and_by_link(self):
         rows = [

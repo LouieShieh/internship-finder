@@ -26,6 +26,7 @@ class Role:
     grade: int = 0             # filters.STRONG, LIKELY or POSSIBLE
     place: str = "us"          # "us", or "unknown" when the lists don't say
     season_known: bool = False
+    refusals: tuple = (0, 0)   # (postings of this company that a list marks as closed to F-1, all its postings)
     applied_at_company: int = 0
     hidden: str = ""           # why it was left off the shortlist
     underclass: bool = False
@@ -62,6 +63,20 @@ def keep(listing, today, days, excluded):
     if not listing.season_known and not (INTERN.search(listing.title) or is_underclass_program(listing.title)):
         return "title: not an internship"
     return None
+
+
+def refusal_history(listings):
+    """{company key: (postings a list marks "no sponsorship" or "citizens only", all postings)}, old ones included.
+
+    A company that marks most of its roles that way rarely makes an exception for the one it left unmarked.
+    """
+    urls, refused = {}, {}
+    for item in listings:
+        key = company_key(item.company)
+        urls.setdefault(key, set()).add(item.url)
+        if item.sponsorship in BLOCKING:
+            refused.setdefault(key, set()).add(item.url)
+    return {key: (len(refused.get(key, ())), len(all_urls)) for key, all_urls in urls.items()}
 
 
 def merge(listings, links):

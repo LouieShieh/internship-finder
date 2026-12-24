@@ -13,7 +13,8 @@ from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
 from .h1b import load_index
 from .links import resolve_short_links
-from .pipeline import LIMIT_REACHED, TOO_OLD, add_h1b, compare_with_applied, keep, merge
+from .normalize import company_key
+from .pipeline import LIMIT_REACHED, TOO_OLD, add_h1b, compare_with_applied, keep, merge, refusal_history
 from .readers import BLOCKED, CLOSED, OK, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
@@ -180,6 +181,9 @@ def main(argv=None):
     links = resolve_short_links([url for _, _, url in applied_rows] + [item.url for item in kept],
                                 settings.cache_dir / "url_cache.json")
     roles = merge(kept, links)
+    history = refusal_history(listings)
+    for role in roles:
+        role.refusals = history.get(company_key(role.company), (0, 0))
     shortlist, hidden = compare_with_applied(roles, AppliedIndex(applied_rows, links), settings.max_per_company,
                                              settings.company_limits)
 

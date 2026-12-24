@@ -245,6 +245,8 @@ The score is a plain sum, and the `why` column lists its parts. The main ones:
 | A role you want (`[profile] roles`), pay, H-1B record, new posting, new company<br>你想做的方向、薪资、H-1B 记录、刚发布、没投过的公司 | up to +6 each |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
 | Bare "no sponsorship"<br>只写了"不担保" | −12 |
+| Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −8 to −20 |
+| Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
 | Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
 
 The weights are judgment calls, not a trained model. They live in one function, `score()` in
@@ -330,7 +332,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 105 tests / 离线运行，约 105 个测试
+python3 -m unittest discover -s tests -v    # offline; about 110 tests / 离线运行，约 110 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |

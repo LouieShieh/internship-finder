@@ -81,6 +81,17 @@ class ScoreTest(unittest.TestCase):
         self.assertGreater(points(role(), STACK + "Open to freshmen and sophomores."), points(role(), STACK))
         self.assertLess(points(role(), STACK + "Completion of at least sophomore year."), points(role(), STACK))
 
+    def test_companies_that_usually_refuse_visa_holders(self):
+        self.assertEqual(points(role(refusals=(66, 72))) - points(role()), -20)
+        self.assertEqual(points(role(refusals=(4, 20))) - points(role()), -8)
+        self.assertEqual(points(role(refusals=(6, 124))), points(role()))  # Amazon marks a few of its many roles
+        self.assertEqual(points(role(refusals=(1, 1))), points(role()))    # one posting is not a pattern
+        self.assertEqual(points(role(refusals=(66, 72)), STACK) - points(role(), STACK), -10)
+
+    def test_government_contractors(self):
+        self.assertEqual(points(role(company="Northrop Grumman")) - points(role()), -15)
+        self.assertLess(points(role(), STACK + "You will support the DoD."), points(role(), STACK))
+
     def test_works_without_a_profile(self):
         self.assertGreater(points(role(), STACK, profile=None), 0)
 

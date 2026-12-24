@@ -45,6 +45,14 @@ NOT_CODING = {"r", "c", "tableau", "power bi", "matlab", "verilog", "plc", "cad"
 YOUNG = re.compile(r"\bfreshm[ae]n\b|\bsophomores?\b|first[- ]year (student|undergrad)|all (class years|undergraduates?|"
                    r"class levels)|any (class year|year of study)|(1st|first) (or|and) (2nd|second)[- ]year", re.I)
 UNPAID = re.compile(r"\bunpaid\b(?! (leave|time|meal|lunch|break|holiday))|for (academic|course) credit only", re.I)
+# Contractors often ask for citizenship only on the application form, even when the posting says nothing.
+GOVERNMENT_NAME = re.compile(
+    r"\bdefen[cs]e\b|national lab|\bfederal\b|\bnaval\b|\barmy\b|air force|\baerospace\b|"
+    r"\b(aerovironment|amentum|anduril|bae systems|booz allen|caci|gdit|general dynamics|l3harris|leidos|"
+    r"lockheed martin|mantech|mitre|northrop grumman|parsons|peraton|raytheon|rtx|saic|sandia)\b", re.I)
+GOVERNMENT_WORK = re.compile(r"\bdod\b|department of (defense|war|energy|homeland)|war ?fighter|defense (industry|"
+                             r"contractor|customer|program|sector|technology)|national security|\bclassified (work|"
+                             r"program|information|environment)", re.I)
 SENIOR_ONLY = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b", re.I)
 JUNIOR = re.compile(r"junior|sophomore|second|two|\b2\b", re.I)
 
@@ -155,6 +163,14 @@ def score(role, today, profile=None, posting=None, check=None):
             add(-25, "graduation year doesn't fit")
         elif check.grad_fit:
             add(10, "graduation year fits")
+    refused, total = role.refusals
+    if refused >= 2 and refused / total >= 0.15:
+        points = -20 if refused / total >= 0.4 else -8
+        # Its own posting was read and has no such rule: that counts for more than its other postings.
+        clean = check and check.readable and not check.labels & {*jd.HARD, jd.NO_SPONSOR}
+        add(points // 2 if clean else points, f"{refused} of {total} postings there are closed to F-1")
+    if GOVERNMENT_NAME.search(role.company) or GOVERNMENT_WORK.search(text):
+        add(-15, "defense/government work")
     if UNPAID.search(text):
         add(-20, "unpaid")
     if "offers" in role.sponsorship:
