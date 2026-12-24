@@ -7,9 +7,9 @@ roles that fit your skills and that you can actually take.
 一个命令行工具：把几个公开的实习列表合并成一份排好序的候选清单，专门面向 **F-1 国际学生**。它会去掉已经投过的岗位，读完 JD 正文，再把最符合你技能、而且你真的能投的岗位排在最前面。
 
 Python 3.11+, standard library only, no API keys. If you want, Claude can also read every posting and judge how well
-it fits you; that part is [optional](#ai-reading-optional--ai-读-jd可选), and needs a package and an API account.
+it fits you; that part is [optional](#ai-reading-optional--ai-读-jd可选), and needs a Claude plan or an API account.
 
-需要 Python 3.11 及以上，只用标准库，不需要任何 API key。另外可以让 Claude 逐个读 JD，判断岗位适不适合你。这部分[可选](#ai-reading-optional--ai-读-jd可选)，需要装一个包，还要有 API 账号。
+需要 Python 3.11 及以上，只用标准库，不需要任何 API key。另外可以让 Claude 逐个读 JD，判断岗位适不适合你。这部分[可选](#ai-reading-optional--ai-读-jd可选)，需要有 Claude 套餐或者 API 账号。
 
 ```text
 $ python3 -m internship_finder
@@ -248,6 +248,27 @@ shuts you out.
 
 关键词检查只认得教过它的写法，也看不出工作内容本身适不适合你。加上 `--ai`，Claude 会把每一份能下载到的 JD 读一遍，告诉你工作内容有多合适，以及有哪些条件把你挡在外面。
 
+There are two ways to reach Claude. **With a Claude plan that includes Claude Code (Pro, Max, ...)**, install
+[Claude Code](https://code.claude.com/docs/en/setup), sign in once with `claude auth login`, and put this in `config.toml`:
+
+有两种办法连上 Claude。**如果你的 Claude 套餐包含 Claude Code（Pro、Max 等）**，装好 [Claude Code](https://code.claude.com/docs/en/setup)，用 `claude auth login` 登录一次，再在 `config.toml` 里写：
+
+```toml
+[ai]
+enabled = true
+through = "claude-code"
+```
+
+There is nothing to pay per posting, but the readings use up the plan's limits, which you share with your other work in
+Claude. That is why a run reads only the 100 best new postings (`max_postings`); the next run goes on from there. If the
+plan is used up, the reading stops. If you have turned on extra usage for your plan, going past its limits costs money.
+
+这样不用按份付钱，但会占用套餐的额度，而这个额度和你平时用 Claude 是共用的。所以一次只读最有希望的 100 份新 JD（`max_postings`），下次接着读。额度用完就停。如果你给套餐开了额外用量，超出额度的部分会收费。
+
+**With an API account**, where every posting is paid for:
+
+**用 API 账号**，每读一份都要付钱：
+
 ```bash
 pip install -e ".[ai]"
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -268,21 +289,21 @@ To have it on in every run, set `enabled = true` under `[ai]` in `config.toml`. 
   listed at the end of the run so that you can look for yourself.
 
   **它只补充关键词检查，不推翻它。** 新发现的限制在 `jd_check` 里标成 "found by AI"，扣分标准一样。如果关键词查到了严重的限制、AI 却没看到，分数照扣，同时在最后列出来，由你自己去看。
-- **It costs a little money, with a limit.** Before it starts, the program prints an estimate: about $0.30 for 470
+- **On the API it costs a little money, with a limit.** Before it starts, the program prints an estimate: about $0.30 for 470
   postings with Claude Haiku 5.5, at the prices of December 2026. A run stops before it reaches `max_cost`, which is $1
   unless you change it. The best roles are read first, and answers are kept, so the same posting is never paid for twice.
 
-  **要花一点钱，但有上限。** 开始前会先打印预估：用 Claude Haiku 5.5 读 470 份 JD 大约 0.30 美元（按 2026 年 12 月的价格）。一次运行在花到 `max_cost` 之前就会停，默认是 1 美元。最有希望的岗位先读，读过的结果会保存，同一份 JD 不会付两次钱。
+  **走 API 要花一点钱，但有上限。** 开始前会先打印预估：用 Claude Haiku 5.5 读 470 份 JD 大约 0.30 美元（按 2026 年 12 月的价格）。一次运行在花到 `max_cost` 之前就会停，默认是 1 美元。最有希望的岗位先读，读过的结果会保存，同一份 JD 不会付两次钱。
 - **What is sent:** the text of the posting, the skills and roles in `[profile]`, your graduation window, the fact that
   you are an undergraduate on an F-1 visa, and what you write in `about`. Your spreadsheet, your file paths and your name
   are not sent, unless you put your name in `about` yourself.
 
   **会发出去的内容：** JD 正文、`[profile]` 里的技能和方向、毕业时间范围、你是持 F-1 签证的本科生这一点，还有你写在 `about` 里的话。投递表、文件路径和名字都不会发，除非你自己把名字写进 `about`。
 
-If you aren't signed in, have no credit left or lose the connection, the run goes on without the AI, and the ranking is
+If you aren't signed in, have no credit or plan usage left, or lose the connection, the run goes on without the AI, and the ranking is
 the usual one.
 
-没有登录、余额不够或者断网时，程序会照常跑完，只是没有 AI 这一步，排序和平时一样。
+没有登录、余额或额度用完、或者断网时，程序会照常跑完，只是没有 AI 这一步，排序和平时一样。
 
 ## Ranking / 排序
 
@@ -423,7 +444,7 @@ python3 -m unittest discover -s tests -v    # offline; about 200 tests / 离线�
 | `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
 | `ai.py` | Decide what to ask the AI about a posting, and check its quotes<br>决定问 AI 什么，并核对它引用的原文 |
 | `claude.py` | Have the AI read the postings: cost limit, saved answers, when to stop<br>让 AI 读 JD：费用上限、结果保存、什么时候停 |
-| `senders.py` | Send one request to Claude and report what came back<br>把一个请求发给 Claude，返回结果或错误 |
+| `senders.py` | Send one request to Claude, over the API or through Claude Code<br>把一个请求发给 Claude，走 API 或者走 Claude Code |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |

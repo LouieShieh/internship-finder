@@ -45,14 +45,15 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # min_h1b_approvals = 0          # hide companies with fewer H-1B approvals (unmatched names count as 0) / 隐藏 H-1B 批准数低于此值的公司（没匹配上的按 0 算）
 
 [ai]
-# Let Claude read every posting: pip install -e ".[ai]", then sign in with `ant auth login` or set ANTHROPIC_API_KEY.
-# It sends the postings, [profile], graduation_window and `about` to the Claude API, and costs money. See the README.
-# 让 Claude 读每一份 JD：先 pip install -e ".[ai]"，再用 `ant auth login` 登录，或者设置 ANTHROPIC_API_KEY。
-# 它会把 JD、[profile]、graduation_window 和 about 发给 Claude API，会产生费用。详见 README。
+# Let Claude read the postings. It sends them to Claude with [profile], graduation_window and `about`. See the README.
+# 让 Claude 读 JD。它会把 JD 连同 [profile]、graduation_window 和 about 发给 Claude。详见 README。
 # enabled = true
+# through = "claude-code"        # your Claude plan: install Claude Code, then `claude auth login` / 用 Claude 套餐：装 Claude Code 并登录
+# through = "api"                # pay per use (default): pip install -e ".[ai]", then `ant auth login` or ANTHROPIC_API_KEY / 按量付费（默认）
+# max_postings = 100             # new postings per run; default: 100 through Claude Code, all on the API / 每次读多少份新 JD
 # model = "claude-haiku-5-5"     # or "claude-sonnet-5-6" / "claude-opus-5-6", about 20 and 40 times the price / 后两个大约贵 20 倍和 40 倍
 # effort = "medium"              # "low" is cheaper, "high" thinks longer / "low" 更便宜，"high" 想得更久
-# max_cost = 1.00                # most dollars per run; without a raise, the larger models read only part of the list / 每次最多花多少美元；用大模型时不调高就只能读一部分
+# max_cost = 1.00                # API only: most dollars per run; without a raise, the larger models read only part of the list / 每次最多花多少美元；用大模型时不调高就只能读一部分（只对 API 有效）
 # about = "Second-year student. Has built web apps, no machine learning yet."   # anything else it should know; don't write your name / 还想让它知道的事；别写名字
 
 [h1b]
