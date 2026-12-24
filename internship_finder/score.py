@@ -48,9 +48,12 @@ YOUNG = re.compile(r"\bfreshm[ae]n\b|\bsophomores?\b|first[- ]year (student|unde
 UNPAID = re.compile(r"\bunpaid\b(?! (leave|time|meal|lunch|break|holiday))|for (academic|course) credit only", re.I)
 # Contractors often ask for citizenship only on the application form, even when the posting says nothing.
 GOVERNMENT_NAME = re.compile(
-    r"\bdefen[cs]e\b|national lab|\bfederal\b|\bnaval\b|\barmy\b|air force|\baerospace\b|"
+    r"\bdefen[cs]e\b|national lab|\bfederal\b(?! (credit|reserve|savings|home loan))|"
+    r"\bnaval\b|\barmy\b|air force|\baerospace\b|"
     r"\b(aerovironment|amentum|anduril|bae systems|booz allen|caci|gdit|general dynamics|l3harris|leidos|"
-    r"lockheed martin|mantech|mitre|northrop grumman|parsons|peraton|raytheon|rtx|saic|sandia)\b", re.I)
+    r"lockheed martin|mantech|mitre|northrop grumman|parsons|peraton|raytheon|rtx|saic|sandia|battelle|hadrian|"
+    r"hermeus|hrl laboratories|jet propulsion|llnl|nevada national security|nightwing|saab|shield ai|sierra nevada|"
+    r"johns hopkins applied physics)\b", re.I)
 GOVERNMENT_WORK = re.compile(r"\bdod\b|department of (defense|war|energy|homeland)|war ?fighter|defense (industry|"
                              r"contractor|customer|program|sector|technology)|national security|\bclassified (work|"
                              r"program|information|environment)", re.I)
@@ -174,7 +177,7 @@ def score(role, today, profile=None, posting=None, check=None):
         # Its own posting was read and has no such rule: that counts for more than its other postings.
         clean = check and check.readable and not check.labels & {*jd.HARD, jd.NO_SPONSOR}
         add(points // 2 if clean else points, f"{refused} of {total} postings there are closed to F-1")
-    if GOVERNMENT_NAME.search(role.company) or GOVERNMENT_WORK.search(text):
+    if GOVERNMENT_NAME.search(role.company) or GOVERNMENT_WORK.search(f"{role.title} {text}"):
         add(-15, "defense/government work")
     if UNPAID.search(text):
         add(-20, "unpaid")

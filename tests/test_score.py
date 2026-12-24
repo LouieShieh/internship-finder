@@ -108,6 +108,11 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(points(role(company="Northrop Grumman")) - points(role()), -15)
         self.assertLess(points(role(), STACK + "You will support the DoD."), points(role(), STACK))
 
+    def test_national_labs_and_titles_about_national_security(self):
+        self.assertEqual(points(role(company="LLNL")), points(role()) - 15)
+        self.assertEqual(points(role("Software Engineer Intern - National Security")), points(role()) - 15)
+        self.assertEqual(points(role(company="Navy Federal Credit Union")), points(role()))
+
     def test_works_without_a_profile(self):
         self.assertGreater(points(role(), STACK, profile=None), 0)
 
