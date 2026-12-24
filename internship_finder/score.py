@@ -43,8 +43,9 @@ CASE_SENSITIVE = {"r", "go"}
 NOT_CODING = {"r", "c", "tableau", "power bi", "matlab", "verilog", "plc", "cad", "sap", "servicenow", "salesforce",
               "git", "llm apis", "azure"}
 
-YOUNG = re.compile(r"\bfreshm[ae]n\b|\bsophomores?\b|first[- ]year (student|undergrad)|all (class years|undergraduates?|"
-                   r"class levels)|any (class year|year of study)|(1st|first) (or|and) (2nd|second)[- ]year|"
+YOUNG = re.compile(r"\bfreshm[ae]n\b|\bunderclassm[ae]n\b|\bsophomores?\b|first[- ]year (student|undergrad)|"
+                   r"all (class years|undergraduates?|class levels)|any (class year|year of study)|"
+                   r"(1st|first) (or|and) (2nd|second)[- ]year|"
                    # "at least one year of college": met by the summer after the first year
                    r"\b(one|1)( \(1\))? (full )?(academic )?year of (completed |academic )?(undergrad|college|university)",
                    re.I)

@@ -8,8 +8,8 @@ BODY = "About the role: you will build services. Qualifications: Python. "
 WINDOW = ((2028, 12), (2030, 5))  # graduating between December 2028 and May 2030
 
 
-def labels(text):
-    return [label for label, _ in scan(BODY + text).flags]
+def labels(text, year=None):
+    return [label for label, _ in scan(BODY + text, year=year).flags]
 
 
 class ScanTest(unittest.TestCase):
@@ -160,6 +160,11 @@ class ScanTest(unittest.TestCase):
             self.assertEqual(scan(BODY + text, year=2027).flags, [], text)
         rising = scan(BODY + "You are a rising junior (junior year commencing Fall 2027).", year=2027)
         self.assertNotIn(jd.SEASON, rising.labels)
+
+    def test_months_of_the_school_year(self):
+        self.assertIn(jd.SEASON, labels("Available January to June 2027 for at least 30 hours per week.", 2027))
+        self.assertNotIn(jd.SEASON, labels("Interviews run from October to December 2026.", 2027))
+        self.assertIn(jd.PART_TIME, labels("Work 25-30 hours per week during the school semester."))
 
     def test_start_dates_outside_the_summer(self):
         for text in ("Start Date: January 2027.", "The internship will begin in mid January 2027.",

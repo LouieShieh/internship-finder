@@ -116,7 +116,7 @@ CHECKS = [
      re.compile(r"\b(within|graduat\w*|completed|experience)\b[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.
     (PART_TIME, re.compile(
-        r"part[- ]time|year[- ]round|during the (academic|school) year|\b[12]\d\s*hours (per|a|each) week",
+        r"part[- ]time|year[- ]round|during the (academic|school) (year|semester)|\b[12]\d\s*hours (per|a|each) week",
         re.I),
      # "Have you worked here full-time / part-time?", "part-time employment is a plus", benefits fine print,
      # "June - August with potential to extend part time in the fall", "applications are accepted year-round".
@@ -159,11 +159,12 @@ SEASON_YEAR = re.compile(r"\b(spring|summer|fall|autumn|winter)(?: semester| ter
 SCHOOL_TERM = re.compile(r"\b(enrol\w*|return\w*|(sopho|juni|seni)or\w*)\b[^.;]{0,40}?(?:" + SEASON_YEAR.pattern
                          + ")|(?:" + SEASON_YEAR.pattern + r")(?=\s+(graduat|class|semester))", re.I)
 SUMMER_TOO = re.compile(r"\bsummer\s*(/|,|or|and|&)\s*(spring|fall|autumn|winter)\s*20[2-3]\d", re.I)
-# "Start date: January 2027", "to begin in Q1 2027", "from February - June 2027"
+# "Start date: January 2027", "to begin in Q1 2027", "from February - June 2027", "available January to June 2027"
 OTHER_START = re.compile(
     r"\b(start(s|ing)?( date)?|begin(s|ning)?|commenc\w+|internship dates|dates of (the )?internship)\b[^.;]{0,45}?"
     r"\b(jan|feb|mar|sep|oct|nov|dec|q1|q4)(uary|ruary|ch|t|tember|ober|ember)?\b\.?[^.;]{0,20}?20[2-3]\d|"
-    r"\bfrom (early |mid[- ]|late )?(january|february|march|september|october)\b[^.;]{0,25}20[2-3]\d", re.I)
+    r"\bfrom (early |mid[- ]|late )?(january|february|march|september|october)\b[^.;]{0,25}20[2-3]\d|"
+    r"\b(january|february|september|october) (to|through|until|-|–) (early |mid[- ]|late )?[a-z]{3,9} 20[2-3]\d", re.I)
 NOT_THE_JOB = re.compile(
     r"(appl(y|ication)|interview|recruit|posting|posted|review|offers?|hiring|deadline|benefits)[^.;]{0,60}", re.I)
 OR_SUMMER = re.compile(r"\bor (in |early |mid[- ]|late )?(may|june?)\b[^.;]{0,12}20[2-3]\d", re.I)
