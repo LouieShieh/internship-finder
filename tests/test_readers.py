@@ -12,9 +12,10 @@ from internship_finder.readers import BLOCKED, CLOSED, OK, UNREADABLE, Posting, 
 LONG = "You will build internal tools for the data team and learn from senior engineers every week. " * 4
 
 
-def http_error(code):
+def http_error(code, text=""):
     error = urllib.error.HTTPError("https://example.com", code, "error", {}, None)
     error.close()
+    error.text = text
     return error
 
 
@@ -99,9 +100,16 @@ class ReaderTest(unittest.TestCase):
         greenhouse = "https://job-boards.greenhouse.io/acme/jobs/1"
         self.assertEqual(self.read(greenhouse, {"https://boards-api": http_error(404)}).status, CLOSED)
         url = "https://careers.example.com/1"
-        for text in ("Sorry, this position has been filled.",
+        for text in ("Sorry, this position has been filled.", "Page not found. Contact this webpage's owner.",
+                     "This position is no longer accepting candidates.",
                      "The page you are trying to access is for employees. Please login."):
             self.assertEqual(self.read(url, {url: text}).status, CLOSED, text)
+
+    def test_workday_says_when_a_posting_was_taken_down(self):
+        url = "https://acme.wd1.myworkdayjobs.com/Careers/job/Austin/SWE_R1"
+        gone = http_error(403, '{"errorCode":"S22","httpStatus":403,"message":"permission denied"}')
+        self.assertEqual(self.read(url, {url[:20]: gone}).status, CLOSED)
+        self.assertEqual(self.read(url, {url[:20]: http_error(403)}).status, BLOCKED)  # any other refusal
 
     def test_refusals_and_failures(self):
         url = "https://acme.wd1.myworkdayjobs.com/Careers/job/Austin/SWE_R1"

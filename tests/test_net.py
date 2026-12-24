@@ -21,6 +21,7 @@ class Handler(BaseHTTPRequestHandler):
             "/busy-once": (429 if first else 200, {"Retry-After": "0"}, b"hello"),
             "/busy-for-an-hour": (429, {"Retry-After": "3600"}, b""),
             "/challenge": (403, {"cf-mitigated": "challenge"}, b"Security check"),
+            "/refused": (403, {}, b'{"errorCode":"S22"}'),
             "/short": (302, {"Location": "http://jobs.invalid/123"}, b""),
         }.get(self.path, (404, {}, b""))
         self.send_response(status)
@@ -61,6 +62,11 @@ class RequestTest(unittest.TestCase):
             net.fetch(self.base + "/missing")
         self.assertEqual(caught.exception.code, 404)
         self.assertEqual(Handler.hits, ["/missing"])
+
+    def test_error_pages_can_be_read(self):
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            net.fetch(self.base + "/refused")
+        self.assertEqual(caught.exception.text, '{"errorCode":"S22"}')
 
     def test_a_busy_site_is_asked_again_after_a_pause(self):
         self.assertEqual(net.fetch(self.base + "/busy-once"), "hello")

@@ -120,6 +120,16 @@ def _curl(args):
     return int(status or 0), final, done.stdout
 
 
+def _error_text(error):
+    """The start of an error page (some sites say there what is wrong), closing the connection."""
+    try:
+        return error.read(2000).decode("utf-8", errors="replace")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    finally:
+        error.close()
+
+
 def _open(url, timeout, data=None, headers=None):
     """One request. Returns (final_url, body); raises HTTPError with the real status code."""
     request = urllib.request.Request(url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})})
@@ -129,7 +139,7 @@ def _open(url, timeout, data=None, headers=None):
             # Some sites send gzip even though we don't ask for it.
             return response.geturl(), gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body
     except urllib.error.HTTPError as error:
-        error.close()  # only the code and headers are needed
+        error.text = _error_text(error)
         if (error.headers or {}).get("cf-mitigated") == "challenge":
             raise Blocked(f"{urlsplit(url).hostname} asked for a browser check") from error
         raise

@@ -25,9 +25,11 @@ TIMEOUT = 8
 OK, CLOSED, BLOCKED, UNREADABLE = "ok", "closed", "blocked", "unreadable"
 
 # What a page says when the job is gone, or only visible to employees.
-GONE = re.compile(r"no longer (accepting applications|available|open|active|posted)|(position|job|posting) (has been|is) "
+GONE = re.compile(r"no longer (accepting (applications|candidates)|available|open|active|posted)|"
+                  r"(position|job|posting) (has been|is) "
                   r"(filled|closed|removed|expired)|page you are trying to access is for employees|"
                   r"job (you are looking for|posting) (could not be|was not|isn['’]t|is not) (found|available)", re.I)
+NOT_FOUND = re.compile(r"page (was |is )?not found|page is (currently )?unavailable|404 error", re.I)
 # Signs that a page's text is a real posting rather than an empty shell. Avoid words such as "skills" or "Job
 # Description" that also appear as menu labels.
 JD_WORDS = re.compile(r"qualification|responsibilit|requirement|you will|you['’]ll|you bring|about the role", re.I)
@@ -71,15 +73,25 @@ def _join(*parts):
 
 # --- One reader per job site ---------------------------------------------------------------------------------
 
+def _workday_posting(host, tenant, site, path):
+    try:
+        data = _json(f"https://{host}/wday/cxs/{tenant}/{site}/job/{path}")
+    except urllib.error.HTTPError as error:
+        # S22 is Workday's answer for a posting that was taken down. In a browser the same link says "The page you
+        # are looking for doesn't exist".
+        if '"S22"' in getattr(error, "text", ""):
+            raise Gone from error
+        raise
+    return _join(data["jobPostingInfo"]["jobDescription"])
+
+
 def _workday(match):
     host, site, path = match.groups()
-    return _join(_json(f"https://{host}/wday/cxs/{host.split('.')[0]}/{site}/job/{path}")
-                 ["jobPostingInfo"]["jobDescription"])
+    return _workday_posting(host, host.split(".")[0], site, path)
 
 
 def _workday_site(match):
-    host, tenant, site, path = match.groups()
-    return _join(_json(f"https://{host}/wday/cxs/{tenant}/{site}/job/{path}")["jobPostingInfo"]["jobDescription"])
+    return _workday_posting(*match.groups())
 
 
 def _ashby(match):
@@ -299,7 +311,7 @@ def _read_page(url):
     if text:
         return Posting(OK, text, True)
     text = plain_text(page)
-    if GONE.search(text) and len(text) < 20_000:
+    if (GONE.search(text) and len(text) < 20_000) or (NOT_FOUND.search(text) and len(text) < 500):
         return Posting(CLOSED)
     return Posting(OK, text) if len(text) <= MAX_PAGE_TEXT and JD_WORDS.search(text) else Posting(UNREADABLE)
 
