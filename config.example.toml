@@ -10,7 +10,7 @@ days = 14                # only roles posted in the last N days / 只看最近 N
 max_per_company = 2      # hide a company once you have this many applications there / 在一家公司投满这么多个就隐藏它
 check_jd = "all"         # read every job description; a number reads only that many, best-looking first / 读每个 JD；写数字就只读最有希望的那么多个
 read_minutes = 10        # Workday is read slowly; stop after this long and go on in the next run / Workday 只能慢慢读，读够这么久就停，下次接着读
-# sources = ["simplify", "vansh", "speedyapply", "automated"]
+# sources = ["simplify", "vansh", "speedyapply", "automated", "boardsweep", "dreamwork"]
 
 [profile]
 # Used for the ranking. Skills the tool doesn't know are matched as you write them.

@@ -139,6 +139,10 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(self.read("https://careers.example.com/1", {"https://careers": http_error(403)}).status, BLOCKED)
         self.assertEqual(self.read("https://careers.example.com/1", {}).status, UNREADABLE)
 
+    def test_sites_whose_terms_forbid_programs_are_never_asked(self):
+        self.assertEqual(self.read("https://www.dreamworkhq.com/job/1", {"https://www": "An internship. " * 50}).status, UNREADABLE)
+        self.assertEqual(self.requests, [])
+
     def test_html_entities_and_markup(self):
         self.assertEqual(plain_text("<p>We&nbsp;can&#39;t sponsor</p><script>x()</script>"), "We can't sponsor")
 

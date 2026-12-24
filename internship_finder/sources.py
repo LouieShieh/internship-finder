@@ -4,6 +4,7 @@ The parse_* functions take already-downloaded data so they can be tested without
 downloads and parses one list by name.
 """
 
+import html
 import json
 import re
 from dataclasses import dataclass
@@ -18,8 +19,12 @@ SOURCE_URLS = {
     "vansh": RAW + "/vanshb03/Summer{year}-Internships/HEAD/.github/scripts/listings.json",
     "speedyapply": RAW + "/speedyapply/{year}-SWE-College-Jobs/HEAD/README.md",
     "automated": RAW + "/zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships/HEAD/docs/api/jobs.json",
+    "boardsweep": RAW + "/Boardsweep/summer-{year}-internships/HEAD/fields/{field}.md",
+    "dreamwork": RAW + "/dreamworkhq/Tech-Internships-{year}/HEAD/data/listings.json",
 }
-SOURCE_LABELS = {"simplify": "Simplify", "vansh": "vansh", "speedyapply": "Speedy", "automated": "Automated"}
+SOURCE_LABELS = {"simplify": "Simplify", "vansh": "vansh", "speedyapply": "Speedy", "automated": "Automated",
+                 "boardsweep": "Boardsweep", "dreamwork": "DreamWork"}
+BOARDSWEEP_FIELDS = ("software", "aiml", "security", "quant")
 
 # The sponsorship markers each list uses, mapped to one vocabulary.
 SPONSORSHIP = {
@@ -143,8 +148,87 @@ def parse_automated(data, year):
     return rows
 
 
+def _season(title, year):
+    """(season_known, other_season) from the title alone, for lists that don't say."""
+    named = re.search(r"\b(spring|summer|fall|autumn|winter)\b[^a-z]{0,3}(20\d\d)", title, re.I)
+    if not named:
+        return False, ""
+    known = (named.group(1).lower(), named.group(2)) == ("summer", str(year))
+    return known, "" if known else named.group(0)
+
+
+def _month_day(text, today):
+    """"Dec 22 ⚡ 6m" -> the last December 22."""
+    try:
+        day = datetime.strptime(" ".join(text.split("<")[0].split()[:2] + [str(today.year)]), "%b %d %Y").date()
+        return day if day <= today else day.replace(year=today.year - 1)
+    except ValueError:
+        return None
+
+
+def parse_boardsweep(markdown, today, year):
+    """Boardsweep tables: | Company | Role | Where and pay | Posted | Apply |, one page per field.
+
+    "↳" repeats the company above. The marks come from the postings themselves: 🛂 no sponsorship, 🇺🇸 citizens
+    only, 🎓 advanced degree (dropped here, like the graduate roles of the other lists).
+    """
+    rows, company = [], ""
+    for line in markdown.splitlines():
+        cells = [html.unescape(cell).replace("\xa0", " ").strip() for cell in line.strip().strip("|").split(" | ")]
+        if len(cells) != 5 or not (link := re.search(r'href="([^"]+)"', cells[4])):
+            continue
+        name = re.search(r"\*\*(.+?)\*\*", cells[0])
+        company = name.group(1) if name else company
+        if "🎓" in cells[1]:
+            continue
+        title = re.sub(r"<[^>]+>|[^\w\s!-~‐-‟&]", "", cells[1]).strip()
+        place, _, pay = cells[2].partition("<br>")
+        place = "" if re.fullmatch(r"-|\d+ locations", place, re.I) else place
+        known, other = _season(title, year)
+        rows.append(Listing(
+            company=company, title=title, locations=[place], url=link.group(1), posted=_month_day(cells[3], today),
+            source="Boardsweep", salary=re.sub(r"<[^>]+>", "", pay).strip(" -"), season_known=known, other_season=other,
+            sponsorship="citizens-only" if "🇺🇸" in cells[1] else "no-sponsorship" if "🛂" in cells[1] else "",
+        ))
+    return rows
+
+
+def parse_dreamwork(data, year):
+    """DreamWork listings.json. Its links lead to DreamWork's own pages, whose terms don't allow programs to read
+    them, so a role that only this list carries is shown without its posting (see readers.OFF_LIMITS)."""
+    rows = []
+    for item in data.get("listings", []):
+        known, other = _season(item.get("title") or "", year)
+        try:
+            posted = datetime.fromisoformat((item.get("postedAt") or item["firstIndexedAt"]).replace("Z", "+00:00")).date()
+        except (KeyError, ValueError):
+            posted = None
+        top = item.get("salaryMax") or item.get("salaryMin")
+        rows.append(Listing(
+            company=item.get("company") or "", title=item.get("title") or "", locations=[item.get("location") or ""],
+            url=(item.get("url") or "").split("?")[0], posted=posted, source="DreamWork",
+            salary=f"${top}/{item['salaryPeriod']}" if top and item.get("salaryPeriod") else "",
+            season_known=known, other_season=other,
+        ))
+    return rows
+
+
+def _load_boardsweep(url, year, today):
+    rows = []
+    for field in BOARDSWEEP_FIELDS:
+        page, pages = 1, 1
+        while page <= pages:
+            text = fetch(url.format(year=year, field=field if page == 1 else f"{field}-{page}"))
+            pages = int(more.group(1)) if (more := re.search(r"Page \d+ of (\d+)", text)) else 1
+            rows += parse_boardsweep(text, today, year)
+            page += 1
+    return rows
+
+
 def load_source(name, year, today, url=None):
-    """Download one list by name ('simplify', 'vansh', 'speedyapply', 'automated') and parse it."""
+    """Download one list by name (see SOURCE_URLS) and parse it."""
+    if name == "boardsweep":
+        return _load_boardsweep(url or SOURCE_URLS[name], year, today)
     url = url or SOURCE_URLS[name].format(year=year)
     if name == "speedyapply":
         return parse_speedyapply(fetch(url), today)
@@ -155,4 +239,6 @@ def load_source(name, year, today, url=None):
         return parse_vansh(data, year)
     if name == "automated":
         return parse_automated(data, year)
+    if name == "dreamwork":
+        return parse_dreamwork(data, year)
     raise ValueError(f"unknown source: {name}")

@@ -129,6 +129,15 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(roles[0].posted, date(2026, 11, 17))
         self.assertEqual(roles[0].sponsorship, {"offers"})
 
+    def test_the_employers_own_link_is_shown_first(self):
+        links = ["https://www.dreamworkhq.com/job/1", "https://go.vansh.nyc/x", "https://zeta.com/jobs/1"]
+        roles = merge([listing(url=url) for url in links], {})
+        self.assertEqual(roles[0].url, links[2])
+        roles[0].urls.discard(links[2])
+        self.assertEqual(roles[0].url, links[1])
+        roles[0].urls.discard(links[1])
+        self.assertEqual(roles[0].url, links[0])
+
     def test_a_role_filed_under_another_season(self):
         winter = listing(title="Backend Intern", url="https://boards.greenhouse.io/acme/jobs/7")
         same_title = listing(url="https://boards.greenhouse.io/acme/jobs/8")

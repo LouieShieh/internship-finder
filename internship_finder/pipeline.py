@@ -8,6 +8,7 @@ from .filters import INTERN, NO, grade_title, is_underclass_program
 from .links import SHORT_LINK, posting_keys
 from .normalize import company_key, title_tokens
 from .places import where
+from .readers import OFF_LIMITS
 from .sources import BLOCKING
 
 
@@ -40,9 +41,9 @@ class Role:
 
     @property
     def url(self):
-        """The link to show: a direct job-site link if any list has one, else a short link."""
-        direct = sorted(u for u in self.urls if u and not SHORT_LINK.search(u))
-        return direct[0] if direct else min(self.urls, default="")
+        """The link to show: the employer's own if any list has it, then a short link, then another site's page."""
+        return min(filter(None, self.urls), default="", key=lambda u: (
+            2 if OFF_LIMITS.search(u) else 1 if SHORT_LINK.search(u) else 0, u))
 
 
 LIMIT_REACHED = "company limit reached"

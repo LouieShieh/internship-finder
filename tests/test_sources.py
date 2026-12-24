@@ -1,7 +1,11 @@
 import unittest
 from datetime import date
+from unittest import mock
 
-from internship_finder.sources import parse_automated, parse_simplify, parse_speedyapply, parse_vansh
+from internship_finder import sources
+from internship_finder.score import hourly_pay
+from internship_finder.sources import (parse_automated, parse_boardsweep, parse_dreamwork, parse_simplify,
+                                       parse_speedyapply, parse_vansh)
 
 TODAY = date(2026, 11, 20)
 
@@ -65,6 +69,55 @@ class SpeedyApplyTest(unittest.TestCase):
         self.assertEqual(airbnb.url, "https://careers.airbnb.com/positions/1?gh_jid=1")
         self.assertEqual((acme.company, acme.salary, acme.posted), ("Acme", "", date(2026, 10, 21)))
         self.assertEqual(acme.locations, ["Remote in US"])
+
+
+class BoardsweepTest(unittest.TestCase):
+    PAGE = "\n".join([
+        "| Company | Role | Where and pay | Posted | &nbsp;Apply&nbsp; |",
+        "| --- | --- | --- | --- | :---: |",
+        '| <img src="https://x/logo">&nbsp; **Faith &amp; Co** | Software Intern &#8211; Summer 2027 ✨ | '
+        'Menasha,&nbsp;WI<br><sub>$30/hr</sub> | Nov&nbsp;18<br><sub>⚡&nbsp;6m</sub> | <a href="https://f.co/1?a=1&amp;b=2">'
+        '<img src="apply.png"></a> |',
+        '| ↳ | AI Intern 🛂 | 2 locations<br><sub>-</sub> | Dec&nbsp;30 | <a href="https://f.co/2">x</a> |',
+        '| ↳ | Research Intern 🎓 | Remote<br><sub>-</sub> | Nov&nbsp;18 | <a href="https://f.co/3">x</a> |',
+        '| **Beta** | Data Intern, Spring 2027 🇺🇸 | -<br><sub>-</sub> | - | <a href="https://b.co/4">x</a> |',
+    ])
+
+    def test_marks_dates_and_repeated_companies(self):
+        first, second, third = parse_boardsweep(self.PAGE, TODAY, 2027)  # the 🎓 role is not for undergraduates
+        self.assertEqual((first.company, first.title), ("Faith & Co", "Software Intern – Summer 2027"))
+        self.assertEqual((first.url, first.salary, first.locations), ("https://f.co/1?a=1&b=2", "$30/hr", ["Menasha, WI"]))
+        self.assertEqual((first.posted, first.season_known), (date(2026, 11, 18), True))
+        self.assertEqual((second.company, second.sponsorship, second.locations), ("Faith & Co", "no-sponsorship", [""]))
+        self.assertEqual(second.posted, date(2025, 12, 30))  # a December date seen in November is last year's
+        self.assertEqual((third.sponsorship, third.other_season, third.posted), ("citizens-only", "Spring 2027", None))
+
+    def test_all_pages_of_all_fields_are_read(self):
+        asked = []
+
+        def fetch(url):
+            asked.append(url.rsplit("/", 1)[-1])
+            return "Page 1 of 2\n" + self.PAGE if "software" in url else self.PAGE
+
+        with mock.patch.object(sources, "fetch", fetch):
+            rows = sources.load_source("boardsweep", 2027, TODAY)
+        self.assertEqual(asked, ["software.md", "software-2.md", "aiml.md", "security.md", "quant.md"])
+        self.assertEqual(len(rows), 15)
+
+
+class DreamWorkTest(unittest.TestCase):
+    def test_dates_pay_and_links(self):
+        rows = parse_dreamwork({"listings": [
+            {"title": "Software Intern (Summer 2027)", "company": "Acme", "location": "Austin, TX, United States",
+             "salaryMin": 62400, "salaryMax": 83200, "salaryPeriod": "annual", "postedAt": "2026-11-15T17:20:39.000Z",
+             "url": "https://www.dreamworkhq.com/job/1?utm_source=github"},
+            {"title": "Data Intern", "company": "Beta", "location": None, "salaryMin": None, "salaryMax": None,
+             "salaryPeriod": None, "postedAt": None, "firstIndexedAt": "2026-11-16T01:00:00Z", "url": "u2"},
+        ]}, 2027)
+        self.assertEqual((rows[0].posted, rows[0].season_known), (date(2026, 11, 15), True))
+        self.assertEqual(rows[0].url, "https://www.dreamworkhq.com/job/1")
+        self.assertEqual(hourly_pay(rows[0].salary), 40)
+        self.assertEqual((rows[1].posted, rows[1].salary, rows[1].locations), (date(2026, 11, 16), "", [""]))
 
 
 class AutomatedTest(unittest.TestCase):

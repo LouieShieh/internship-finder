@@ -60,9 +60,9 @@ International students applying for internships run into the same problems again
 
 ## What it does / 它做了什么
 
-1. **Collects** open Summer internships from four public lists (see [Data sources](#data-sources--数据来源)).
+1. **Collects** open Summer internships from six public lists (see [Data sources](#data-sources--数据来源)).
 
-   **收集**：从四个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
+   **收集**：从六个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
 2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "no
    sponsorship" or "citizens only", and companies on an exclusion list. When a list gives no clear
    location or season, the role is kept and marked instead of dropped. A role filed under another season comes
@@ -303,13 +303,15 @@ H-1B 数量来自 USCIS 的 [H-1B Employer Data Hub](https://www.uscis.gov/tools
 | [vanshb03/Summer2027-Internships](https://github.com/vanshb03/Summer2027-Internships) | Marks many more roles as "no sponsorship" / "citizens only"<br>标"不担保"/"仅限公民"的岗位多得多 |
 | [speedyapply/2027-SWE-College-Jobs](https://github.com/speedyapply/2027-SWE-College-Jobs) | Includes salaries for many roles<br>很多岗位带薪资 |
 | [zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships](https://github.com/zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships) | Reads employer job boards directly, so it finds roles the curated lists haven't added (in November 2026, about 290 US tech internships for Summer 2027 that none of the other three listed)<br>直接读公司自己的招聘系统，能找到人工列表还没收录的岗位（2026 年 11 月，约有 290 个美国 2027 暑期技术实习是另外三个列表都没有的） |
+| [Boardsweep/summer-2027-internships](https://github.com/Boardsweep/summer-2027-internships) | Reads thousands of employer job boards and marks postings that offer no sponsorship, need citizenship or want a graduate degree<br>读几千家公司的招聘系统，并标出不担保、仅限公民、要求研究生的岗位 |
+| [dreamworkhq/Tech-Internships-2027](https://github.com/dreamworkhq/Tech-Internships-2027) | Finds roles on smaller career sites. Its links lead to DreamWork's own job pages, whose terms don't allow programs to read them, so the tool leaves those to you<br>能找到小公司自己网站上的岗位。它的链接指向 DreamWork 自己的职位页，条款不允许程序读取，所以这些要你自己打开看 |
 
 The lists are downloaded when the tool runs and are not redistributed; each belongs to its maintainers.
-For another year, pass `--year 2028`. The first three lists follow a yearly naming pattern. The automated
+For another year, pass `--year 2028`. All lists but the automated one follow a yearly naming pattern. The automated
 list's URL is set per cycle in `internship_finder/sources.py`, or you can override it with
 `[search] source_urls`.
 
-列表在运行时下载，本仓库不转发这些数据，它们归各自的维护者所有。换年份用 `--year 2028`：前三个列表每年按固定规则命名，自动列表的地址按招聘季写在 `internship_finder/sources.py` 里，也可以用 `[search] source_urls` 覆盖。
+列表在运行时下载，本仓库不转发这些数据，它们归各自的维护者所有。换年份用 `--year 2028`：除了自动列表，其他列表每年都按固定规则命名；自动列表的地址按招聘季写在 `internship_finder/sources.py` 里，也可以用 `[search] source_urls` 覆盖。
 
 **Etiquette.** The tool only reads public lists and the public posting APIs that job sites provide for
 career pages. It identifies itself with a `User-Agent` of `internship-finder/<version>`. It spaces out its
