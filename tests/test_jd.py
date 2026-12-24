@@ -96,6 +96,10 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(labels("Must have junior or senior standing."), ["class year"])
         self.assertEqual(labels("Completion of at least sophomore year."), ["class year"])
         self.assertEqual(labels("You will work with a senior engineer."), [])
+        self.assertEqual(scan("College student (priority given to rising seniors)").flags,
+                         [(jd.CLASS_YEAR, "priority given to rising seniors")])
+        self.assertEqual(scan("Rising seniors are strongly preferred.").flags,
+                         [(jd.CLASS_YEAR, "Rising seniors are strongly preferred")])
         self.assertEqual(labels("Open to freshmen, sophomores, juniors or seniors."), [])
 
     def test_part_time(self):

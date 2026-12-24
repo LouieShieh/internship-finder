@@ -86,7 +86,9 @@ CHECKS = [
     (EXPORT, re.compile(
         r"(subject to|access(es)?( to)?)\b[^.;]{0,60}export[- ]control|"
         r"export control[^.;]{0,120}\b(applicants?|candidates?|hiring)\b", re.I), None),
+    # The words around it are kept when they make it a preference: "priority given to rising seniors".
     (CLASS_YEAR, re.compile(
+        r"(?:\b(?:priority|preference|prefer\w*)\b[^.;:]{0,25})?(?:"
         r"\b(junior|senior)s? (or|and|/) (junior|senior)s? (standing|status|year)|"
         r"\b(junior|senior) (standing|status)\b|"
         r"\b(rising|current) (junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
@@ -94,8 +96,8 @@ CHECKS = [
         r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*|of)|"
         r"(entering|going into) (their|your|the) (junior|senior|third|fourth|final) year|"
         r"complet\w+ (of )?(at least |a minimum of |their |your |the )*(sophomore|junior|second|third|two|three|2|3)"
-        r"( \(\d\))? (full )?(academic )?years?\b(?! of (professional|work|experience|relevant))",
-        re.I),
+        r"( \(\d\))? (full )?(academic )?years?\b(?! of (professional|work|experience|relevant))"
+        r")(?:[^.;:,]{0,25}\b(?:preferred|a plus)\b)?", re.I),
      # "Freshmen, sophomores, juniors or seniors" is open to everyone.
      re.compile(r"(freshm[ae]n|first[- ]year|sophomores?)\s*(,|or|and|/|through|to|-)[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.

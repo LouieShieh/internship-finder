@@ -58,6 +58,7 @@ GOVERNMENT_WORK = re.compile(r"\bdod\b|department of (defense|war|energy|homelan
                              r"contractor|customer|program|sector|technology)|national security|\bclassified (work|"
                              r"program|information|environment)", re.I)
 SENIOR_ONLY = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b", re.I)
+PREFERENCE = re.compile(r"prefer|priority|a plus", re.I)
 JUNIOR = re.compile(r"junior|sophomore|second|two|\b2\b", re.I)
 
 _MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s?(k\b)?"
@@ -160,7 +161,8 @@ def score(role, today, profile=None, posting=None, check=None):
             elif label == jd.EXPORT:
                 add(-10, label)
             elif label == jd.CLASS_YEAR:
-                add(-15 if SENIOR_ONLY.search(words) and not JUNIOR.search(words) else -3, f"class year: {words}")
+                must = SENIOR_ONLY.search(words) and not JUNIOR.search(words) and not PREFERENCE.search(words)
+                add(-15 if must else -3, f"class year: {words}")
             elif label == jd.PART_TIME:
                 add(-5, label)
             elif label == jd.SEASON:

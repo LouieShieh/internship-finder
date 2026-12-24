@@ -80,6 +80,12 @@ class ScoreTest(unittest.TestCase):
         self.assertLess(points(role(), STACK + refusal), points(role(), STACK + refusal + welcome))
         self.assertGreater(points(role(), STACK + "OPT/CPT candidates welcome."), points(role(), STACK))
 
+    def test_a_preferred_class_year_is_not_a_rule(self):
+        clean, wanted, required = (points(role(), STACK + text) for text in (
+            "", "Rising seniors preferred.", "You must be a rising senior."))
+        self.assertGreater(clean, wanted)
+        self.assertGreater(wanted, required)
+
     def test_graduation_dates(self):
         fits = points(role(), STACK + "Graduating between December 2028 and May 2029.")
         self.assertGreater(fits, points(role(), STACK))
