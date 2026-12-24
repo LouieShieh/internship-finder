@@ -3,15 +3,18 @@ import csv
 import io
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
-from internship_finder import cli
+from internship_finder import claude, cli, jd
+from internship_finder.ai import Reading
 from internship_finder.readers import BLOCKED, OK, Posting
 from internship_finder.sources import Listing
 
 BOARD = "https://boards.greenhouse.io/acme/jobs/"
+READER = claude.Reader  # the real one, for tests that replace it
 
 
 SOON = date.today() + timedelta(days=5)
@@ -40,7 +43,7 @@ class RunTest(unittest.TestCase):
         BOARD + "6": Posting(BLOCKED),
     }
 
-    def run_cli(self, *flags):
+    def run_cli(self, *flags, reader=None):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         folder = Path(folder.name)
@@ -54,10 +57,11 @@ class RunTest(unittest.TestCase):
             self.asked = list(urls)
             return {url: self.POSTINGS[url] for url in urls}
 
-        printed = io.StringIO()
+        printed, self.warned = io.StringIO(), io.StringIO()
         with mock.patch.object(cli, "load_all", lambda settings, today: (self.LISTINGS, {"Simplify": 6})), \
                 mock.patch.object(cli, "read_all", read_all), \
-                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
+                mock.patch.object(claude, "Reader", reader or READER), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(self.warned):
             cli.main(["--config", str(folder / "config.toml"), *flags])
         tables = {}
         for name in ("shortlist", "dropped"):
@@ -86,6 +90,52 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(self.asked), 1)
         tables, _ = self.run_cli("--check-jd", "0")
         self.assertEqual({row["jd_check"] for row in tables["shortlist"]}, {""})
+
+    def test_ai_reading(self):
+        jobs_read = []
+
+        class Reader(READER):
+            def __init__(self, settings):
+                super().__init__(settings, connect=lambda: (None, None))
+
+            def read(self, jobs, tell):
+                jobs_read.extend(role.company for role, _ in jobs)
+                self.asked, self.cost = 2, 0.01
+                return {BOARD + "1": Reading(9, "Writes Scala.", "Knows none."),
+                        BOARD + "2": Reading(3, rules=[(jd.CITIZEN, "citizens only")])}
+
+        tables, printed = self.run_cli("--ai", reader=Reader)
+        self.assertEqual(jobs_read, ["Beta", "Acme"])  # the best first, and only those that could be downloaded
+        rows = {row["company"]: row for row in tables["shortlist"]}
+        self.assertEqual((rows["Acme"]["ai_fit"], rows["Acme"]["ai_note"]), ("9", "Writes Scala. Knows none."))
+        self.assertEqual(rows["Tapped"]["ai_fit"], "")
+        self.assertIn("citizenship/clearance (found by AI): citizens only", rows["Beta"]["jd_check"])
+        self.assertIn("AI readings by claude-haiku-5-5: 2 new for $0.01, 0 from earlier runs", printed)
+        self.assertIn("in 1 postings it found a rule that the keyword check had missed", printed)
+        self.assertIn("the keyword check found a rule against these, but the AI didn't", printed)
+
+    def test_ai_reading_without_an_account(self):
+        def connect():
+            raise claude.Unavailable("you are not signed in")
+
+        plain, _ = self.run_cli()
+        tables, printed = self.run_cli("--ai", reader=lambda settings: READER(settings, connect=connect))
+        self.assertEqual(tables, plain)  # the run goes on as if the AI reading were off
+        self.assertIn("no new AI readings in this run: you are not signed in", self.warned.getvalue())
+        self.assertIn("2 left for the next run", printed)
+
+    def test_ai_settings_are_checked_before_the_run(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_cli("--ai", reader=lambda settings: READER(replace(settings, ai_model="gpt")))
+        self.assertIn("gpt", str(stopped.exception))
+        self.assertEqual(self.asked, [])
+
+    def test_ai_is_off_unless_asked_for(self):
+        def reader(settings):
+            raise AssertionError("not asked for")
+
+        _, printed = self.run_cli(reader=reader)
+        self.assertNotIn("AI readings", printed)
 
 
 if __name__ == "__main__":

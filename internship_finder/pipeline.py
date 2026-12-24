@@ -38,6 +38,8 @@ class Role:
     h1b: int | None = None
     h1b_employer: str = ""
     jd: str = ""
+    ai_fit: int | None = None  # 0-10, from the AI reading (ai.py)
+    ai_note: str = ""          # what the job is and how it matches you, in the AI's words
     score: int = 0
     why: str = ""
 

@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from . import jd, score
+from . import claude, jd, score
 from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
@@ -19,8 +19,9 @@ from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
-COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "first_listed", "closes", "salary",
-           "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
+COLUMNS = ["score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted", "first_listed",
+           "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check",
+           "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
@@ -44,6 +45,9 @@ def parse_args(argv):
     parser.add_argument("--no-h1b", action="store_true", help="skip the H-1B lookup")
     parser.add_argument("--no-default-exclusions", action="store_true",
                         help="don't use the bundled list of companies that bar F-1 students")
+    parser.add_argument("--ai", action=argparse.BooleanOptionalAction, default=None,
+                        help="let Claude read every posting and judge how well it fits you (needs an API account)")
+    parser.add_argument("--ai-max-cost", type=float, metavar="DOLLARS", help="most an AI reading may cost (1.00)")
     parser.add_argument("--output-dir", type=Path, help="where to write the CSV (default ./output)")
     return parser.parse_args(argv)
 
@@ -57,7 +61,7 @@ def settings_from(args):
         "max_per_company": args.max_per_company, "check_jd": args.check_jd, "sources": args.sources,
         "h1b_csv": args.h1b_csv, "min_h1b": args.min_h1b, "output_dir": args.output_dir,
         "grad_window": parse_window(args.grad_window) if args.grad_window else None,
-        "h1b": False if args.no_h1b else None,
+        "h1b": False if args.no_h1b else None, "ai": args.ai, "ai_max_cost": args.ai_max_cost,
         "default_exclusions": False if args.no_default_exclusions else None,
     }
     return build_settings(config, overrides)
@@ -101,6 +105,8 @@ def shortlist_row(role):
     return {
         "score": role.score,
         "why": role.why,
+        "ai_fit": "" if role.ai_fit is None else role.ai_fit,
+        "ai_note": role.ai_note,
         "underclass": "yes" if role.underclass else "",
         "company": role.company,
         "title": role.title,
@@ -147,15 +153,27 @@ def read_postings(roles, settings):
                     minutes=settings.read_minutes)
 
 
-def score_roles(roles, today, profile, postings=None, checks=None):
-    """Set score, why and jd on each role. postings and checks are {url: Posting} and {url: JDCheck}."""
+def read_with_ai(reader, roles, postings, checks):
+    """Let Claude read the postings that could be downloaded. Returns {url: ai.Reading}."""
+    jobs = [(role, postings[role.url]) for role in roles if role.url in checks and checks[role.url].readable]
+    readings = reader.read(jobs, tell=lambda message: print(message, file=sys.stderr))
+    if reader.left and reader.asked:
+        warn(f"the AI reading stopped early: {reader.stopped}")
+    return readings
+
+
+def score_roles(roles, today, profile, postings=None, checks=None, readings=None):
+    """Set score, why, jd and the AI columns on each role. The last three are {url: Posting}, {url: JDCheck} and
+    {url: ai.Reading}."""
     for role in roles:
         posting, check = (postings or {}).get(role.url), (checks or {}).get(role.url)
+        reading = (readings or {}).get(role.url)
+        role.ai_fit, role.ai_note = (reading.fit, reading.note) if reading else (None, "")
         role.jd = check.summary() if check else ""
         if check:
             role.closes = check.closes
             role.first_listed = min(filter(None, (role.first_listed, check.published)), default=None)
-        role.score, parts = score.score(role, today, profile, posting, check)
+        role.score, parts = score.score(role, today, profile, posting, check, reading)
         role.why = score.explain(parts)
     return score.rank(roles, postings)
 
@@ -164,6 +182,14 @@ def main(argv=None):
     args = parse_args(argv)
     settings = settings_from(args)
     today = date.today()
+    reader = None
+    if settings.ai:  # find out now, not after ten minutes of reading postings
+        try:
+            reader = claude.Reader(settings)
+        except ValueError as error:
+            sys.exit(str(error))
+        if reader.stopped:
+            warn(f"no new AI readings in this run: {reader.stopped}")
 
     listings, counts = load_all(settings, today)
     if not listings:
@@ -216,6 +242,10 @@ def main(argv=None):
     postings = read_postings(shortlist, settings)
     checks = {url: jd.check(posting, settings.grad_window, settings.year) for url, posting in postings.items()}
     shortlist = score_roles(second_look(shortlist, checks), today, profile, postings, checks)
+    if reader:  # in this order, so that a run that reaches its limit has read the best roles
+        readings = read_with_ai(reader, shortlist, postings, checks)
+        checks.update({url: jd.with_reading(checks[url], reading) for url, reading in readings.items()})
+        shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     for reason in (OTHER_SEASON, UNREAD_REFUSAL):
         if count := sum(role.hidden == reason for role in roles):
             hidden[reason] = count
@@ -244,6 +274,10 @@ def main(argv=None):
         print(f"job descriptions: {status.count(OK)} of {len(status)} read, {status.count(CLOSED)} gone, "
               f"{status.count(BLOCKED)} refused with a browser check, {status.count(UNREADABLE)} unreadable"
               + (f", {status.count(SKIPPED)} left for the next run" if SKIPPED in status else ""))
+    if reader:
+        print(f"AI readings by {reader.model}: {reader.summary()}")
+        if count := sum(bool(check.by_ai) for check in checks.values()):
+            print(f"  in {count} postings it found a rule that the keyword check had missed")
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
     for role in shortlist[: settings.console_rows]:
         star = "★" if role.underclass else " "
@@ -262,6 +296,12 @@ def main(argv=None):
         print("next best roles whose posting could not be read (their score is a guess; open them yourself):")
         for role in unread:
             print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | {role.url}")
+    disputed = [role for role in shortlist if role.url in checks and checks[role.url].disputed][:5]
+    if disputed:
+        print("the keyword check found a rule against these, but the AI didn't (open them yourself):")
+        for role in disputed:
+            print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | "
+                  f"{', '.join(checks[role.url].disputed)}")
     limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED][:5]
     if limited:
         print("best roles hidden by a company limit (raise it in [company_limits] to see them):")
