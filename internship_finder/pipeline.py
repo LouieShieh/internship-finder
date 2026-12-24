@@ -23,6 +23,7 @@ class Role:
     sponsorship: set = field(default_factory=set)
     salary: str = ""
     applied_at_company: int = 0
+    hidden: str = ""           # why it was left off the shortlist
     underclass: bool = False
     h1b: int | None = None
     h1b_employer: str = ""
@@ -35,8 +36,14 @@ class Role:
         return direct[0] if direct else min(self.urls, default="")
 
 
+LIMIT_REACHED = "company limit reached"
+TOO_OLD = "posted more than {days} days ago"
+
+
 def keep(listing, today, days, excluded):
     """Return the reason a listing is dropped, or None to keep it."""
+    if listing.posted and (today - listing.posted).days > days:
+        return TOO_OLD.format(days=days)
     if listing.sponsorship in BLOCKING:
         return "list says no sponsorship / citizens only"
     if company_key(listing.company) in excluded:
@@ -48,8 +55,6 @@ def keep(listing, today, days, excluded):
         return f"title: {reason}"
     if not listing.season_known and not (INTERN.search(listing.title) or is_underclass_program(listing.title)):
         return "title: not an internship"
-    if listing.posted and (today - listing.posted).days > days:
-        return f"posted more than {days} days ago"
     return None
 
 
@@ -75,25 +80,43 @@ def merge(listings, links):
         by_name.setdefault(name_key, role)
         if posting:
             by_posting.setdefault(posting, role)
+    for role in roles:
+        role.underclass = is_underclass_program(role.title)
     return roles
 
 
-def compare_with_applied(roles, index, max_per_company):
-    """Split roles into (shortlist, hidden reasons). Sets applied_at_company and underclass on each role."""
-    shortlist, hidden = [], Counter()
+def limit_for(company, limits, default):
+    """The limit for one company. Names match like applications do: "Lucid" also covers "Lucid Motors"."""
+    key = company_key(company)
+    if key in limits:
+        return limits[key]
+    return next((limit for name, limit in limits.items()
+                 if min(len(name), len(key)) >= 5 and (key.startswith(name) or name.startswith(key))), default)
+
+
+def compare_with_applied(roles, index, max_per_company, limits=None):
+    """Split roles into (shortlist, hidden reasons). Sets applied_at_company and hidden on each role.
+
+    limits overrides max_per_company for single companies: {"Cisco": 4}. Programs for first- and second-year
+    students are never hidden by a limit, because there are few of them.
+    """
+    limits = {company_key(name): count for name, count in (limits or {}).items()}
+    shortlist, reasons = [], Counter()
     for role in roles:
         count, status = index.check(role.company, role.title, role.urls)
         role.applied_at_company = count
-        role.underclass = is_underclass_program(role.title)
-        if not status and count < max_per_company:
+        limit = limit_for(role.company, limits, max_per_company)
+        full = count >= limit and not role.underclass
+        if not status and not full:
             shortlist.append(role)
             continue
-        hidden[f"already applied ({status})" if status else f"already {max_per_company}+ applications there"] += 1
+        role.hidden = f"already applied ({status})" if status else LIMIT_REACHED
+        reasons[role.hidden] += 1
         # Would the company name alone have caught it? If not, the job-site link did.
         name_count, name_status = index.check(role.company, role.title, ())
-        if not name_status and name_count < max_per_company:
-            hidden["  of which caught only by the job link"] += 1
-    return shortlist, hidden
+        if not name_status and name_count < limit:
+            reasons["  of which caught only by the job link"] += 1
+    return shortlist, reasons
 
 
 def add_h1b(roles, index, minimum=0):
@@ -109,6 +132,8 @@ def add_h1b(roles, index, minimum=0):
             role.h1b_employer = name + (f" (+{others - 1} more)" if others > 1 else "")
         if minimum <= 0 or (role.h1b or 0) >= minimum:
             kept.append(role)
+        else:
+            role.hidden = f"fewer than {minimum} H-1B approvals"
     return kept
 
 

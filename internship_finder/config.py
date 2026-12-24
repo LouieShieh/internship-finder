@@ -15,6 +15,7 @@ class Settings:
     days: int = 14
     max_per_company: int = 2
     check_jd: int = 0
+    company_limits: dict = field(default_factory=dict)  # {"Cisco": 4}: overrides max_per_company
     sources: list = field(default_factory=lambda: list(SOURCE_URLS))
     source_urls: dict = field(default_factory=dict)  # override a list's URL, e.g. for another cycle
     # Your applications file (CSV or XLSX). Read-only.
@@ -75,8 +76,11 @@ def load_config(path):
     path = Path(path).expanduser()
     base = path.resolve().parent
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    known = {name for name in (f.name for f in fields(Settings))}
-    values = {}
+    known = {f.name for f in fields(Settings)}
+    values = {"company_limits": data["company_limits"]} if "company_limits" in data else {}
+    unknown = set(data) - set(CONFIG_KEYS) - {"company_limits"}
+    if unknown:
+        raise ValueError(f"{path}: unknown section(s): {', '.join(sorted(unknown))}")
     for section, keys in CONFIG_KEYS.items():
         table = data.get(section, {})
         unknown = set(table) - set(keys)

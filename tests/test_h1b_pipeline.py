@@ -6,7 +6,8 @@ from pathlib import Path
 from internship_finder.applied import AppliedIndex
 from internship_finder.config import build_settings, load_config
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.pipeline import Role, add_h1b, compare_with_applied, keep, merge, sort_key
+from internship_finder.pipeline import (LIMIT_REACHED, Role, add_h1b, compare_with_applied, keep, limit_for, merge,
+                                        sort_key)
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -81,6 +82,18 @@ class PipelineTest(unittest.TestCase):
         row.season_known = False
         self.assertEqual(keep(row, self.today, 14, set()), "title: not an internship")
 
+    def test_limits_per_company(self):
+        applied = AppliedIndex([("Acme", "Data Intern", ""), ("Acme", "QA Intern", ""), ("Beta", "Data Intern", ""),
+                                ("Beta", "QA Intern", "")])
+        rows = [listing(title="Robotics Software Intern", url="u1"), listing(company="Beta", title="ML Intern", url="u2"),
+                listing(company="Beta", title="STEP Intern - First-Year Students", url="u3")]
+        shortlist, hidden = compare_with_applied(merge(rows, {}), applied, 2, {"Acme": 4})
+        # Acme has its own limit; Beta is full, but a program for first-years is never hidden by a limit.
+        self.assertEqual([r.title for r in shortlist], ["Robotics Software Intern", "STEP Intern - First-Year Students"])
+        self.assertEqual(hidden[LIMIT_REACHED], 1)
+        self.assertEqual(limit_for("Lucid Motors", {"lucid": 6}, 2), 6)
+        self.assertEqual(limit_for("Meta", {"metalab": 6}, 2), 2)
+
     def test_merge_by_title_and_by_link(self):
         rows = [
             listing(source="Simplify", posted=date(2026, 11, 18)),
@@ -142,9 +155,10 @@ class ConfigTest(unittest.TestCase):
     def test_unknown_key_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.toml"
-            path.write_text("[search]\ndayz = 7\n", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                load_config(path)
+            for text in ("[search]\ndayz = 7\n", "[serach]\ndays = 7\n"):
+                path.write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_config(path)
 
 
 if __name__ == "__main__":

@@ -13,12 +13,13 @@ from .config import build_settings, parse_window
 from .filters import load_exclusions
 from .h1b import load_index
 from .links import resolve_short_links
-from .pipeline import add_h1b, compare_with_applied, keep, merge, sort_key
+from .pipeline import LIMIT_REACHED, TOO_OLD, add_h1b, compare_with_applied, keep, merge, sort_key
 from .readers import BLOCKED, CLOSED, OK, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
 COLUMNS = ["underclass", "company", "title", "locations", "posted", "salary", "h1b_approvals", "h1b_employer",
            "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
+DROPPED_COLUMNS = ["reason", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
 def parse_args(argv):
@@ -80,27 +81,43 @@ def load_all(settings, today):
     return listings, counts
 
 
-def write_csv(path, roles):
+def write_csv(path, columns, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8-sig") as handle:  # BOM so Excel reads UTF-8
-        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+        writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
-        for role in roles:
-            writer.writerow({
-                "underclass": "yes" if role.underclass else "",
-                "company": role.company,
-                "title": role.title,
-                "locations": "; ".join(sorted(role.locations))[:80],
-                "posted": role.posted.isoformat() if role.posted else "",
-                "salary": role.salary,
-                "h1b_approvals": "" if role.h1b is None else role.h1b,
-                "h1b_employer": role.h1b_employer,
-                "list_sponsorship": ", ".join(sorted(role.sponsorship)),
-                "applied_at_company": role.applied_at_company,
-                "jd_check": role.jd,
-                "sources": ",".join(sorted(role.sources)),
-                "url": role.url,
-            })
+        writer.writerows(rows)
+
+
+def shortlist_row(role):
+    return {
+        "underclass": "yes" if role.underclass else "",
+        "company": role.company,
+        "title": role.title,
+        "locations": "; ".join(sorted(role.locations))[:80],
+        "posted": role.posted.isoformat() if role.posted else "",
+        "salary": role.salary,
+        "h1b_approvals": "" if role.h1b is None else role.h1b,
+        "h1b_employer": role.h1b_employer,
+        "list_sponsorship": ", ".join(sorted(role.sponsorship)),
+        "applied_at_company": role.applied_at_company,
+        "jd_check": role.jd,
+        "sources": ",".join(sorted(role.sources)),
+        "url": role.url,
+    }
+
+
+def dropped_rows(dropped, hidden):
+    """What the filters removed and why, so a wrong drop can be found. Old postings are left out."""
+    rows = [{"reason": role.hidden, "company": role.company, "title": role.title,
+             "locations": "; ".join(sorted(role.locations))[:80], "applied_at_company": role.applied_at_company,
+             "posted": role.posted.isoformat() if role.posted else "", "sources": ",".join(sorted(role.sources)),
+             "url": role.url} for role in sorted(hidden, key=lambda r: (r.hidden, r.company.lower()))]
+    rows += [{"reason": reason, "company": item.company, "title": item.title,
+              "locations": "; ".join(item.locations)[:80],
+              "posted": item.posted.isoformat() if item.posted else "", "sources": item.source, "url": item.url}
+             for reason, item in sorted(dropped, key=lambda pair: (pair[0], pair[1].company.lower()))]
+    return rows
 
 
 def main(argv=None):
@@ -113,14 +130,16 @@ def main(argv=None):
         sys.exit("no list could be loaded; check your connection")
 
     excluded = load_exclusions(settings.exclusion_paths())
-    dropped = {}
-    kept = []
+    too_old = TOO_OLD.format(days=settings.days)
+    kept, dropped, drop_counts = [], [], {}
     for item in listings:
         reason = keep(item, today, settings.days, excluded)
-        if reason:
-            dropped[reason] = dropped.get(reason, 0) + 1
-        else:
+        if reason is None:
             kept.append(item)
+            continue
+        drop_counts[reason] = drop_counts.get(reason, 0) + 1
+        if reason != too_old:
+            dropped.append((reason, item))
 
     applied_rows = []
     if settings.applied:
@@ -133,7 +152,8 @@ def main(argv=None):
     links = resolve_short_links([url for _, _, url in applied_rows] + [item.url for item in kept],
                                 settings.cache_dir / "url_cache.json")
     roles = merge(kept, links)
-    shortlist, hidden = compare_with_applied(roles, AppliedIndex(applied_rows, links), settings.max_per_company)
+    shortlist, hidden = compare_with_applied(roles, AppliedIndex(applied_rows, links), settings.max_per_company,
+                                             settings.company_limits)
 
     h1b_index = None
     if settings.h1b:
@@ -155,12 +175,16 @@ def main(argv=None):
         for role in top:
             role.jd = jd.check(postings[role.url], settings.grad_window, settings.year).summary()
 
-    out = Path(settings.output_dir) / f"shortlist_{today.isoformat()}.csv"
-    write_csv(out, shortlist)
+    folder = Path(settings.output_dir)
+    out = folder / f"shortlist_{today.isoformat()}.csv"
+    write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
+    out_dropped = folder / f"dropped_{today.isoformat()}.csv"
+    hidden_roles = [role for role in roles if role.hidden]
+    write_csv(out_dropped, DROPPED_COLUMNS, dropped_rows(dropped, hidden_roles))
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
     print(f"kept {len(kept)} rows -> {len(roles)} distinct roles -> {len(shortlist)} on the shortlist")
-    for reason, n in sorted(dropped.items(), key=lambda kv: -kv[1]):
+    for reason, n in sorted(drop_counts.items(), key=lambda kv: -kv[1]):
         print(f"  dropped {n:5}: {reason}")
     if settings.applied:
         print(f"applications read: {len(applied_rows)}")
@@ -172,13 +196,18 @@ def main(argv=None):
         status = [posting.status for posting in postings.values()]
         print(f"job descriptions: {status.count(OK)} of {len(status)} read, {status.count(CLOSED)} gone, "
               f"{status.count(BLOCKED)} on sites that only answer a browser, {status.count(UNREADABLE)} unreadable")
-    print(f"saved: {out}")
+    print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
     for role in shortlist[: settings.console_rows]:
         star = "★" if role.underclass else " "
         h1b = "" if role.h1b is None else f"H1B {role.h1b}"
         extra = f" | {role.jd}" if role.jd else ""
         posted = role.posted.isoformat() if role.posted else "          "
         print(f"{star} {posted} | {role.company[:24]:24} | {role.title[:58]:58} | {h1b:>9}{extra}")
+    limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED][:5]
+    if limited:
+        print("hidden by a company limit (raise it in [company_limits] to see them):")
+        for role in limited:
+            print(f"  {role.company[:24]:24} | {role.title[:58]:58} | {role.applied_at_company} applied there")
 
 
 if __name__ == "__main__":

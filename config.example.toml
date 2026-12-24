@@ -11,6 +11,10 @@ max_per_company = 2      # hide a company once you have this many applications t
 check_jd = 0             # read the top N job descriptions and flag restrictions (try 20) / 读前 N 个 JD 并标出限制（可以试 20）
 # sources = ["simplify", "vansh", "speedyapply", "automated"]
 
+[company_limits]
+# Overrides max_per_company for single companies. / 给个别公司单独设上限，覆盖 max_per_company。
+# "Big Company" = 5
+
 [applied]
 # Your list of applications: .csv or .xlsx. It is only read, never changed.
 # Columns are found from the header (company / organization, title / position / role, url / link).

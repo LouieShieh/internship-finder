@@ -82,11 +82,13 @@ International students applying for internships run into the same problems again
    - 链接和你表里某一行指向同一个岗位；
    - 同一家公司下，职位名和你投过的某个岗位相似。
 
-   Companies where you already have `max_per_company` applications are hidden too. Company names are
+   Companies where you already have `max_per_company` applications are hidden too. `[company_limits]` sets a
+   different limit for single companies, and programs for first- and second-year students are never hidden
+   this way. Company names are
    matched loosely, and also through the job-site account, so "ModMed" and "Modernizing Medicine" are one
    company when both link to `modmed.wd1.myworkdayjobs.com`.
 
-   在某家公司已经投满 `max_per_company` 个的，这家公司也会被隐藏。公司名用宽松规则匹配，也会通过招聘系统里的公司账号匹配。所以 "ModMed" 和 "Modernizing Medicine" 只要都链接到 `modmed.wd1.myworkdayjobs.com`，就算同一家公司。
+   在某家公司已经投满 `max_per_company` 个的，这家公司也会被隐藏。`[company_limits]` 可以给个别公司单独设上限；面向大一、大二的项目不受上限影响。公司名用宽松规则匹配，也会通过招聘系统里的公司账号匹配。所以 "ModMed" 和 "Modernizing Medicine" 只要都链接到 `modmed.wd1.myworkdayjobs.com`，就算同一家公司。
 5. **Adds H-1B history**: the number of H-1B petitions USCIS approved for the company.
 
    **补充 H-1B 记录**：USCIS 为这家公司批准过多少份 H-1B 申请。
@@ -103,9 +105,13 @@ International students applying for internships run into the same problems again
    [Job description check](#job-description-check--jd-检查)).
 
    **可选：读前 N 个岗位的 JD**（`--check-jd N`），标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。
-8. **Writes** `output/shortlist_<date>.csv`, which opens directly in Excel, and prints the top rows.
+8. **Writes** two files that open directly in Excel, and prints the top rows:
+   - `output/shortlist_<date>.csv`: the shortlist;
+   - `output/dropped_<date>.csv`: every recent role that was left out, and why, so you can catch a wrong drop.
 
-   **输出**：写出 `output/shortlist_<日期>.csv`，可以直接用 Excel 打开，同时在终端打印排在最前的几行。
+   **输出**两个可以直接用 Excel 打开的文件，同时在终端打印排在最前的几行：
+   - `output/shortlist_<日期>.csv`：候选清单；
+   - `output/dropped_<日期>.csv`：最近发布但被去掉的每个岗位和原因，方便你发现误删。
 
 ## Quick start / 快速开始
 
