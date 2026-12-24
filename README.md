@@ -247,7 +247,10 @@ The score is a plain sum, and the `why` column lists its parts. The main ones:
 | Your graduation date fits / doesn't fit<br>毕业时间符合 / 不符合 | +10 / −25 |
 | A role you want (`[profile] roles`), pay, H-1B record, new posting, new company<br>你想做的方向、薪资、H-1B 记录、刚发布、没投过的公司 | up to +6 each |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
-| Bare "no sponsorship"<br>只写了"不担保" | −12 |
+| Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
+| Says it takes students on CPT/OPT<br>写明接受 CPT/OPT | +4 |
+| May be export-controlled<br>可能涉及出口管制 | −10 |
+| Each earlier application there, unless you raised that company's limit<br>之前每投过这家公司一次（调高了这家的上限就不扣） | −3 (up to −9) |
 | Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −8 to −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
 | Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
