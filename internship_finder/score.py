@@ -200,8 +200,9 @@ def score(role, today, profile=None, posting=None, check=None):
         add(6 if pay >= 40 else 3 if pay >= 28 else 0 if pay >= 20 else -4, f"${pay}/hr")
 
     # When it was posted, and where you have already been
-    if role.posted:
-        add(max(0, 6 - (today - role.posted).days // 2), "new")
+    dates = [day for day in (role.posted, role.first_listed) if day]
+    if dates:
+        add(max(0, 6 - (today - min(dates)).days // 2), "new")
     if not role.applied_at_company:
         add(4, "new company")
     elif not role.limit_raised:

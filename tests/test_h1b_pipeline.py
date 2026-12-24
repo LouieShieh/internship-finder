@@ -8,7 +8,8 @@ from internship_finder.config import ALL, build_settings, load_config, parse_cou
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import JDCheck
 from internship_finder.pipeline import (LIMIT_REACHED, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b,
-                                        compare_with_applied, keep, limit_for, merge, refusal_history, second_look)
+                                        compare_with_applied, first_dates, keep, limit_for, merge,
+                                        refusal_history, second_look)
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -108,6 +109,12 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(hidden[LIMIT_REACHED], 1)
         self.assertEqual(limit_for("Lucid Motors", {"lucid": 6}, 2), 6)
         self.assertEqual(limit_for("Meta", {"metalab": 6}, 2), 2)
+
+    def test_first_dates(self):
+        job = "https://boards.greenhouse.io/acme/jobs/8360478"
+        rows = [listing(url="https://short.example/1", posted=date(2026, 12, 20)), listing(url=job, posted=date(2026, 9, 1)),
+                listing(url="https://acme.com/careers", posted=date(2026, 9, 1))]
+        self.assertEqual(first_dates(rows, {rows[0].url: job + "?gh_src=x"}), {"greenhouse:8360478": date(2026, 9, 1)})
 
     def test_refusal_history(self):
         rows = [listing(url="1", sponsorship="citizens-only"), listing(url="1", sponsorship="citizens-only"),

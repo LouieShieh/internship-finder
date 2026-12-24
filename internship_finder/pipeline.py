@@ -20,6 +20,7 @@ class Role:
     locations: set = field(default_factory=set)
     urls: set = field(default_factory=set)
     posted: date | None = None
+    first_listed: date | None = None  # when any list first showed this posting, if that was before `posted`
     sources: set = field(default_factory=set)
     sponsorship: set = field(default_factory=set)
     salary: str = ""
@@ -82,6 +83,19 @@ def refusal_history(listings):
         if item.sponsorship in BLOCKING:
             refused.setdefault(key, set()).add(item.url)
     return {key: (len(refused.get(key, ())), len(all_urls)) for key, all_urls in urls.items()}
+
+
+def first_dates(listings, links):
+    """{posting key: the first date any list gives it}, old rows included.
+
+    Lists date a posting by when they noticed it, so one that has been open for months can look new.
+    """
+    first = {}
+    for item in listings:
+        posting, _ = posting_keys(links.get(item.url, item.url))
+        if posting and item.posted:
+            first[posting] = min(item.posted, first.get(posting, item.posted))
+    return first
 
 
 def merge(listings, links):

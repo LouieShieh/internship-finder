@@ -58,6 +58,10 @@ class ScoreTest(unittest.TestCase):
         self.assertLess(unread, points(role(), STACK))
         self.assertGreater(unread, points(role(), "You will write Scala, PHP, Ruby, Kotlin and Swift. "))
 
+    def test_an_old_posting_listed_again_is_not_new(self):
+        self.assertEqual(points(role(first_listed=date(2026, 9, 1))), points(role()) - 6)
+        self.assertEqual(points(role(first_listed=TODAY)), points(role()))
+
     def test_restrictions_cost_more_the_harder_they_are(self):
         clean = points(role(), STACK)
         bare = points(role(), STACK + "Visa sponsorship is not available.")

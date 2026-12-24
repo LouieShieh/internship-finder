@@ -153,7 +153,8 @@ The file is opened read-only and never modified.
 |---|---|
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
-| `company`, `title`, `locations`, `posted`, `salary` | From the lists. `posted` is the earliest date any list gives<br>来自列表。`posted` 取各列表里最早的日期 |
+| `company`, `title`, `locations`, `posted`, `salary` | From the lists. `posted` is the earliest date among the rows kept<br>来自列表。`posted` 取留下的几条记录里最早的日期 |
+| `first_listed` | Filled in when a list showed the same posting even earlier: it has been open for a while, or was opened again<br>同一个岗位更早就在列表里出现过时才有值：说明它已经开放很久，或者是重新开放的 |
 | `h1b_approvals` | H-1B petitions USCIS approved for this employer in the loaded years. Blank means no name match, not zero<br>已加载年份里 USCIS 为这家雇主批准的 H-1B 数量。空白表示名字没匹配上，不等于零 |
 | `h1b_employer` | The legal name that matched, so you can check it ("+N more" when several entities were summed)<br>匹配到的法定公司名，方便核对（多个实体加总时显示 "+N more"） |
 | `list_sponsorship` | `offers` if a list marks the role as offering sponsorship<br>列表标了"提供担保"的显示 `offers` |

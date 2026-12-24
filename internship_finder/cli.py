@@ -12,15 +12,15 @@ from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
 from .h1b import load_index
-from .links import resolve_short_links
+from .links import posting_keys, resolve_short_links
 from .normalize import company_key
-from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, keep,
-                       merge, refusal_history, second_look)
+from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied,
+                       first_dates, keep, merge, refusal_history, second_look)
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
-COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "salary", "h1b_approvals",
-           "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
+COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "first_listed", "salary",
+           "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
@@ -92,6 +92,11 @@ def write_csv(path, columns, rows):
         writer.writerows(rows)
 
 
+def older(role):
+    """True if a list showed the posting before the date in `posted`."""
+    return bool(role.first_listed and role.posted and role.first_listed < role.posted)
+
+
 def shortlist_row(role):
     return {
         "score": role.score,
@@ -101,6 +106,7 @@ def shortlist_row(role):
         "title": role.title,
         "locations": "; ".join(sorted(role.locations))[:80],
         "posted": role.posted.isoformat() if role.posted else "",
+        "first_listed": role.first_listed.isoformat() if older(role) else "",
         "salary": role.salary,
         "h1b_approvals": "" if role.h1b is None else role.h1b,
         "h1b_employer": role.h1b_employer,
@@ -182,9 +188,10 @@ def main(argv=None):
     links = resolve_short_links([url for _, _, url in applied_rows] + [item.url for item in kept],
                                 settings.cache_dir / "url_cache.json")
     roles = merge(kept, links)
-    history = refusal_history(listings)
+    history, first = refusal_history(listings), first_dates(listings, links)
     for role in roles:
         role.refusals = history.get(company_key(role.company), (0, 0))
+        role.first_listed = min((first[key] for key, _ in map(posting_keys, role.urls) if key in first), default=None)
     shortlist, hidden = compare_with_applied(roles, AppliedIndex(applied_rows, links), settings.max_per_company,
                                              settings.company_limits)
 
