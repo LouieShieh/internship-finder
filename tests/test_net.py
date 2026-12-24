@@ -131,7 +131,8 @@ class PacerTest(unittest.TestCase):
     def test_company_subdomains_share_one_site(self):
         self.assertEqual(net.site_of("https://acme.wd1.myworkdayjobs.com/x"), "workday")
         self.assertEqual(net.site_of("https://beta.wd5.myworkdayjobs.com/x"), "workday")
-        self.assertEqual(net.site_of("https://jobs.lever.co/x"), "jobs.lever.co")
+        self.assertEqual(net.site_of("https://jobs.lever.co/x"), net.site_of("https://api.lever.co/x"))
+        self.assertEqual(net.site_of("https://jobs.ashbyhq.com/x"), "jobs.ashbyhq.com")
 
 
 class CertificateTest(unittest.TestCase):
