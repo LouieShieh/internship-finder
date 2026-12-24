@@ -121,6 +121,14 @@ class PipelineTest(unittest.TestCase):
                 listing(url="2", sponsorship="no-sponsorship"), listing(url="3"), listing(company="Beta", url="4")]
         self.assertEqual(refusal_history(rows), {"acme": (2, 3), "beta": (0, 1)})
 
+    def test_a_row_without_a_posting_link_joins_a_similar_title(self):
+        page = "https://dreamworkhq.com/job/"
+        rows = [listing(title="Data Engineering Intern", url=page + "1"), listing(title="Data Engineer Intern"),
+                listing(title="Data Scientist Intern", url=page + "2")]
+        roles = merge(rows, {})
+        self.assertEqual([len(role.urls) for role in roles], [2, 1])
+        self.assertEqual(roles[0].url, rows[1].url)  # the employer's own link is the one to show
+
     def test_merge_by_title_and_by_link(self):
         rows = [
             listing(source="Simplify", posted=date(2026, 11, 18)),

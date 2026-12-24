@@ -6,7 +6,7 @@ from datetime import date
 
 from .filters import INTERN, NO, grade_title, is_underclass_program
 from .links import SHORT_LINK, posting_keys
-from .normalize import company_key, title_tokens
+from .normalize import company_key, job_words, similarity, title_tokens
 from .places import where
 from .readers import OFF_LIMITS
 from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
@@ -103,18 +103,24 @@ def merge(listings, links):
     """Combine rows that describe the same job: same company and title words, or the same posting link.
 
     Rows filed under another season come last and only join a summer role through the same link: a winter opening
-    often has the same title as the summer one.
+    often has the same title as the summer one. Rows that only link to a page we don't read (readers.OFF_LIMITS)
+    have no posting link to compare, so for them a similar title at the same company is enough.
     """
-    roles, by_name, by_posting = [], {}, {}
-    for item in sorted(listings, key=lambda row: bool(row.other_season)):
+    roles, by_name, by_posting, by_company = [], {}, {}, {}
+    for item in sorted(listings, key=lambda row: (bool(row.other_season), bool(OFF_LIMITS.search(row.url)))):
         url = links.get(item.url, item.url)
         name_key = (company_key(item.company), " ".join(sorted(title_tokens(item.title, item.locations))),
                     bool(item.other_season))
         posting, _ = posting_keys(url)
         role = (by_posting.get(posting) if posting else None) or by_name.get(name_key)
+        if role is None and OFF_LIMITS.search(url) and not item.other_season:
+            words = job_words(item.title, item.locations)
+            role = next((other for other in by_company.get(name_key[0], ())
+                         if similarity(words, job_words(other.title, other.locations)) >= 0.75), None)
         if role is None:
             role = Role(company=item.company, title=item.title, posted=item.posted, other_season=item.other_season)
             roles.append(role)
+            by_company.setdefault(name_key[0], []).append(role)
         role.locations.update(loc for loc in item.locations if loc)
         role.urls.add(url)
         role.sources.add(item.source)

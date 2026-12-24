@@ -18,6 +18,7 @@ class NormalizeTest(unittest.TestCase):
                             ("Micron Technology", "Micron"), ("Baidu USA", "Baidu")):
             self.assertEqual(company_key(glued), company_key(name), glued)
         self.assertNotEqual(company_key("Apex Technology"), company_key("Apex"))  # too short to be sure
+        self.assertEqual(company_key("Capital Technology Group"), "capitaltechnology")  # not Capital One
         self.assertEqual(company_key("Zinc"), "zinc")
 
     def test_job_words(self):
