@@ -6,9 +6,10 @@ roles that fit your skills and that you can actually take.
 
 一个命令行工具：把几个公开的实习列表合并成一份排好序的候选清单，专门面向 **F-1 国际学生**。它会去掉已经投过的岗位，读完 JD 正文，再把最符合你技能、而且你真的能投的岗位排在最前面。
 
-Python 3.11+, standard library only, no API keys.
+Python 3.11+, standard library only, no API keys. If you want, Claude can also read every posting and judge how well
+it fits you; that part is [optional](#ai-reading-optional--ai-读-jd可选), and needs a package and an API account.
 
-需要 Python 3.11 及以上，只用标准库，不需要任何 API key。
+需要 Python 3.11 及以上，只用标准库，不需要任何 API key。另外可以让 Claude 逐个读 JD，判断岗位适不适合你。这部分[可选](#ai-reading-optional--ai-读-jd可选)，需要装一个包，还要有 API 账号。
 
 ```text
 $ python3 -m internship_finder
@@ -152,6 +153,7 @@ The file is opened read-only and never modified.
 | Column 列 | Meaning 含义 |
 |---|---|
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
+| `ai_fit`, `ai_note` | How well the work fits you, from 0 to 10, and why. Empty unless the [AI reading](#ai-reading-optional--ai-读-jd可选) is on<br>工作内容有多适合你（0 到 10 分）和理由。没开 [AI 读 JD](#ai-reading-optional--ai-读-jd可选) 就是空的 |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
 | `company`, `title`, `locations`, `posted`, `salary` | From the lists. `posted` is the earliest date among the rows kept<br>来自列表。`posted` 取留下的几条记录里最早的日期 |
 | `first_listed` | Filled in when a list or the employer showed the same posting even earlier: it has been open for a while, or was opened again<br>同一个岗位更早就在列表里出现过，或者公司更早就发布了，才有值：说明它已经开放很久，或者是重新开放的 |
@@ -238,6 +240,50 @@ before you accept an offer.
 
 **这只是关键词搜索，不是结论。** "no restriction wording found" 不代表公司接受 F-1 学生。投之前请读原文，接 offer 之前请向学校的国际学生办公室确认 CPT。
 
+## AI reading (optional) / AI 读 JD（可选）
+
+The keyword check only knows the wordings it was taught, and it can't tell whether the work itself suits you. With
+`--ai`, Claude reads every posting that could be downloaded and reports how well the work fits you, and each rule that
+shuts you out.
+
+关键词检查只认得教过它的写法，也看不出工作内容本身适不适合你。加上 `--ai`，Claude 会把每一份能下载到的 JD 读一遍，告诉你工作内容有多合适，以及有哪些条件把你挡在外面。
+
+```bash
+pip install -e ".[ai]"
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+python3 -m internship_finder --ai
+```
+
+To have it on in every run, set `enabled = true` under `[ai]` in `config.toml`. Fill in `[profile]` and
+`graduation_window` as well, because that is what a posting is compared with.
+
+想每次都开，就在 `config.toml` 的 `[ai]` 里写 `enabled = true`。`[profile]` 和 `graduation_window` 也要填，AI 就是拿它们和 JD 对照的。
+
+- **Its word is checked.** Each rule must come with the sentence it is based on. If that sentence isn't in the posting,
+  or isn't about that rule, the rule is dropped.
+
+  **AI 的话要核对。** 每一条限制都必须附上原文。JD 里没有这句话，或者这句话和那条限制无关，这一条就作废。
+- **It adds to the keyword check and never overrules it.** A new rule shows up in `jd_check` as "found by AI" and costs
+  the same points. Where the keyword check found a serious rule and the AI didn't, the points stay off, and the role is
+  listed at the end of the run so that you can look for yourself.
+
+  **它只补充关键词检查，不推翻它。** 新发现的限制在 `jd_check` 里标成 "found by AI"，扣分标准一样。如果关键词查到了严重的限制、AI 却没看到，分数照扣，同时在最后列出来，由你自己去看。
+- **It costs a little money, with a limit.** Before it starts, the program prints an estimate: about $0.30 for 470
+  postings with Claude Haiku 5.5, at the prices of December 2026. A run stops before it reaches `max_cost`, which is $1
+  unless you change it. The best roles are read first, and answers are kept, so the same posting is never paid for twice.
+
+  **要花一点钱，但有上限。** 开始前会先打印预估：用 Claude Haiku 5.5 读 470 份 JD 大约 0.30 美元（按 2026 年 12 月的价格）。一次运行在花到 `max_cost` 之前就会停，默认是 1 美元。最有希望的岗位先读，读过的结果会保存，同一份 JD 不会付两次钱。
+- **What is sent:** the text of the posting, the skills and roles in `[profile]`, your graduation window, the fact that
+  you are an undergraduate on an F-1 visa, and what you write in `about`. Your spreadsheet, your file paths and your name
+  are not sent, unless you put your name in `about` yourself.
+
+  **会发出去的内容：** JD 正文、`[profile]` 里的技能和方向、毕业时间范围、你是持 F-1 签证的本科生这一点，还有你写在 `about` 里的话。投递表、文件路径和名字都不会发，除非你自己把名字写进 `about`。
+
+If you aren't signed in, have no credit left or lose the connection, the run goes on without the AI, and the ranking is
+the usual one.
+
+没有登录、余额不够或者断网时，程序会照常跑完，只是没有 AI 这一步，排序和平时一样。
+
 ## Ranking / 排序
 
 The score is a plain sum, and the `why` column lists its parts. All of them:
@@ -253,10 +299,12 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Title contains one of your `roles`<br>职位名里有你写在 `roles` 里的词 | +6 |
 | Skills: 16 × (yours + 1.5) / (asked + 3), plus 1 for each of yours up to 6<br>技能：16 ×（你会的 + 1.5）/（要求的 + 3），你会的每种再 +1（最多 +6） | +1 to +21 |
 | No skills known, e.g. an unread posting<br>不知道要求什么技能，比如正文没读到 | +11 |
+| [AI reading](#ai-reading-optional--ai-读-jd可选): 4 × (fit − 5), so a posting it hasn't read counts as average<br>AI 读 JD：4 ×（契合度 − 5），没读过的按平均算 | −20 to +20 |
 | Your graduation date fits / doesn't fit<br>毕业时间符合 / 不符合 | +10 / −25 |
 | Seniors only / another class year, or only preferred<br>只要大四 / 要求其他年级，或者只是优先 | −15 / −3 |
+| Closed to your class year, found by the AI reading<br>AI 读出来不收你这个年级 | −15 |
 | Graduate students preferred<br>优先研究生 | −10 |
-| Posting is gone<br>岗位已经关闭 | −100 |
+| Posting is gone / says it is no longer open, found by the AI reading<br>岗位已经关闭 / AI 读出来写着不再招人 | −100 / −50 |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
 | Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
@@ -358,7 +406,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 125 tests / 离线运行，约 125 个测试
+python3 -m unittest discover -s tests -v    # offline; about 200 tests / 离线运行，约 200 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
@@ -373,6 +421,8 @@ python3 -m unittest discover -s tests -v    # offline; about 125 tests / 离线�
 | `pipeline.py` | Filter → merge → compare with applications → H-1B (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B（都是纯函数） |
 | `readers.py` | Read posting text from each job site, with a cache<br>从各个招聘系统读 JD 正文，带缓存 |
 | `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
+| `ai.py` | Decide what to ask the AI about a posting, and check its quotes<br>决定问 AI 什么，并核对它引用的原文 |
+| `claude.py` | Send postings to the Claude API: cost limit, saved answers, errors<br>把 JD 发给 Claude API：费用上限、结果保存、出错处理 |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
@@ -383,6 +433,10 @@ python3 -m unittest discover -s tests -v    # offline; about 125 tests / 离线�
   sentences. Always read the posting.
 
   **关键词检查会漏。** 写法特别的限制可能抓不到，无害的句子也可能被误标。一定要读原文。
+- **The AI reading can be wrong too.** Checking its quotes catches rules it makes up, not rules it overlooks, and the fit
+  is an opinion.
+
+  **AI 也会读错。** 核对原文能挡住它编造的限制，挡不住它漏看的；契合度也只是一种看法。
 - **Company-name matching is heuristic.** That applies to both the exclusion list and the H-1B data.
 
   **公司名匹配是启发式的。** 排除表和 H-1B 数据都是这样。

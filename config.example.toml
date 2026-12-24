@@ -44,6 +44,17 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # graduation_window = ["2028-12", "2030-05"]
 # min_h1b_approvals = 0          # hide companies with fewer H-1B approvals (unmatched names count as 0) / 隐藏 H-1B 批准数低于此值的公司（没匹配上的按 0 算）
 
+[ai]
+# Let Claude read every posting: pip install -e ".[ai]", then sign in with `ant auth login` or set ANTHROPIC_API_KEY.
+# It sends the postings, [profile], graduation_window and `about` to the Claude API, and costs money. See the README.
+# 让 Claude 读每一份 JD：先 pip install -e ".[ai]"，再用 `ant auth login` 登录，或者设置 ANTHROPIC_API_KEY。
+# 它会把 JD、[profile]、graduation_window 和 about 发给 Claude API，会产生费用。详见 README。
+# enabled = true
+# model = "claude-haiku-5-5"     # or "claude-sonnet-5-6" / "claude-opus-5-6", about 20 and 40 times the price / 后两个大约贵 20 倍和 40 倍
+# effort = "medium"              # "low" is cheaper, "high" thinks longer / "low" 更便宜，"high" 想得更久
+# max_cost = 1.00                # most dollars per run; without a raise, the larger models read only part of the list / 每次最多花多少美元；用大模型时不调高就只能读一部分
+# about = "Second-year student. Has built web apps, no machine learning yet."   # anything else it should know; don't write your name / 还想让它知道的事；别写名字
+
 [h1b]
 # enabled = true
 # archive_years = [2022, 2023]                 # downloaded once from uscis.gov and cached / 从 uscis.gov 下载一次后缓存
