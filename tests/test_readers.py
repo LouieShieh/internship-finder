@@ -84,6 +84,27 @@ class ReaderTest(unittest.TestCase):
         posting = self.read("https://careers.example.com/1", {"https://careers": page})
         self.assertEqual((posting.text, posting.from_api), (LONG.strip(), True))
 
+    def test_marks_on_the_visible_text(self):
+        page = ('<div itemscope itemtype="http://schema.org/JobPosting"><h1 itemprop="title">Intern</h1>Apply now'
+                f'<span itemprop="description"><p>{LONG}<li>Use <span>Python</span></span> Cookie settings</div>')
+        posting = self.read("https://jobs.example.com/job/1", {"https://jobs.example.com": page})
+        self.assertEqual((posting.text, posting.from_api), (LONG + "Use Python", True))
+
+    def test_directemployers_sites(self):
+        job = "D872CCCFE882429EB9753BB824E57D05"
+        url = f"https://jobs.acme.com/mason-oh/software-intern/{job}/job/"
+        data = f"https://microsites.dejobs.org/jobs-acme-com/data/{job}.json"
+        self.assertEqual(self.read(url, {data: json.dumps({"html_description": f"<p>{LONG}</p>"})}).text, LONG.strip())
+        # A site that only looks like one is read as a page.
+        self.assertEqual(self.read(url, {data: http_error(404), url: f"Requirements: {LONG}"}).status, OK)
+
+    def test_greenhouse_number_on_a_page_that_refuses_programs(self):
+        url = "https://www.acme.com/careers/job.1?gh_jid=1"
+        board = "https://boards-api.greenhouse.io/v1/boards/acme/jobs/1"
+        refused = Blocked("browser check")
+        self.assertEqual(self.read(url, {board: json.dumps({"content": LONG}), url: refused}).text, LONG.strip())
+        self.assertEqual(self.read(url, {board: http_error(404), url: refused}).status, BLOCKED)
+
     def test_company_page_that_shows_a_greenhouse_posting(self):
         page = '<script src="https://boards.greenhouse.io/embed/job_board/js?for=acmeinc"></script>'
         posting = self.read("https://www.acme.com/careers/?gh_jid=77", {

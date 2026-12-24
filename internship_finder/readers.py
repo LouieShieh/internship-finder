@@ -16,7 +16,9 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .links import SHORT_LINK
 from .net import GAPS, Blocked, final_url, request, site_of
@@ -29,7 +31,7 @@ GONE = re.compile(r"no longer (accepting (applications|candidates)|available|ope
                   r"(position|job|posting) (has been|is) "
                   r"(filled|closed|removed|expired)|page you are trying to access is for employees|"
                   r"job (you are looking for|posting) (could not be|was not|isn['’]t|is not) (found|available)", re.I)
-NOT_FOUND = re.compile(r"page (was |is )?not found|page is (currently )?unavailable|404 error", re.I)
+NOT_FOUND = re.compile(r"page (was |is )?not found|(page|job) is (currently )?unavailable|404 error", re.I)
 # Signs that a page's text is a real posting rather than an empty shell. Avoid words such as "skills" or "Job
 # Description" that also appear as menu labels.
 JD_WORDS = re.compile(r"qualification|responsibilit|requirement|you will|you['’]ll|you bring|about the role", re.I)
@@ -108,9 +110,12 @@ def _lever(match):
     return _join(data.get("descriptionPlain"), *lists, data.get("additionalPlain"))
 
 
+def _greenhouse_posting(board, job_id):
+    return _join(_json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}").get("content"))
+
+
 def _greenhouse(match):
-    return _join(_json(f"https://boards-api.greenhouse.io/v1/boards/{match.group(1)}/jobs/{match.group(2)}")
-                 .get("content"))
+    return _greenhouse_posting(*match.groups())
 
 
 def _smartrecruiters(match):
@@ -211,6 +216,16 @@ def _apple(match):
                                               "preferredQualifications", "educationAndExperience")))
 
 
+def _dejobs(match):
+    # DirectEmployers career sites are JavaScript shells that load each posting from this file.
+    host, job_id = match.groups()
+    try:
+        data = _json(f"https://microsites.dejobs.org/{host.replace('.', '-')}/data/{job_id.upper()}.json")
+    except urllib.error.HTTPError as error:
+        raise ValueError("not a DirectEmployers site") from error  # so a 404 here doesn't mean the job is gone
+    return _join(data.get("html_description") or data.get("description"))
+
+
 def _find(data, name):
     """Every value stored under this key, anywhere in nested JSON."""
     if isinstance(data, dict):
@@ -249,6 +264,7 @@ READERS = [(re.compile(pattern, re.I), reader) for pattern, reader in (
     (r"https://jobs\.dayforcehcm\.com/[^?#]+/jobs/\d+", _dayforce),
     (r"https://www\.comeet\.com/jobs/[^?#]+", _comeet),
     (r"https://jobs\.apple\.com/[a-z-]+/details/\d+[^?#]*", _apple),
+    (r"https://([^/]+)/[^/]+/[^/]+/([0-9A-F]{32})/job\b", _dejobs),
 )]
 GREENHOUSE_ID = re.compile(r"[?&]gh_jid=(\d+)")
 GREENHOUSE_BOARD = re.compile(r"greenhouse\.io/(?:embed/[^\"'\s]*[?&;]for=|v1/boards/)([a-z0-9_-]+)", re.I)
@@ -257,8 +273,35 @@ LD_FIELDS = ("description", "responsibilities", "qualifications", "educationRequ
              "skills")
 
 
+class _Microdata(HTMLParser):
+    """Collects the text of elements marked itemprop="description" and the like."""
+
+    def __init__(self):
+        super().__init__()
+        self.tag, self.depth, self.parts = None, 0, []
+
+    def handle_starttag(self, tag, attrs):
+        if self.depth:
+            self.depth += tag == self.tag  # count only the same tag: pages leave <p> and <li> open
+            self.parts.append(" ")
+        elif dict(attrs).get("itemprop") in LD_FIELDS and tag != "meta":
+            self.tag, self.depth = tag, 1
+
+    def handle_endtag(self, tag):
+        if self.depth and tag == self.tag:
+            self.depth -= 1
+            self.parts.append(" ")
+
+    def handle_data(self, data):
+        if self.depth:
+            self.parts.append(data)
+
+
 def embedded_posting(page):
-    """The JobPosting data (schema.org) that a page carries for search engines, as text; "" if there is none."""
+    """The JobPosting data (schema.org) that a page carries for search engines, as text; "" if there is none.
+
+    It comes as a block of JSON or, on SAP SuccessFactors sites, as marks on the visible text.
+    """
     for block in LD_JSON.findall(page):
         try:
             data = json.loads(block.strip(), strict=False)
@@ -273,6 +316,10 @@ def embedded_posting(page):
                 if "JobPosting" in str(node.get("@type")):
                     return _join(*(node.get(name) for name in LD_FIELDS if isinstance(node.get(name), str)))
                 nodes.extend(value for value in node.values() if isinstance(value, (list, dict)))
+    if "schema.org/JobPosting" in page and "itemprop=" in page:
+        parser = _Microdata()
+        parser.feed(page)
+        return re.sub(r"\s+", " ", "".join(parser.parts)).strip()
     return ""
 
 
@@ -293,6 +340,26 @@ def _read_with(url):
         return None
     # A reader that returns a whole page (iCIMS) can still get an empty shell.
     return Posting(OK, text, True) if len(text) >= 200 else None
+
+
+def _greenhouse_by_name(url):
+    """A company page with a Greenhouse job number: ask Greenhouse for it under the company's own name.
+
+    www.rubrik.com/...?gh_jid=8187334 is job 8187334 on the board "rubrik". A wrong guess is a 404, never another
+    company's job, so None only means the page itself has to be read.
+    """
+    job = GREENHOUSE_ID.search(url)
+    if not job:
+        return None
+    name = (urlsplit(url).hostname or "").split(".")[-2:][0]
+    for board in dict.fromkeys((name, re.sub(r"^weare|(careers|jobs)$", "", name))):
+        try:
+            text = _greenhouse_posting(board, job.group(1))
+        except Exception:
+            continue
+        if text:
+            return Posting(OK, text, True)
+    return None
 
 
 def _read_page(url):
@@ -321,7 +388,7 @@ def read_posting(url):
     try:
         if SHORT_LINK.search(url):
             url = final_url(url)
-        return _read_with(url) or _read_page(url)
+        return _read_with(url) or _greenhouse_by_name(url) or _read_page(url)
     except Blocked:
         return Posting(BLOCKED)
     except urllib.error.HTTPError as error:

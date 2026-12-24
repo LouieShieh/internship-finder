@@ -203,7 +203,7 @@ posting API where there is one:
 - Rippling
 - ADP
 - Dayforce
-- Breezy, Comeet, Dover, saashr
+- Breezy, Comeet, DirectEmployers, Dover, saashr
 - Apple
 
 On other sites it uses the job data the page carries for search engines, then the visible text. A page that
