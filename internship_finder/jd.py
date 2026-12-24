@@ -7,6 +7,7 @@ before applying. readers.py gets the text.
 import html
 import re
 from dataclasses import dataclass, field
+from datetime import date
 
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE
 
@@ -149,6 +150,35 @@ OR_SUMMER = re.compile(r"\bor (in |early |mid[- ]|late )?(may|june?)\b[^.;]{0,12
 SUMMER = re.compile(r"\bsummer\b|\b(10|11|12|ten|eleven|twelve)(\s*(-|–|to|or)\s*\d\d)?[\s-]*weeks?\b[^.;]{0,20}\bintern|"
                     r"\bintern\w*\b[^.;]{0,30}\b(10|11|12|ten|eleven|twelve)[\s-]*weeks?\b", re.I)
 
+# readers.py writes these two when the job site gives the dates; many postings say the second in their own words.
+PUBLISHED = re.compile(r"First published: (20\d\d-\d\d-\d\d)\.")
+DEADLINE = re.compile(
+    r"\b(deadline|appl(y|ications?) (by|before|due)|applications? (will )?(be )?(close[sd]?|accepted (until|through))|"
+    r"(posting|post|position|requisition|job) (is |will )?(be )?(scheduled to )?(close|end|expire)s?|"
+    r"(posting|anticipated) end date)\b[^.;]{0,60}?"
+    r"(?:(?P<iso>20\d\d-\d\d-\d\d)|(?P<m>\d{1,2})/(?P<d>\d{1,2})/(?P<y>\d{4}|\d\d)\b|"
+    r"\b(?P<month>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (?P<day>\d{1,2})(?:st|nd|rd|th)?\b"
+    r"(?:,? (?P<year>20\d\d))?)", re.I)
+
+
+def find_deadline(text, year):
+    """The day applications close, or None. A date without a year belongs to the season that ends in `year`."""
+    for match in DEADLINE.finditer(text):
+        part = match.groupdict()
+        try:
+            if part["iso"]:
+                day = date.fromisoformat(part["iso"])
+            elif part["m"]:
+                day = date(int(part["y"]) % 100 + 2000, int(part["m"]), int(part["d"]))
+            else:
+                month = MONTHS[part["month"].lower()]
+                day = date(int(part["year"] or (year - 1 if month > 7 else year)), month, int(part["day"]))
+        except ValueError:
+            continue
+        if date(year - 1, 7, 1) <= day <= date(year, 5, 31):  # later than that it is the end of the internship
+            return day
+    return None
+
 
 @dataclass
 class JDCheck:
@@ -160,6 +190,8 @@ class JDCheck:
     seasons: list = field(default_factory=list)     # ["summer 2027"]
     summer: bool = False                            # it says it is a summer job, or is as long as one
     takes_opt: str = ""                             # the words that say students on CPT/OPT can apply
+    published: date | None = None                   # the day the employer first published it, if the site says so
+    closes: date | None = None                      # the last day to apply
 
     @property
     def readable(self):
@@ -225,6 +257,10 @@ def scan(text, window=None, year=None):
     text = re.sub(r"\b(e)\.\s?(g)\.|\b(i)\.\s?(e)\.", r"\1\2\3\4", text, flags=re.I)  # not the end of a sentence
     text = US.sub("US", text)
     result = JDCheck()
+    published = PUBLISHED.search(text)
+    result.published = date.fromisoformat(published.group(1)) if published else None
+    result.closes = find_deadline(text, year) if year else None
+    text = PUBLISHED.sub(" ", text)
     for label, pattern, ignore in CHECKS:
         words = _first_match(pattern, ignore, text)
         if words and not result.labels & IMPLIED_BY.get(label, set()):

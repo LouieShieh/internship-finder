@@ -141,6 +141,30 @@ class ScanTest(unittest.TestCase):
             self.assertFalse(scan(BODY + text, year=2027).summer, text)
 
 
+class DeadlineTest(unittest.TestCase):
+    def closes(self, text):
+        found = scan(BODY + text, year=2027).closes
+        return found.isoformat() if found else None
+
+    def test_ways_to_state_a_deadline(self):
+        for text, day in (("Application deadline: 2027-01-31.", "2027-01-31"),
+                          ("Deadline: Monday, January 4 at 11:59 PM ET", "2027-01-04"),
+                          ("Please submit your application by December 30th, 2026.", "2026-12-30"),
+                          ("Applications will be accepted through the end of the day on January 15, 2027.", "2027-01-15"),
+                          ("This job post is scheduled to close on January 18th, 2027.", "2027-01-18"),
+                          ("Posting End Date: 1/2/27", "2027-01-02")):
+            self.assertEqual(self.closes(text), day, text)
+
+    def test_other_dates(self):
+        for text in ("Start Date: Monday, May 31, 2027 End Date: Friday, August 6, 2027.", "Apply now! Posted 12/01/2026.",
+                     "Anticipated end date: August 6, 2027.", "Meet project deadlines. Orientation is on June 1, 2027.",
+                     "Application deadline: February 31, 2027."):
+            self.assertIsNone(self.closes(text), text)
+
+    def test_the_day_the_employer_published_it(self):
+        self.assertEqual(scan(BODY + "First published: 2026-12-16.").published.isoformat(), "2026-12-16")
+
+
 class GraduationTest(unittest.TestCase):
     def check(self, text, window=WINDOW):
         return scan(BODY + text, window)

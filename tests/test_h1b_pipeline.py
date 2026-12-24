@@ -112,8 +112,8 @@ class PipelineTest(unittest.TestCase):
 
     def test_first_dates(self):
         job = "https://boards.greenhouse.io/acme/jobs/8360478"
-        rows = [listing(url="https://short.example/1", posted=date(2026, 12, 20)), listing(url=job, posted=date(2026, 9, 1)),
-                listing(url="https://acme.com/careers", posted=date(2026, 9, 1))]
+        rows = [listing(url="https://short.example/1", posted=date(2026, 12, 20)),
+                listing(url=job, posted=date(2026, 9, 1)), listing(url="https://acme.com/careers", posted=date(2026, 9, 1))]
         self.assertEqual(first_dates(rows, {rows[0].url: job + "?gh_src=x"}), {"greenhouse:8360478": date(2026, 9, 1)})
 
     def test_refusal_history(self):

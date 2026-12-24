@@ -72,6 +72,14 @@ class ReaderTest(unittest.TestCase):
             self.assertEqual((posting.status, posting.text, posting.from_api), (OK, LONG.strip(), True), url)
             self.assertEqual(len(self.requests), 1, url)
 
+    def test_dates_that_job_sites_give_next_to_the_text(self):
+        url, endpoint = "https://boards.greenhouse.io/acme/jobs/1", "https://boards-api.greenhouse.io/v1/boards/acme/jobs/1"
+        body = {"content": LONG, "first_published": "2026-12-16T10:00:00-05:00",
+                "application_deadline": "2027-02-01T02:45:00-05:00"}  # the evening of January 31 in California
+        self.assertEqual(self.read(url, {endpoint: json.dumps(body)}).text,
+                         LONG.strip() + " First published: 2026-12-16. Application deadline: 2027-01-31.")
+        self.assertEqual(self.read(url, {endpoint: json.dumps({**body, "content": ""}), url: LONG}).text, LONG.strip())
+
     def test_ukg_page_with_embedded_json(self):
         url = "https://acme.rec.pro.ukg.net/ACME1/JobBoard/abc/OpportunityDetail?opportunityId=12ab-34cd"
         detail = json.dumps({"Title": "Intern", "Description": f"<p>{LONG}</p>"})
@@ -140,7 +148,8 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(self.read("https://careers.example.com/1", {}).status, UNREADABLE)
 
     def test_sites_whose_terms_forbid_programs_are_never_asked(self):
-        self.assertEqual(self.read("https://www.dreamworkhq.com/job/1", {"https://www": "An internship. " * 50}).status, UNREADABLE)
+        page = {"https://www": "An internship. " * 50}
+        self.assertEqual(self.read("https://www.dreamworkhq.com/job/1", page).status, UNREADABLE)
         self.assertEqual(self.requests, [])
 
     def test_html_entities_and_markup(self):

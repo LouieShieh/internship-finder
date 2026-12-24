@@ -17,7 +17,7 @@ import time
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -82,6 +82,27 @@ def _join(*parts):
 
 # --- One reader per job site ---------------------------------------------------------------------------------
 
+def _dated(text, opened=None, closes=None):
+    """Add the dates a job site gives next to the text, in fixed words that jd.py looks for."""
+    if text and opened:
+        text += f" First published: {str(opened)[:10]}."
+    if text and closes:
+        text += f" Application deadline: {_last_day(str(closes))}."
+    return text
+
+
+def _last_day(stamp):
+    """'2027-01-01T03:00:00-05:00' -> '2026-12-31'. Sites close postings at midnight somewhere in the US, so the last
+    day that counts everywhere is the one just before that moment on the West Coast."""
+    try:
+        moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return stamp[:10]
+    if moment.tzinfo is None or len(stamp) <= 10:
+        return stamp[:10]
+    return (moment - timedelta(minutes=1)).astimezone(timezone(timedelta(hours=-8))).date().isoformat()
+
+
 def _workday_posting(host, tenant, site, path):
     try:
         data = _json(f"https://{host}/wday/cxs/{tenant}/{site}/job/{path}")
@@ -91,7 +112,8 @@ def _workday_posting(host, tenant, site, path):
         if '"S22"' in getattr(error, "text", ""):
             raise Gone from error
         raise
-    return _join(data["jobPostingInfo"]["jobDescription"])
+    info = data["jobPostingInfo"]
+    return _dated(_join(info["jobDescription"]), info.get("startDate"), info.get("endDate"))
 
 
 def _workday(match):
@@ -108,7 +130,7 @@ def _ashby(match):
     job = next((j for j in board.get("jobs", []) if j.get("id") == match.group(2)), None)
     if job is None:
         raise Gone
-    return _join(job.get("descriptionPlain") or job.get("descriptionHtml"))
+    return _dated(_join(job.get("descriptionPlain") or job.get("descriptionHtml")), job.get("publishedAt"))
 
 
 def _lever(match):
@@ -118,7 +140,8 @@ def _lever(match):
 
 
 def _greenhouse_posting(board, job_id):
-    return _join(_json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}").get("content"))
+    data = _json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}")
+    return _dated(_join(data.get("content")), data.get("first_published"), data.get("application_deadline"))
 
 
 def _greenhouse(match):
@@ -128,7 +151,8 @@ def _greenhouse(match):
 def _smartrecruiters(match):
     data = _json(f"https://api.smartrecruiters.com/v1/companies/{match.group(1)}/postings/{match.group(2)}")
     sections = data.get("jobAd", {}).get("sections", {})
-    return _join(*(part.get("text") for part in sections.values() if isinstance(part, dict)))
+    return _dated(_join(*(part.get("text") for part in sections.values() if isinstance(part, dict))),
+                  data.get("releasedDate"))
 
 
 def _oracle(match):
@@ -137,8 +161,9 @@ def _oracle(match):
                   f"?expand=all&onlyData=true&finder=ById;Id=%22{job_id}%22,siteNumber={site}")["items"]
     if not items:
         raise Gone
-    return _join(*(items[0].get(name) for name in
-                   ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr")))
+    return _dated(_join(*(items[0].get(name) for name in
+                          ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr"))),
+                  items[0].get("ExternalPostedStartDate"), items[0].get("ExternalPostedEndDate"))
 
 
 EIGHTFOLD_DOMAINS = {"explore.jobs.netflix.net": "netflix.com", "careers.qualcomm.com": "qualcomm.com",
