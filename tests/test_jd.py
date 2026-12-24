@@ -1,6 +1,7 @@
 import unittest
 
 from internship_finder import jd
+from internship_finder.ai import Reading
 from internship_finder.jd import JDCheck, graduation_mismatch, scan
 from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, Posting
 
@@ -250,6 +251,63 @@ class GraduationTest(unittest.TestCase):
     def test_summary_marks_mismatch(self):
         summary = JDCheck(grad_years=[2027], grad_mismatch=True).summary()
         self.assertEqual(summary, "no restriction wording found | ⚠ graduation years mentioned: 2027")
+
+
+class WithReadingTest(unittest.TestCase):
+    """What the AI found, added to what the keywords found."""
+
+    def merged(self, text, *rules, unproven=(), window=((2028, 12), (2030, 5))):
+        return jd.with_reading(jd.scan(text, window, 2027), Reading(6, rules=list(rules), unproven=set(unproven)))
+
+    def test_a_rule_the_keywords_missed(self):
+        check = self.merged("Write Python with us.", (jd.VISA, "only applicants who never need a visa"))
+        self.assertEqual(check.labels, {jd.VISA})
+        self.assertEqual(check.by_ai, {jd.VISA})
+        self.assertIn("no visa holders (found by AI): only applicants", check.summary())
+
+    def test_the_same_rule_is_not_counted_twice(self):
+        text = "We are unable to sponsor visas now or in the future."
+        check = self.merged(text, (jd.VISA, text), (jd.NO_SPONSOR, "unable to sponsor visas"))
+        self.assertEqual([label for label, _ in check.flags], [jd.VISA])
+        self.assertEqual((check.by_ai, check.disputed), (set(), []))
+
+    def test_the_stronger_rule_replaces_the_weaker(self):
+        check = self.merged("We do not offer visa sponsorship.", (jd.VISA, "We do not offer"))
+        self.assertEqual(check.labels, {jd.VISA})
+
+    def test_a_posting_that_takes_cpt_stays_open(self):
+        check = self.merged("Students on CPT are welcome.", (jd.VISA, "no sponsorship later"))
+        self.assertEqual(check.labels, {jd.NO_SPONSOR})
+
+    def test_a_flag_is_disputed_but_stays(self):
+        text = "U.S. citizenship is required."
+        self.assertEqual(self.merged(text).disputed, [jd.CITIZEN])
+        self.assertEqual(self.merged(text).labels, {jd.CITIZEN})
+        self.assertIn("the AI found no such rule: citizenship", self.merged(text).summary())
+        # It named a rule of that kind, so it did see something there.
+        self.assertEqual(self.merged(text, (jd.US_PERSON, text)).disputed, [])
+        self.assertEqual(self.merged(text, unproven=[jd.VISA]).disputed, [])
+
+    def test_graduation_date(self):
+        quote = (jd.GRADUATION, "must finish their degree right after the program")
+        check = self.merged("Interns must finish their degree right after the program.", quote)
+        self.assertTrue(check.grad_mismatch)
+        # The posting gives years that fit. Comparing years is what the keyword check is good at.
+        check = self.merged("Graduating between December 2028 and June 2029.", quote)
+        self.assertFalse(check.grad_mismatch)
+        self.assertIn("graduation date (found by AI)", check.summary())
+        self.assertEqual(self.merged("Graduating by June 2027.", quote).labels, set())  # known already
+        self.assertEqual(self.merged("Graduating by June 2027.").disputed, [jd.GRADUATION])
+
+    def test_a_posting_that_says_summer_is_a_summer_job(self):
+        season = (jd.SEASON, "Fall terms are possible")
+        self.assertEqual(self.merged("Summer 2027 internship.", season).labels, set())
+        self.assertEqual(self.merged("A 12 week internship.", season).labels, {jd.SEASON})
+
+    def test_the_check_itself_is_not_changed(self):
+        check = jd.scan("Write Python.")
+        jd.with_reading(check, Reading(5, rules=[(jd.VISA, "x")]))
+        self.assertEqual(check.flags, [])
 
 
 if __name__ == "__main__":

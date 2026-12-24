@@ -6,7 +6,7 @@ before applying. readers.py gets the text.
 
 import html
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE
@@ -17,8 +17,15 @@ VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance"
 NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
                                                      "part-time/term-time", "season")
 GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
+# Found only by the AI reading (ai.py). The keyword check handles these in other ways.
+NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "graduation date", "unpaid",
+                                               "no longer open")
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
-IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}}  # the stronger flag is enough
+IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
+              CLASS_YEAR: {NOT_YOUR_YEAR}}  # the stronger flag is enough
+# Rules that are easily taken for one another. Naming any of a group means the reader saw that something is there.
+ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT},
+         {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
 
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
@@ -213,6 +220,8 @@ class JDCheck:
     takes_opt: str = ""                             # the words that say students on CPT/OPT can apply
     published: date | None = None                   # the day the employer first published it, if the site says so
     closes: date | None = None                      # the last day to apply
+    by_ai: set = field(default_factory=set)         # the labels that only the AI reading found
+    disputed: list = field(default_factory=list)    # heavy flags for which the AI reading found no rule
 
     @property
     def readable(self):
@@ -228,7 +237,10 @@ class JDCheck:
                     BLOCKED: "the site asked for a browser check; open it yourself",
                     SKIPPED: "not read yet: the site was refusing requests; run again later or open it yourself",
                     UNREADABLE: "could not read the posting; open it yourself"}[self.status]
-        parts = [f"⚠ {label}: {words}" for label, words in self.flags] or ["no restriction wording found"]
+        parts = [f"⚠ {label}{' (found by AI)' if label in self.by_ai else ''}: {words}"
+                 for label, words in self.flags] or ["no restriction wording found"]
+        if self.disputed:
+            parts.append(f"the AI found no such rule: {', '.join(self.disputed)}")
         if self.takes_opt:
             parts.append(f"takes CPT/OPT: {self.takes_opt}")
         if self.grad_years:
@@ -319,3 +331,35 @@ def scan(text, window=None, year=None):
 def check(posting, window=None, year=None):
     """Check a readers.Posting."""
     return scan(posting.text, window, year) if posting.status == OK else JDCheck(posting.status)
+
+
+def with_reading(check, reading):
+    """Add what the AI found (ai.Reading) to the keyword check, as a new JDCheck.
+
+    The AI can add a rule but not take one away. A flag that shouldn't be there costs you one look at the posting,
+    a missing one costs an application. So where the AI sees no rule behind a heavy flag, the flag stays and is
+    marked as disputed.
+    """
+    merged = replace(check, flags=list(check.flags), by_ai=set(), disputed=[])
+    for label, quote in reading.rules:
+        if label == VISA and check.takes_opt:
+            label = NO_SPONSOR  # "we accept CPT, but can't sponsor now or in the future"
+        if label == SEASON and any(season.startswith("summer") for season in check.seasons):
+            continue  # it names the summer too
+        if label in merged.labels or merged.labels & IMPLIED_BY.get(label, set()):
+            continue
+        if label == GRADUATION:
+            if check.grad_mismatch:
+                continue
+            merged.grad_mismatch = not check.grad_fit  # the years the keyword check compared count for more
+        merged.flags.append((label, quote))
+        merged.by_ai.add(label)
+    merged.flags = [(label, words) for label, words in merged.flags
+                    if not merged.labels & IMPLIED_BY.get(label, set())]
+
+    named = {label for label, _ in reading.rules} | reading.unproven
+    heavy = [label for label, _ in check.flags if label in HARD | {SEASON, LONG}]
+    for label in heavy + ([GRADUATION] if check.grad_mismatch else []):
+        if not any(label in group and named & group for group in ALIKE):
+            merged.disputed.append(label)
+    return merged
