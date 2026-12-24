@@ -1,0 +1,388 @@
+"""Get the text of a job posting from its link.
+
+Most career pages are JavaScript shells with no text in the HTML, so each big job site is read through the public
+endpoint its own page uses (READERS). Everything else falls back to the page itself: first the JobPosting data that
+sites embed for search engines, then the visible text.
+
+Text that was read is cached on disk, so a posting is downloaded once every few days rather than on every run, and
+a site that refuses today (Workday often does) can still be answered from an earlier day.
+"""
+
+import hashlib
+import html
+import json
+import re
+import urllib.error
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from datetime import date
+from pathlib import Path
+
+from .links import SHORT_LINK
+from .net import GAPS, Blocked, final_url, request, site_of
+
+TIMEOUT = 8
+OK, CLOSED, BLOCKED, UNREADABLE = "ok", "closed", "blocked", "unreadable"
+
+# What a page says when the job is gone, or only visible to employees.
+GONE = re.compile(r"no longer (accepting applications|available|open|active|posted)|(position|job|posting) (has been|is) "
+                  r"(filled|closed|removed|expired)|page you are trying to access is for employees|"
+                  r"job (you are looking for|posting) (could not be|was not|isn['’]t|is not) (found|available)", re.I)
+# Signs that a page's text is a real posting rather than an empty shell. Avoid words such as "skills" or "Job
+# Description" that also appear as menu labels.
+JD_WORDS = re.compile(r"qualification|responsibilit|requirement|you will|you['’]ll|you bring|about the role", re.I)
+MAX_PAGE_TEXT = 100_000  # more "text" than this is a page's code, not a posting
+
+
+@dataclass
+class Posting:
+    status: str
+    text: str = ""
+    from_api: bool = False  # the text is the posting itself, not a whole web page
+    read_on: str = ""       # ISO date the text was downloaded
+
+
+class Gone(Exception):
+    """The job site answered, and this posting isn't there any more."""
+
+
+def plain_text(page):
+    page = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", page or "")
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).strip()
+
+
+def _get(url):
+    final, body = request(url, TIMEOUT, retries=1, retry_timeouts=False)
+    return final, body.decode("utf-8", errors="replace")
+
+
+def _page(url):
+    return _get(url)[1]
+
+
+def _json(url):
+    return json.loads(_page(url))
+
+
+def _join(*parts):
+    # Some sites escape the HTML once more inside the JSON, hence the unescape before the tags are removed.
+    return plain_text(" ".join(html.unescape(str(part)) for part in parts if part))
+
+
+# --- One reader per job site ---------------------------------------------------------------------------------
+
+def _workday(match):
+    host, site, path = match.groups()
+    return _join(_json(f"https://{host}/wday/cxs/{host.split('.')[0]}/{site}/job/{path}")
+                 ["jobPostingInfo"]["jobDescription"])
+
+
+def _workday_site(match):
+    host, tenant, site, path = match.groups()
+    return _join(_json(f"https://{host}/wday/cxs/{tenant}/{site}/job/{path}")["jobPostingInfo"]["jobDescription"])
+
+
+def _ashby(match):
+    board = _json(f"https://api.ashbyhq.com/posting-api/job-board/{match.group(1)}")
+    job = next((j for j in board.get("jobs", []) if j.get("id") == match.group(2)), None)
+    if job is None:
+        raise Gone
+    return _join(job.get("descriptionPlain") or job.get("descriptionHtml"))
+
+
+def _lever(match):
+    data = _json(f"https://api.lever.co/v0/postings/{match.group(1)}/{match.group(2)}")
+    lists = [f"{item.get('text', '')} {item.get('content', '')}" for item in data.get("lists", [])]
+    return _join(data.get("descriptionPlain"), *lists, data.get("additionalPlain"))
+
+
+def _greenhouse(match):
+    return _join(_json(f"https://boards-api.greenhouse.io/v1/boards/{match.group(1)}/jobs/{match.group(2)}")
+                 .get("content"))
+
+
+def _smartrecruiters(match):
+    data = _json(f"https://api.smartrecruiters.com/v1/companies/{match.group(1)}/postings/{match.group(2)}")
+    sections = data.get("jobAd", {}).get("sections", {})
+    return _join(*(part.get("text") for part in sections.values() if isinstance(part, dict)))
+
+
+def _oracle(match):
+    host, site, job_id = match.groups()
+    items = _json(f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
+                  f"?expand=all&onlyData=true&finder=ById;Id=%22{job_id}%22,siteNumber={site}")["items"]
+    if not items:
+        raise Gone
+    return _join(*(items[0].get(name) for name in
+                   ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr")))
+
+
+EIGHTFOLD_DOMAINS = {"explore.jobs.netflix.net": "netflix.com", "careers.qualcomm.com": "qualcomm.com",
+                     "apply.careers.microsoft.com": "microsoft.com"}
+
+
+def _eightfold(match):
+    host, tenant, job_id = match.groups()
+    domain = EIGHTFOLD_DOMAINS.get(host, f"{tenant}.com")
+    return _join(_json(f"https://{host}/api/apply/v2/jobs/{job_id}?domain={domain}").get("job_description"))
+
+
+def _ukg(match):
+    page = _page(match.group(0))
+    start = page.index("CandidateOpportunityDetail(") + len("CandidateOpportunityDetail(")
+    data, _ = json.JSONDecoder().raw_decode(page[start:].lstrip())
+    return _join(data.get("Description"))
+
+
+def _bamboohr(match):
+    data = _json(f"https://{match.group(1)}.bamboohr.com/careers/{match.group(2)}/detail")
+    return _join(data.get("result", {}).get("jobOpening", {}).get("description"))
+
+
+def _icims(match):
+    # The normal iCIMS page loads the posting in an iframe; in_iframe=1 serves the posting itself.
+    return plain_text(_page(match.group(1) + "/job?in_iframe=1"))
+
+
+def _workable(match):
+    data = _json(f"https://apply.workable.com/api/v2/accounts/{match.group(1)}/jobs/{match.group(2)}")
+    return _join(data.get("description"), data.get("requirements"), data.get("benefits"))
+
+
+def _rippling(match):
+    data = _json(f"https://api.rippling.com/platform/api/ats/v1/board/{match.group(1)}/jobs/{match.group(2)}")
+    description = data.get("description") or {}
+    return _join(*(description.values() if isinstance(description, dict) else [description]))
+
+
+def _breezy(match):
+    return plain_text(_page(match.group(1)))  # without /apply, which shows only the form
+
+
+def _adp(match):
+    client, job_id = match.group("cid"), match.group("job")
+    data = _json("https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions/"
+                 f"{job_id}?cid={client}&lang=en_US&locale=en_US")
+    return _join(data.get("requisitionDescription"))
+
+
+def _saashr(match):
+    host, company, job_id = match.groups()
+    data = _json(f"https://{host}/ta/rest/ui/recruitment/companies/%7C{company}/job-requisitions/{job_id}?lang=en-US")
+    return _join(data.get("job_description"), data.get("job_requirement"))
+
+
+def _dover(match):
+    data = _json(f"https://app.dover.com/api/v1/inbound/application-portal-job/{match.group(1)}")
+    return _join(data.get("user_provided_description"))
+
+
+def _dayforce(match):
+    page = _page(match.group(0))
+    data = json.loads(re.search(r'(?s)<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page).group(1))
+    content = next(_find(data, "jobPostingContent"))
+    return _join(*(content.get(name) for name in ("jobDescriptionHeader", "jobDescription", "jobDescriptionFooter")))
+
+
+def _comeet(match):
+    page = _page(match.group(0))
+    data, _ = json.JSONDecoder().raw_decode(page[re.search(r"POSITION_DATA\s*=\s*", page).end():])
+    details = data.get("custom_fields", {}).get("details", [])
+    return _join(*(f"{part.get('name')}: {part.get('value')}" for part in details))
+
+
+def _apple(match):
+    page = _page(match.group(0))
+    raw = re.search(r'(?s)__staticRouterHydrationData = JSON\.parse\(("(?:[^"\\]|\\.)*")\)', page).group(1)
+    job = next(_find(json.loads(json.loads(raw)), "jobsData"))
+    return _join(*(job.get(name) for name in ("jobSummary", "description", "responsibilities", "minimumQualifications",
+                                              "preferredQualifications", "educationAndExperience")))
+
+
+def _find(data, name):
+    """Every value stored under this key, anywhere in nested JSON."""
+    if isinstance(data, dict):
+        if name in data:
+            yield data[name]
+        data = list(data.values())
+    if isinstance(data, list):
+        for value in data:
+            yield from _find(value, name)
+
+
+_LOCALE = r"(?:[a-z]{2}-[A-Z]{2}/)?"
+_UUID = r"[0-9a-f]{8}-[0-9a-f-]{27}"
+READERS = [(re.compile(pattern, re.I), reader) for pattern, reader in (
+    (r"https://([^/]+\.myworkdayjobs\.com)/" + _LOCALE + r"([^/]+)/job/([^?#]+?)(?:/apply\b[^?#]*)?(?:[?#]|$)", _workday),
+    (r"https://([^/]+\.myworkdaysite\.com)/" + _LOCALE + r"recruiting/([^/]+)/([^/]+)/job/([^?#]+?)"
+     r"(?:/apply\b[^?#]*)?(?:[?#]|$)", _workday_site),
+    (r"https://jobs\.ashbyhq\.com/([^/]+)/(" + _UUID + ")", _ashby),
+    (r"https://jobs\.lever\.co/([^/]+)/(" + _UUID + ")", _lever),
+    (r"greenhouse\.io/([^/]+)/jobs/(\d+)", _greenhouse),
+    (r"greenhouse\.io/embed/job_app\?for=([^&#]+)&token=(\d+)", _greenhouse),
+    (r"https://jobs\.smartrecruiters\.com/([^/]+)/(\d+)", _smartrecruiters),
+    (r"https://([^/]+\.oraclecloud\.com|enterpriseplatform\.[^/]+)/hcmUI/CandidateExperience/[^/]+/"
+     r"sites/([^/]+)/(?:job|requisitions/preview)/([\w-]+)", _oracle),
+    (r"https://(explore\.jobs\.netflix\.net|careers\.qualcomm\.com|apply\.careers\.microsoft\.com|"
+     r"([a-z0-9-]+)\.eightfold\.ai)/careers(?:/job/|\?.*?\bpid=)(\d+)", _eightfold),
+    (r"(https://[^/]+\.icims\.com/jobs/\d+)", _icims),
+    (r"https://[^/]+\.(?:ultipro\.com|ukg\.net)/[^/]+/JobBoard/[^/]+/OpportunityDetail\?opportunityId=[0-9a-f-]+", _ukg),
+    (r"https://([a-z0-9-]+)\.bamboohr\.com/careers/(\d+)", _bamboohr),
+    (r"https://apply\.workable\.com/([^/]+)/j/([0-9A-F]+)", _workable),
+    (r"https://ats\.rippling\.com/" + _LOCALE + r"([^/]+)/jobs/(" + _UUID + ")", _rippling),
+    (r"(https://[a-z0-9-]+\.breezy\.hr/p/[0-9a-f]+)", _breezy),
+    (r"https://workforcenow\.adp\.com/(?=.*[?&]cid=(?P<cid>[0-9a-f-]+))(?=.*[?&]jobId=(?P<job>\w+))", _adp),
+    (r"https://([a-z0-9]+\.saashr\.com)/ta/(\d+)\.careers\?.*?ShowJob=(\d+)", _saashr),
+    (r"https://jobs\.dover\.com/[^/]+/(" + _UUID + ")", _dover),
+    (r"https://jobs\.dayforcehcm\.com/[^?#]+/jobs/\d+", _dayforce),
+    (r"https://www\.comeet\.com/jobs/[^?#]+", _comeet),
+    (r"https://jobs\.apple\.com/[a-z-]+/details/\d+[^?#]*", _apple),
+)]
+GREENHOUSE_ID = re.compile(r"[?&]gh_jid=(\d+)")
+GREENHOUSE_BOARD = re.compile(r"greenhouse\.io/(?:embed/[^\"'\s]*[?&;]for=|v1/boards/)([a-z0-9_-]+)", re.I)
+LD_JSON = re.compile(r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>")
+LD_FIELDS = ("description", "responsibilities", "qualifications", "educationRequirements", "experienceRequirements",
+             "skills")
+
+
+def embedded_posting(page):
+    """The JobPosting data (schema.org) that a page carries for search engines, as text; "" if there is none."""
+    for block in LD_JSON.findall(page):
+        try:
+            data = json.loads(block.strip(), strict=False)
+        except ValueError:
+            continue
+        nodes = [data]
+        while nodes:
+            node = nodes.pop(0)
+            if isinstance(node, list):
+                nodes.extend(node)
+            elif isinstance(node, dict):
+                if "JobPosting" in str(node.get("@type")):
+                    return _join(*(node.get(name) for name in LD_FIELDS if isinstance(node.get(name), str)))
+                nodes.extend(value for value in node.values() if isinstance(value, (list, dict)))
+    return ""
+
+
+def _read_with(url):
+    """Use the site's own endpoint. Returns a Posting, or None when no reader knows the link or it failed."""
+    match, reader = next(((m, r) for p, r in READERS if (m := p.search(url))), (None, None))
+    if match is None:
+        return None
+    try:
+        text = reader(match)
+    except Gone:
+        return Posting(CLOSED)
+    except urllib.error.HTTPError as error:
+        return Posting(CLOSED) if error.code in (404, 410) else None
+    except (Blocked, urllib.error.URLError, TimeoutError):  # refused, or no answer: the page would go the same way
+        raise
+    except Exception:  # the endpoint changed shape or failed; the page itself may still work
+        return None
+    # A reader that returns a whole page (iCIMS) can still get an empty shell.
+    return Posting(OK, text, True) if len(text) >= 200 else None
+
+
+def _read_page(url):
+    final, page = _get(url)
+    if final != url:
+        posting = _read_with(final)  # the link redirected to a site we know
+        if posting:
+            return posting
+    job = GREENHOUSE_ID.search(url) or GREENHOUSE_ID.search(final)
+    board = GREENHOUSE_BOARD.search(page)
+    if job and board:  # a company page that shows a Greenhouse posting
+        posting = _read_with(f"https://boards.greenhouse.io/{board.group(1)}/jobs/{job.group(1)}")
+        if posting:
+            return posting
+    text = embedded_posting(page)
+    if text:
+        return Posting(OK, text, True)
+    text = plain_text(page)
+    if GONE.search(text) and len(text) < 20_000:
+        return Posting(CLOSED)
+    return Posting(OK, text) if len(text) <= MAX_PAGE_TEXT and JD_WORDS.search(text) else Posting(UNREADABLE)
+
+
+def read_posting(url):
+    """Download one posting. Never raises: the status says what happened."""
+    try:
+        if SHORT_LINK.search(url):
+            url = final_url(url)
+        return _read_with(url) or _read_page(url)
+    except Blocked:
+        return Posting(BLOCKED)
+    except urllib.error.HTTPError as error:
+        # 403 usually means the site refuses programs; 404 and 410 mean the page is gone.
+        return Posting({404: CLOSED, 410: CLOSED, 403: BLOCKED}.get(error.code, UNREADABLE))
+    except Exception:
+        return Posting(UNREADABLE)
+
+
+class PostingCache:
+    """Posting text on disk, one small file per link, so an interrupted run loses nothing."""
+
+    def __init__(self, folder, fresh_days=3, today=None):
+        self.folder = Path(folder)
+        self.fresh_days = fresh_days
+        self.today = today or date.today()
+
+    def _path(self, url):
+        return self.folder / (hashlib.sha256(url.encode()).hexdigest()[:24] + ".json")
+
+    def get(self, url):
+        try:
+            data = json.loads(self._path(url).read_text(encoding="utf-8"))
+            return Posting(**data["posting"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def is_fresh(self, posting):
+        return (self.today - date.fromisoformat(posting.read_on)).days < self.fresh_days
+
+    def put(self, url, posting):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        path = self._path(url)
+        partial = path.with_suffix(".tmp")
+        partial.write_text(json.dumps({"url": url, "posting": asdict(posting)}, ensure_ascii=False), encoding="utf-8")
+        partial.replace(path)
+
+
+def read_cached(url, cache=None, reader=read_posting):
+    """The cached text while it is fresh, else download it. If the site refuses, older text beats none."""
+    known = cache.get(url) if cache else None
+    if known and cache.is_fresh(known):
+        return known
+    posting = reader(url)
+    if posting.status == OK:
+        posting.read_on = (cache.today if cache else date.today()).isoformat()
+        if cache:
+            cache.put(url, posting)
+        return posting
+    return known if known and posting.status != CLOSED else posting
+
+
+def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting):
+    """Read many postings, best first. Returns {url: Posting}.
+
+    Sites that need a pause between requests (net.GAPS) each get one worker that goes through their links in the
+    order given, so waiting for them never holds up the others and the most promising links are tried first.
+    """
+    results, queues, quick = {}, {}, []
+    for url in dict.fromkeys(urls):
+        site = site_of(url)
+        if site in GAPS:
+            queues.setdefault(site, []).append(url)
+        else:
+            quick.append(url)
+
+    def run(batch):
+        for url in batch:
+            results[url] = read_cached(url, cache, reader)
+            if progress:
+                progress(len(results))
+
+    with ThreadPoolExecutor(max_workers=workers + len(queues)) as pool:
+        for job in [pool.submit(run, batch) for batch in [*queues.values(), *([url] for url in quick)]]:
+            job.result()
+    return results

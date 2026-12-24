@@ -1,22 +1,14 @@
 """Read a job description and flag wording that matters to F-1 students.
 
-Pages are read through the job sites' public posting APIs where one exists, because most career pages are
-JavaScript shells with no text in the HTML. The check is a keyword search: no flag is not proof that a role
-accepts F-1 students, so always read the posting before applying.
+The check is a keyword search: no flag is not proof that a role accepts F-1 students, so always read the posting
+before applying. readers.py gets the text.
 """
 
 import html
-import json
 import re
 from dataclasses import dataclass, field
 
-from .net import fetch, final_url
-
-TIMEOUT = 20
-
-# Signs the text is a real posting rather than an empty page shell. Avoid words such as "skills" or "Job
-# Description" that also appear as JSON keys or menu labels in Eightfold/Workday shells.
-JD_WORDS = re.compile(r"qualification|responsibilit|requirement|you will|you['’]ll|you bring|about the role", re.I)
+from .readers import BLOCKED, CLOSED, OK, UNREADABLE
 
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
@@ -66,24 +58,25 @@ OR_LATER = re.compile(r"(20[2-3]\d)\s*(or|and)\s*(later|after|beyond)", re.I)
 
 @dataclass
 class JDCheck:
-    readable: bool
+    status: str = OK                                # what readers.read_posting reported
     flags: list = field(default_factory=list)       # [(label, matched words)]
     grad_years: list = field(default_factory=list)  # years mentioned near "graduat..." / "class of"
     grad_mismatch: bool = False                     # those years don't include your graduation date
 
+    @property
+    def readable(self):
+        return self.status == OK
+
     def summary(self):
-        if not self.readable:
-            return "could not read the posting; open it yourself"
+        if self.status != OK:
+            return {CLOSED: "⚠ the posting is gone (closed, or open to employees only)",
+                    BLOCKED: "the site only answers a browser; open it yourself",
+                    UNREADABLE: "could not read the posting; open it yourself"}[self.status]
         parts = [f"⚠ {label}: {words}" for label, words in self.flags] or ["no restriction wording found"]
         if self.grad_years:
             mark = "⚠ " if self.grad_mismatch else ""
             parts.append(f"{mark}graduation years mentioned: {', '.join(map(str, self.grad_years))}")
         return " | ".join(parts)
-
-
-def plain_text(page):
-    page = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>", " ", page)
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page)))
 
 
 def graduation_mismatch(segments, years, window):
@@ -105,16 +98,10 @@ def graduation_mismatch(segments, years, window):
     return False
 
 
-def scan(text, window=None, from_api=False):
-    """Search a job description for restrictions. Returns a JDCheck.
-
-    from_api means the text came from a job site's posting API, so it is the posting even if it is short;
-    text scraped from a page only counts when it reads like a posting (JD_WORDS).
-    """
+def scan(text, window=None):
+    """Search a job description for restrictions. Returns a JDCheck."""
     text = html.unescape(text or "").replace("\xa0", " ")
-    if not (JD_WORDS.search(text) or (from_api and len(text.strip()) >= 200)):
-        return JDCheck(readable=False)
-    result = JDCheck(readable=True)
+    result = JDCheck()
     for label, pattern, ignore in CHECKS:
         for match in pattern.finditer(text):
             # Skip the match only if an ignore phrase overlaps it, so a real rule next to a form question counts.
@@ -130,107 +117,6 @@ def scan(text, window=None, from_api=False):
     return result
 
 
-# --- Reading the posting text --------------------------------------------------------------------------------
-
-def _workday(match):
-    host, site, path = match.groups()
-    api = f"https://{host}/wday/cxs/{host.split('.')[0]}/{site}/job/{path}"
-    return plain_text(json.loads(fetch(api, TIMEOUT))["jobPostingInfo"]["jobDescription"])
-
-
-def _ashby(match):
-    board = json.loads(fetch(f"https://api.ashbyhq.com/posting-api/job-board/{match.group(1)}", TIMEOUT))
-    job = next((j for j in board.get("jobs", []) if j.get("id") == match.group(2)), None)
-    return job.get("descriptionPlain", "") if job else ""
-
-
-def _lever(match):
-    data = json.loads(fetch(f"https://api.lever.co/v0/postings/{match.group(1)}/{match.group(2)}", TIMEOUT))
-    lists = " ".join(f"{item.get('text', '')} {item.get('content', '')}" for item in data.get("lists", []))
-    return plain_text(f"{data.get('descriptionPlain', '')} {lists} {data.get('additionalPlain', '')}")
-
-
-def _greenhouse(match):
-    api = f"https://boards-api.greenhouse.io/v1/boards/{match.group(1)}/jobs/{match.group(2)}"
-    return plain_text(html.unescape(json.loads(fetch(api, TIMEOUT)).get("content", "")))
-
-
-def _smartrecruiters(match):
-    api = f"https://api.smartrecruiters.com/v1/companies/{match.group(1)}/postings/{match.group(2)}"
-    sections = json.loads(fetch(api, TIMEOUT)).get("jobAd", {}).get("sections", {})
-    return plain_text(" ".join(str(part.get("text", "")) for part in sections.values() if isinstance(part, dict)))
-
-
-def _oracle(match):
-    host, site, job_id = match.groups()
-    api = (f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
-           f"?expand=all&onlyData=true&finder=ById;Id=%22{job_id}%22,siteNumber={site}")
-    item = json.loads(fetch(api, TIMEOUT))["items"][0]
-    fields = ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr")
-    return plain_text(" ".join(str(item.get(name) or "") for name in fields))
-
-
-def _eightfold(match):
-    host, tenant, job_id = match.groups()
-    domain = "netflix.com" if "netflix" in host else "qualcomm.com" if "qualcomm" in host else f"{tenant}.com"
-    data = json.loads(fetch(f"https://{host}/api/apply/v2/jobs/{job_id}?domain={domain}", TIMEOUT))
-    return plain_text(data.get("job_description", ""))
-
-
-def _ukg(match):
-    page = fetch(match.group(0), TIMEOUT)
-    start = page.index("CandidateOpportunityDetail(") + len("CandidateOpportunityDetail(")
-    data, _ = json.JSONDecoder().raw_decode(page[start:])
-    return plain_text(str(data.get("Description") or ""))
-
-
-def _bamboohr(match):
-    data = json.loads(fetch(f"https://{match.group(1)}.bamboohr.com/careers/{match.group(2)}/detail", TIMEOUT))
-    return plain_text(str(data.get("result", {}).get("jobOpening", {}).get("description") or ""))
-
-
-def _icims(match):
-    # The normal iCIMS page loads the posting in an iframe; in_iframe=1 serves the posting itself.
-    return plain_text(fetch(match.group(1) + "/job?in_iframe=1", TIMEOUT))
-
-
-READERS = [
-    (re.compile(r"https://([^/]+\.myworkdayjobs\.com)/(?:[a-z]{2}-[A-Z]{2}/)?([^/]+)/job/(.+?)(?:\?|$)"), _workday),
-    (re.compile(r"https://jobs\.ashbyhq\.com/([^/]+)/([0-9a-f-]{36})"), _ashby),
-    (re.compile(r"https://jobs\.lever\.co/([^/]+)/([0-9a-f-]{36})"), _lever),
-    (re.compile(r"greenhouse\.io/([^/]+)/jobs/(\d+)"), _greenhouse),
-    (re.compile(r"//(?:[a-z]+\.)?(?:weare)?([a-z]+)\.com/.*gh_jid=(\d+)"), _greenhouse),
-    (re.compile(r"https://jobs\.smartrecruiters\.com/([^/]+)/(\d+)"), _smartrecruiters),
-    (re.compile(r"https://([^/]+\.oraclecloud\.com|enterpriseplatform\.[^/]+)/hcmUI/CandidateExperience/[^/]+/"
-                r"sites/([^/]+)/job/(\d+)"), _oracle),
-    (re.compile(r"https://(explore\.jobs\.netflix\.net|careers\.qualcomm\.com|([a-z0-9-]+)\.eightfold\.ai)"
-                r"/careers(?:/job/|\?.*?\bpid=)(\d+)"), _eightfold),
-    (re.compile(r"(https://[^/]+\.icims\.com/jobs/\d+)"), _icims),
-    (re.compile(r"https://recruiting\d*\.ultipro\.com/[^/]+/JobBoard/[^/]+/OpportunityDetail\?opportunityId=[0-9a-f-]+",
-                re.I), _ukg),
-    (re.compile(r"https://([a-z0-9-]+)\.bamboohr\.com/careers/(\d+)"), _bamboohr),
-]
-
-
-def job_description(url):
-    """Return (text, from_api) for a job link; text is "" if the posting can't be read."""
-    url = final_url(url)
-    for pattern, reader in READERS:
-        match = pattern.search(url)
-        if match:
-            try:
-                text = reader(match)
-                if text.strip():
-                    return text, True
-            except Exception:  # an API that changed shape or refused us; fall back to the page itself
-                pass
-            break
-    try:
-        return plain_text(fetch(url, TIMEOUT)), False
-    except Exception:
-        return "", False
-
-
-def check(url, window=None):
-    text, from_api = job_description(url)
-    return scan(text, window, from_api)
+def check(posting, window=None):
+    """Check a readers.Posting."""
+    return scan(posting.text, window) if posting.status == OK else JDCheck(posting.status)

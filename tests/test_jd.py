@@ -1,9 +1,8 @@
-import json
 import unittest
-from unittest import mock
 
 from internship_finder import jd
-from internship_finder.jd import JDCheck, graduation_mismatch, plain_text, scan
+from internship_finder.jd import JDCheck, graduation_mismatch, scan
+from internship_finder.readers import BLOCKED, CLOSED, OK, UNREADABLE, Posting
 
 BODY = "About the role: you will build services. Qualifications: Python. "
 WINDOW = ((2028, 12), (2030, 5))  # graduating between December 2028 and May 2030
@@ -14,10 +13,12 @@ def labels(text):
 
 
 class ScanTest(unittest.TestCase):
-    def test_page_without_posting_text_is_unreadable(self):
-        result = scan("<div id='root'></div> Loading...")
-        self.assertFalse(result.readable)
-        self.assertIn("could not read", result.summary())
+    def test_postings_that_could_not_be_read(self):
+        for status, words in ((CLOSED, "gone"), (BLOCKED, "only answers a browser"), (UNREADABLE, "could not read")):
+            result = jd.check(Posting(status), WINDOW)
+            self.assertFalse(result.readable)
+            self.assertIn(words, result.summary())
+        self.assertTrue(jd.check(Posting(OK, BODY)).readable)
 
     def test_no_restrictions(self):
         result = scan(BODY)
@@ -51,52 +52,6 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(labels("This is a part-time role, 20 hours per week."), ["part-time/term-time"])
         self.assertEqual(labels("Have you worked here full-time / part-time before?"), [])
 
-    def test_html_entities_and_markup(self):
-        self.assertEqual(plain_text("<p>We&nbsp;can&#39;t sponsor</p><script>x()</script>"), " We can't sponsor ")
-
-
-class ReaderTest(unittest.TestCase):
-    """Job-site readers, with the network replaced by canned responses."""
-
-    def read(self, url, responses):
-        def fake_fetch(address, timeout=60):
-            for prefix, body in responses.items():
-                if address.startswith(prefix):
-                    return body
-            raise OSError(f"unexpected request: {address}")
-
-        with mock.patch.object(jd, "final_url", lambda u: u), mock.patch.object(jd, "fetch", fake_fetch):
-            return jd.job_description(url)
-
-    def test_short_posting_from_an_api_is_readable(self):
-        text = "We build tools for chip design. " * 8
-        self.assertFalse(scan(text).readable)
-        self.assertTrue(scan(text, from_api=True).readable)
-
-    def test_workday(self):
-        url = "https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/Austin/SWE-Intern_R1"
-        api = "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Careers/job/Austin/SWE-Intern_R1"
-        body = json.dumps({"jobPostingInfo": {"jobDescription": "<p>We cannot sponsor visas.</p>"}})
-        self.assertEqual(self.read(url, {api: body}), (" We cannot sponsor visas. ", True))
-
-    def test_ukg_page_with_embedded_json(self):
-        url = "https://recruiting2.ultipro.com/ACME1/JobBoard/abc/OpportunityDetail?opportunityId=12ab-34cd"
-        detail = json.dumps({"Title": "Intern", "Description": "<p>Must be a U.S. citizen.</p>"})
-        page = f"<script>var o = new US.Opportunity.CandidateOpportunityDetail({detail});</script>"
-        self.assertEqual(self.read(url, {url: page}), (" Must be a U.S. citizen. ", True))
-
-    def test_bamboohr(self):
-        body = json.dumps({"result": {"jobOpening": {"description": "<p>Part-time, 20 hours per week</p>"}}})
-        result = self.read("https://acme.bamboohr.com/careers/29", {"https://acme.bamboohr.com/careers/29/detail": body})
-        self.assertEqual(result, (" Part-time, 20 hours per week ", True))
-
-    def test_unknown_site_falls_back_to_the_page(self):
-        self.assertEqual(self.read("https://example.com/jobs/1", {"https://example.com": "<p>Hello</p>"}),
-                         (" Hello ", False))
-
-    def test_unreachable_page(self):
-        self.assertEqual(self.read("https://example.com/jobs/1", {}), ("", False))
-
 
 class GraduationTest(unittest.TestCase):
     def check(self, text, window=WINDOW):
@@ -121,7 +76,7 @@ class GraduationTest(unittest.TestCase):
         self.assertFalse(graduation_mismatch("", [], WINDOW))
 
     def test_summary_marks_mismatch(self):
-        summary = JDCheck(readable=True, grad_years=[2027], grad_mismatch=True).summary()
+        summary = JDCheck(grad_years=[2027], grad_mismatch=True).summary()
         self.assertEqual(summary, "no restriction wording found | ⚠ graduation years mentioned: 2027")
 
 

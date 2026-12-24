@@ -14,6 +14,7 @@ from .filters import load_exclusions
 from .h1b import load_index
 from .links import resolve_short_links
 from .pipeline import add_h1b, compare_with_applied, keep, merge, sort_key
+from .readers import BLOCKED, CLOSED, OK, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
 COLUMNS = ["underclass", "company", "title", "locations", "posted", "salary", "h1b_approvals", "h1b_employer",
@@ -146,12 +147,13 @@ def main(argv=None):
         hidden[f"fewer than {settings.min_h1b} H-1B approvals"] = before - len(shortlist)
 
     shortlist.sort(key=sort_key)
-    top = shortlist[: settings.check_jd]
+    top = [role for role in shortlist[: settings.check_jd] if role.url]
+    postings = {}
     if top:
         print(f"reading {len(top)} job descriptions...", file=sys.stderr)
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            for role, result in zip(top, pool.map(lambda r: jd.check(r.url, settings.grad_window), top)):
-                role.jd = result.summary()
+        postings = read_all([role.url for role in top], PostingCache(settings.cache_dir / "postings"))
+        for role in top:
+            role.jd = jd.check(postings[role.url], settings.grad_window).summary()
 
     out = Path(settings.output_dir) / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, shortlist)
@@ -166,6 +168,10 @@ def main(argv=None):
         print(f"  hidden  {n:5}: {reason}")
     if h1b_index is not None:
         print(f"H-1B data: {h1b_index.describe()} ({len(h1b_index)} employers)")
+    if postings:
+        status = [posting.status for posting in postings.values()]
+        print(f"job descriptions: {status.count(OK)} of {len(status)} read, {status.count(CLOSED)} gone, "
+              f"{status.count(BLOCKED)} on sites that only answer a browser, {status.count(UNREADABLE)} unreadable")
     print(f"saved: {out}")
     for role in shortlist[: settings.console_rows]:
         star = "★" if role.underclass else " "

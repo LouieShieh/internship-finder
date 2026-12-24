@@ -159,10 +159,10 @@ The file is opened read-only and never modified.
 
 ## Job description check / JD 检查
 
-`--check-jd N` reads the top N postings, 8 at a time, and reports each kind of restriction it finds, with
+`--check-jd N` reads the top N postings and reports each kind of restriction it finds, with
 the words that matched:
 
-`--check-jd N` 会读排在前面的 N 个岗位（每次并行读 8 个），把找到的每一类限制连同匹配到的原文一起列出来：
+`--check-jd N` 会读排在前面的 N 个岗位，把找到的每一类限制连同匹配到的原文一起列出来：
 
 | Flag 标记 | Examples of what it catches 能抓到的例子 |
 |---|---|
@@ -193,11 +193,24 @@ posting API where there is one:
 - iCIMS
 - UKG (UltiPro)
 - BambooHR
+- Workable
+- Rippling
+- ADP
+- Dayforce
+- Breezy, Comeet, Dover, saashr
+- Apple
 
-Other sites fall back to the page HTML. "could not read the posting" means the site didn't give the text
-to a script, so open it yourself.
+On other sites it uses the job data the page carries for search engines, then the visible text. A page that
+doesn't read like a job description counts as unread, so an empty page is never reported as "no restriction
+wording found". If a posting can't be read, `jd_check` says why:
 
-其他网站退回到读网页 HTML。显示 "could not read the posting"，说明网站没有把正文给脚本，需要你自己打开看。
+其他网站先读页面里给搜索引擎准备的职位数据，再读可见的文字。看起来不像 JD 的页面算"没读到"，所以空白页不会被误报成 "no restriction wording found"。没读到的岗位，`jd_check` 会写明原因：
+
+| `jd_check` says 显示 | Meaning 含义 |
+|---|---|
+| the posting is gone | Closed, or open to employees only<br>已经关闭，或者只对内部员工开放 |
+| the site only answers a browser | The site runs a browser check (many Workday sites do). The tool doesn't try to get around it, so open the link yourself<br>网站有浏览器验证（很多 Workday 网站都有）。程序不会去绕过它，需要你自己打开 |
+| could not read the posting | The site was down, or its text needs JavaScript<br>网站出了故障，或者正文要靠 JavaScript 加载 |
 
 **This is a keyword search, not a verdict.** "no restriction wording found" does not mean a company
 accepts F-1 students. Read the posting, and ask your school's international student office about CPT
@@ -258,8 +271,8 @@ list's URL is set per cycle in `internship_finder/sources.py`, or you can overri
 **Etiquette.** The tool only reads public lists and the public posting APIs that job sites provide for
 career pages. It identifies itself with a `User-Agent` of `internship-finder/<version>`. It spaces out its
 requests to each site, waits when a site says it is busy, and stops asking a site that turns scripts away. It
-doesn't log in anywhere, doesn't scrape LinkedIn or Indeed (their terms forbid it), and caches what it can (short links,
-H-1B files).
+doesn't log in anywhere, doesn't scrape LinkedIn or Indeed (their terms forbid it), and caches what it can
+(short links, job descriptions, H-1B files).
 
 **使用规范。** 程序只读公开列表，以及招聘系统为招聘页面提供的公开职位接口。请求时如实标明身份，`User-Agent` 为 `internship-finder/<版本号>`。对同一个网站的请求会隔开时间，网站说忙就等一等，网站拒绝脚本就不再去问。它不登录任何网站，不爬 LinkedIn 或 Indeed（它们的条款禁止爬取），能缓存的都会缓存（短链接、H-1B 文件）。
 
@@ -283,7 +296,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 60 tests / 离线运行，约 60 个测试
+python3 -m unittest discover -s tests -v    # offline; about 85 tests / 离线运行，约 85 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
@@ -296,7 +309,8 @@ python3 -m unittest discover -s tests -v    # offline; about 60 tests / 离线�
 | `links.py` | Job-site link patterns (posting ID + company account), short-link resolution with cache<br>招聘系统链接规则（职位 ID + 公司账号），带缓存的短链接还原 |
 | `applied.py` | Read your CSV/XLSX (standard-library XLSX reader) and match roles against it<br>读你的 CSV/XLSX（用标准库实现的 XLSX 读取），判断岗位是否已投 |
 | `pipeline.py` | Filter → merge → compare with applications → H-1B → sort (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B → 排序（都是纯函数） |
-| `jd.py` | Read posting text through job-site APIs, flag restrictions, check graduation years<br>通过招聘系统接口读 JD，标出限制，检查毕业年份 |
+| `readers.py` | Read posting text through job-site endpoints and keep it on disk for a few days<br>通过招聘系统接口读 JD 正文，并在本地缓存几天 |
+| `jd.py` | Flag restrictions in the text, check graduation years<br>标出正文里的限制，检查毕业年份 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 
