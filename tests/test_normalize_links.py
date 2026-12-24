@@ -108,6 +108,13 @@ class PostingKeysTest(unittest.TestCase):
         self.assertEqual(posting_keys("https://example.com/careers/job/123456?utm_source=x"),
                          ("example.com/careers/job/123456", None))
         self.assertEqual(posting_keys("https://example.com/careers"), (None, None))
+        plain = posting_keys("https://jobs.example.com/job/fairport-intern/1459988900/")
+        self.assertEqual(posting_keys("https://jobs.example.com/job/Fairport-Intern/1459988900/?ats=successfactors"), plain)
+        self.assertEqual(posting_keys("https://jobs.example.com/job/fairport-intern/1459988900?icims=1&lang=en-us"), plain)
+        # The job is only named in the query here, and the board's ID in the path is shared by all its jobs.
+        board = "https://recruiting2.ultipro.com/acme/jobboard/b1e2129f-5d09-48e8-b7ff-4e900458d8a9/opportunitydetail"
+        one, two = (posting_keys(f"{board}?lang=en&opportunityid=0000000{n}-7a10-4bbb-9e4c-1d6cf0f51f2a") for n in "12")
+        self.assertNotEqual(one, two)
         self.assertEqual(posting_keys(""), (None, None))
 
     def test_short_links_are_resolved_once_and_cached(self):

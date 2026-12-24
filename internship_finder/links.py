@@ -51,7 +51,9 @@ def posting_keys(url):
             posting = f"{site}:{job}" if site in GLOBAL_JOB_IDS else f"{site}:{employer}:{job}"
             return posting, f"{site}:{employer}"
     cleaned = re.sub(r"^https?://(www\.)?", "", url.split("#")[0].lower())
-    cleaned = re.sub(r"[?&](utm_[a-z]+|source|src|ref)=[^&]*", "", cleaned)
+    # Only words that never name the job are cut: some sites keep its ID in the query (?opportunityid=...).
+    cleaned = re.sub(r"(?<=[?&])(utm_[a-z]+|source|src|ref|gh_src|ats|icims|lang|nl|fr|in_iframe|iframe)=[^&]*&?", "",
+                     cleaned).rstrip("?&")
     cleaned = re.sub(r"/(apply|application)?/?$", "", cleaned)
     return (cleaned if re.search(r"\d{4,}|[0-9a-f]{8}-[0-9a-f]{4}", cleaned) else None), None
 
