@@ -8,8 +8,14 @@
 year = 2027              # the internship summer / 实习所在的暑期
 days = 14                # only roles posted in the last N days / 只看最近 N 天发布的岗位
 max_per_company = 2      # hide a company once you have this many applications there / 在一家公司投满这么多个就隐藏它
-check_jd = 0             # read the top N job descriptions and flag restrictions (try 20) / 读前 N 个 JD 并标出限制（可以试 20）
+check_jd = "all"         # read every job description; a number reads only that many, best-looking first / 读每个 JD；写数字就只读最有希望的那么多个
 # sources = ["simplify", "vansh", "speedyapply", "automated"]
+
+[profile]
+# Used for the ranking. Skills the tool doesn't know are matched as you write them.
+# 用来排序。程序不认识的技能，会按你写的原样去匹配。
+# skills = ["Python", "Java", "React", "PostgreSQL", "Docker"]
+# roles = ["full stack", "machine learning", "security"]     # words you like to see in a title / 你希望职位名里出现的词
 
 [company_limits]
 # Overrides max_per_company for single companies. / 给个别公司单独设上限，覆盖 max_per_company。

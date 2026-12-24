@@ -1,32 +1,31 @@
 # internship-finder
 
-A command-line tool that merges public internship lists into one daily shortlist for **F-1 international
-students**. Roles you have already applied to are removed, and each role comes with two signals the lists
-don't give you: whether the job description shuts out F-1 students, and whether the company has a record
-of sponsoring H-1B visas.
+A command-line tool that merges public internship lists into one ranked shortlist for **F-1 international
+students**. It removes roles you have already applied to, reads the job descriptions, and puts first the
+roles that fit your skills and that you can actually take.
 
-一个命令行工具：把几个公开的实习列表合并成一份每天可用的候选清单，专门面向 **F-1 国际学生**。已经投过的岗位会被去掉。每个岗位还会多两条列表本身不提供的信息：JD 里有没有把 F-1 学生排除在外，以及这家公司过去有没有担保过 H-1B。
+一个命令行工具：把几个公开的实习列表合并成一份排好序的候选清单，专门面向 **F-1 国际学生**。它会去掉已经投过的岗位，读完 JD 正文，再把最符合你技能、而且你真的能投的岗位排在最前面。
 
 Python 3.11+, standard library only, no API keys.
 
 需要 Python 3.11 及以上，只用标准库，不需要任何 API key。
 
 ```text
-$ python3 -m internship_finder --check-jd 12 --grad-window 2028-12 2030-05
-lists: Simplify 1344, vansh 2017, Speedy 851, Automated 910
-kept 579 rows -> 418 distinct roles -> 418 on the shortlist
-  dropped  2192: posted more than 14 days ago
-  dropped   836: not a tech role for undergrads
-  dropped   569: not in the US
-  dropped   532: list says no sponsorship / citizens only
-  dropped   414: company in exclusion list
+$ python3 -m internship_finder
+lists: Simplify 3209, vansh 2549, Speedy 658, Automated 1092
+kept 917 rows -> 572 distinct roles -> 572 on the shortlist
+  dropped  6094: posted more than 14 days ago
+  dropped   188: not in the US
+  dropped    53: list says no sponsorship / citizens only
+  dropped    50: title: business role
+  ...
 H-1B data: USCIS H-1B approvals FY2022-FY2023 (65725 employers)
-saved: output/shortlist_2026-11-20.csv
-  2026-11-20 | Constellation Energy     | Powerfolio Data Analyst Intern                             |    H1B 25 | could not read the posting; open it yourself
-  2026-11-20 | Lucid Motors             | AI/ML Intern - Vehicle Infotainment - Summer 2027          |           | ⚠ visa: not obligated to sponsor
-  2026-11-20 | Daikin Comfort           | Data Analyst Intern                                        |     H1B 9 | ⚠ visa: not require sponsor | graduation years mentioned: 2027, 2029
-  2026-11-20 | GTI Energy               | Data Science Intern                                        |           | no restriction wording found
-  2026-11-20 | Mesirow                  | Software Developer Intern - IT                             |     H1B 1 | no restriction wording found | ⚠ graduation years mentioned: 2028
+job descriptions: 363 of 570 read, 12 gone, 155 on sites that only answer a browser, 40 unreadable
+saved: output/shortlist_2026-12-23.csv
+saved: output/dropped_2026-12-23.csv (what was left out, and why)
+  80 ★ 12-18 | Amazon                 | Junior Software Development Engineer Intern - Jr. Develo | +30 software job; +20 program for first/second-years; +11 skills 2/3: java, python; ...
+  65   12-22 | Evolve Technology      | Machine Learning Engineer Intern - Edge AI & Model Optim | +30 software job; +10 graduation year fits; +9 skills 3/9: docker, git, python; ...
+  65   12-15 | Rivian                 | Software Engineering Intern - AI Platform - Autonomy - S | +30 software job; +11 skills not known; +6 wanted role: AI; ...
   ...
 ```
 
@@ -68,7 +67,7 @@ International students applying for internships run into the same problems again
    sponsorship" or "citizens only", and companies on an exclusion list. When a list gives no clear
    location or season, the role is kept and marked instead of dropped.
 
-   **过滤**：只留下美国、最近发布、面向本科生的技术岗。列表标了"不担保"或"仅限公民"的岗位，以及排除表里的公司，都会去掉。
+   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标了"不担保"或"仅限公民"的岗位，以及排除表里的公司，都会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to
    the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first.
 
@@ -92,19 +91,14 @@ International students applying for internships run into the same problems again
 5. **Adds H-1B history**: the number of H-1B petitions USCIS approved for the company.
 
    **补充 H-1B 记录**：USCIS 为这家公司批准过多少份 H-1B 申请。
-6. **Ranks** the list:
-   1. programs for first- and second-year students (Google STEP, Microsoft Explore, ...);
-   2. companies you haven't applied to yet;
-   3. newest postings.
+6. **Reads the job descriptions**, most promising roles first, and flags restrictive wording (see
+   [Job description check](#job-description-check--jd-检查)). Text is kept for three days, so a second run
+   the same day only fetches what is new or failed before.
 
-   **排序**：
-   1. 面向大一、大二的项目排最前（Google STEP、Microsoft Explore 等）；
-   2. 其次是还没投过的公司；
-   3. 最后按发布时间，新的在前。
-7. **Optionally reads the top N job descriptions** (`--check-jd N`) and flags restrictive wording (see
-   [Job description check](#job-description-check--jd-检查)).
+   **读 JD 正文**：从最有希望的岗位开始读，标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。读过的正文保存三天，同一天再跑一次，只会去取新的和上次没读到的。
+7. **Ranks** the list with a score that explains itself (see [Ranking](#ranking--排序)).
 
-   **可选：读前 N 个岗位的 JD**（`--check-jd N`），标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。
+   **排序**：给每个岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
 8. **Writes** two files that open directly in Excel, and prints the top rows:
    - `output/shortlist_<date>.csv`: the shortlist;
    - `output/dropped_<date>.csv`: every recent role that was left out, and why, so you can catch a wrong drop.
@@ -119,15 +113,16 @@ International students applying for internships run into the same problems again
 git clone https://github.com/LouieShieh/internship-finder.git
 cd internship-finder
 python3 -m internship_finder                     # roles posted in the last 14 days / 最近 14 天发布的岗位
-python3 -m internship_finder --days 7 --check-jd 20
+python3 -m internship_finder --days 7 --check-jd 20      # read only the 20 best-looking postings / 只读最有希望的 20 个 JD
 python3 -m internship_finder --applied ~/Documents/applications.xlsx --grad-window 2028-12 2030-05
 ```
 
-To keep your settings, copy `config.example.toml` to `config.toml` and edit it. Git ignores `config.toml`,
+To keep your settings, copy `config.example.toml` to `config.toml` and edit it. Fill in `[profile]` first:
+without your skills, the ranking can't tell which roles fit you. Git ignores `config.toml`,
 so your file paths stay out of the repository. To get an `internship-finder` command, run `pip install -e .`
 (optional).
 
-想保存自己的设置，就把 `config.example.toml` 复制成 `config.toml` 再改。git 会忽略 `config.toml`，所以你的文件路径不会进仓库。想要一个 `internship-finder` 命令，可以运行 `pip install -e .`（可选）。
+想保存自己的设置，就把 `config.example.toml` 复制成 `config.toml` 再改。先填 `[profile]`：不写技能，排序就看不出哪些岗位适合你。git 会忽略 `config.toml`，所以你的文件路径不会进仓库。想要一个 `internship-finder` 命令，可以运行 `pip install -e .`（可选）。
 
 ### Your applications file / 你的投递表
 
@@ -154,22 +149,23 @@ The file is opened read-only and never modified.
 
 | Column 列 | Meaning 含义 |
 |---|---|
+| `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
 | `company`, `title`, `locations`, `posted`, `salary` | From the lists. `posted` is the earliest date any list gives<br>来自列表。`posted` 取各列表里最早的日期 |
 | `h1b_approvals` | H-1B petitions USCIS approved for this employer in the loaded years. Blank means no name match, not zero<br>已加载年份里 USCIS 为这家雇主批准的 H-1B 数量。空白表示名字没匹配上，不等于零 |
 | `h1b_employer` | The legal name that matched, so you can check it ("+N more" when several entities were summed)<br>匹配到的法定公司名，方便核对（多个实体加总时显示 "+N more"） |
 | `list_sponsorship` | `offers` if a list marks the role as offering sponsorship<br>列表标了"提供担保"的显示 `offers` |
 | `applied_at_company` | How many of your applications are at this company<br>你在这家公司已经投了几个 |
-| `jd_check` | Result of the job description check (with `--check-jd`)<br>JD 检查结果（需要 `--check-jd`） |
+| `jd_check` | Result of the job description check<br>JD 检查结果 |
 | `sources` | Which lists carry the role<br>哪些列表收录了这个岗位 |
 | `url` | The application link (a direct job-site link when any list has one)<br>投递链接（只要有列表给了招聘系统的直链，就优先用直链） |
 
 ## Job description check / JD 检查
 
-`--check-jd N` reads the top N postings and reports each kind of restriction it finds, with
-the words that matched:
+The tool reads every shortlisted posting by default (`--check-jd N` reads only the N most promising ones,
+`--check-jd 0` none), and reports each kind of restriction it finds, with the words that matched:
 
-`--check-jd N` 会读排在前面的 N 个岗位，把找到的每一类限制连同匹配到的原文一起列出来：
+默认会读清单上的每一个岗位（`--check-jd N` 只读最有希望的 N 个，`--check-jd 0` 一个都不读），把找到的每一类限制连同匹配到的原文一起列出来：
 
 | Flag 标记 | Examples of what it catches 能抓到的例子 |
 |---|---|
@@ -222,11 +218,39 @@ wording found". If a posting can't be read, `jd_check` says why:
 | the site only answers a browser | The site runs a browser check (many Workday sites do). The tool doesn't try to get around it, so open the link yourself<br>网站有浏览器验证（很多 Workday 网站都有）。程序不会去绕过它，需要你自己打开 |
 | could not read the posting | The site was down, or its text needs JavaScript<br>网站出了故障，或者正文要靠 JavaScript 加载 |
 
+**Closed roles lose 100 points; unread ones are scored as average**, because missing text says nothing
+about the job.
+
+**已经关闭的岗位扣 100 分；没读到的按平均水平算**，因为没读到正文不代表岗位不好。
+
 **This is a keyword search, not a verdict.** "no restriction wording found" does not mean a company
 accepts F-1 students. Read the posting, and ask your school's international student office about CPT
 before you accept an offer.
 
 **这只是关键词搜索，不是结论。** "no restriction wording found" 不代表公司接受 F-1 学生。投之前请读原文，接 offer 之前请向学校的国际学生办公室确认 CPT。
+
+## Ranking / 排序
+
+The score is a plain sum, and the `why` column lists its parts. The main ones:
+
+分数就是几项相加，`why` 列会写出每一项。主要的几项：
+
+| Signal 信号 | Points 分数 |
+|---|---|
+| Software job (by its title, or by what the posting asks for)<br>软件岗（看职位名，或者看正文要求的技能） | +28 to +30 |
+| Technical role / vague title<br>技术岗 / 职位名笼统 | +22 / +8 |
+| Program for first- and second-year students<br>面向大一、大二的项目 | +20 |
+| Your skills among those the posting asks for (`[profile] skills`)<br>岗位要求的技能里你会多少 | up to +20 |
+| Your graduation date fits / doesn't fit<br>毕业时间符合 / 不符合 | +10 / −25 |
+| A role you want (`[profile] roles`), pay, H-1B record, new posting, new company<br>你想做的方向、薪资、H-1B 记录、刚发布、没投过的公司 | up to +6 each |
+| Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
+| Bare "no sponsorship"<br>只写了"不担保" | −12 |
+| Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
+
+The weights are judgment calls, not a trained model. They live in one function, `score()` in
+`internship_finder/score.py`, so they are easy to change.
+
+这些分值是凭经验定的，不是训练出来的模型。它们都在 `internship_finder/score.py` 的 `score()` 函数里，很容易改。
 
 ## H-1B data / H-1B 数据
 
@@ -284,7 +308,7 @@ requests to each site, waits when a site says it is busy, and stops asking a sit
 doesn't log in anywhere, doesn't scrape LinkedIn or Indeed (their terms forbid it), and caches what it can
 (short links, job descriptions, H-1B files).
 
-**使用规范。** 程序只读公开列表，以及招聘系统为招聘页面提供的公开职位接口。请求时如实标明身份，`User-Agent` 为 `internship-finder/<版本号>`。对同一个网站的请求会隔开时间，网站说忙就等一等，网站拒绝脚本就不再去问。它不登录任何网站，不爬 LinkedIn 或 Indeed（它们的条款禁止爬取），能缓存的都会缓存（短链接、H-1B 文件）。
+**使用规范。** 程序只读公开列表，以及招聘系统为招聘页面提供的公开职位接口。请求时如实标明身份，`User-Agent` 为 `internship-finder/<版本号>`。对同一个网站的请求会隔开时间，网站说忙就等一等，网站拒绝脚本就不再去问。它不登录任何网站，不爬 LinkedIn 或 Indeed（它们的条款禁止爬取），能缓存的都会缓存（短链接、JD 正文、H-1B 文件）。
 
 ## Exclusion list / 排除表
 
@@ -306,7 +330,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 85 tests / 离线运行，约 85 个测试
+python3 -m unittest discover -s tests -v    # offline; about 105 tests / 离线运行，约 105 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
@@ -318,9 +342,10 @@ python3 -m unittest discover -s tests -v    # offline; about 85 tests / 离线�
 | `net.py` | HTTP requests: certificates, pacing per site, retries<br>网络请求：证书、按网站控制间隔、重试 |
 | `links.py` | Job-site link patterns (posting ID + company account), short-link resolution with cache<br>招聘系统链接规则（职位 ID + 公司账号），带缓存的短链接还原 |
 | `applied.py` | Read your CSV/XLSX (standard-library XLSX reader) and match roles against it<br>读你的 CSV/XLSX（用标准库实现的 XLSX 读取），判断岗位是否已投 |
-| `pipeline.py` | Filter → merge → compare with applications → H-1B → sort (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B → 排序（都是纯函数） |
+| `pipeline.py` | Filter → merge → compare with applications → H-1B (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B（都是纯函数） |
 | `readers.py` | Read posting text from each job site, with a cache<br>从各个招聘系统读 JD 正文，带缓存 |
 | `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
+| `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 

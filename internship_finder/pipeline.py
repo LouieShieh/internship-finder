@@ -22,12 +22,18 @@ class Role:
     sources: set = field(default_factory=set)
     sponsorship: set = field(default_factory=set)
     salary: str = ""
+    skills: set = field(default_factory=set)
+    grade: int = 0             # filters.STRONG, LIKELY or POSSIBLE
+    place: str = "us"          # "us", or "unknown" when the lists don't say
+    season_known: bool = False
     applied_at_company: int = 0
     hidden: str = ""           # why it was left off the shortlist
     underclass: bool = False
     h1b: int | None = None
     h1b_employer: str = ""
     jd: str = ""
+    score: int = 0
+    why: str = ""
 
     @property
     def url(self):
@@ -72,6 +78,9 @@ def merge(listings, links):
         role.locations.update(loc for loc in item.locations if loc)
         role.urls.add(url)
         role.sources.add(item.source)
+        role.skills.update(item.skills)
+        role.grade = max(role.grade, grade_title(item.title, item.category)[0])
+        role.season_known = role.season_known or item.season_known
         if item.sponsorship:
             role.sponsorship.add(item.sponsorship)
         role.salary = role.salary or item.salary
@@ -81,6 +90,7 @@ def merge(listings, links):
         if posting:
             by_posting.setdefault(posting, role)
     for role in roles:
+        role.place = where(role.locations)
         role.underclass = is_underclass_program(role.title)
     return roles
 
@@ -135,8 +145,3 @@ def add_h1b(roles, index, minimum=0):
         else:
             role.hidden = f"fewer than {minimum} H-1B approvals"
     return kept
-
-
-def sort_key(role):
-    """Underclass programs first, then companies you haven't applied to yet, then newest."""
-    return (not role.underclass, role.applied_at_company > 0, -(role.posted or date.min).toordinal())

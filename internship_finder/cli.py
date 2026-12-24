@@ -7,19 +7,19 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from . import jd
+from . import jd, score
 from .applied import AppliedIndex, read_applied
-from .config import build_settings, parse_window
+from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
 from .h1b import load_index
 from .links import resolve_short_links
-from .pipeline import LIMIT_REACHED, TOO_OLD, add_h1b, compare_with_applied, keep, merge, sort_key
+from .pipeline import LIMIT_REACHED, TOO_OLD, add_h1b, compare_with_applied, keep, merge
 from .readers import BLOCKED, CLOSED, OK, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
-COLUMNS = ["underclass", "company", "title", "locations", "posted", "salary", "h1b_approvals", "h1b_employer",
-           "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
-DROPPED_COLUMNS = ["reason", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
+COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "salary", "h1b_approvals",
+           "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
+DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
 def parse_args(argv):
@@ -32,7 +32,8 @@ def parse_args(argv):
     parser.add_argument("--applied", type=Path, help="CSV/XLSX of roles you applied to (read-only)")
     parser.add_argument("--sheet", dest="applied_sheet", help="part of the sheet name to read in an XLSX file")
     parser.add_argument("--max-per-company", type=int, help="hide companies where you already have N roles (2)")
-    parser.add_argument("--check-jd", type=int, metavar="N", help="read the top N job descriptions and flag wording")
+    parser.add_argument("--check-jd", type=parse_count, metavar="N",
+                        help='read the N most promising job descriptions (default "all"; 0 reads none)')
     parser.add_argument("--grad-window", nargs=2, metavar=("EARLIEST", "LATEST"),
                         help="your possible graduation dates, e.g. 2028-12 2030-05; flags postings that exclude them")
     parser.add_argument("--sources", nargs="+", choices=list(SOURCE_URLS), help="lists to read (default: all)")
@@ -91,6 +92,8 @@ def write_csv(path, columns, rows):
 
 def shortlist_row(role):
     return {
+        "score": role.score,
+        "why": role.why,
         "underclass": "yes" if role.underclass else "",
         "company": role.company,
         "title": role.title,
@@ -109,15 +112,40 @@ def shortlist_row(role):
 
 def dropped_rows(dropped, hidden):
     """What the filters removed and why, so a wrong drop can be found. Old postings are left out."""
-    rows = [{"reason": role.hidden, "company": role.company, "title": role.title,
+    rows = [{"reason": role.hidden, "score": role.score, "company": role.company, "title": role.title,
              "locations": "; ".join(sorted(role.locations))[:80], "applied_at_company": role.applied_at_company,
              "posted": role.posted.isoformat() if role.posted else "", "sources": ",".join(sorted(role.sources)),
-             "url": role.url} for role in sorted(hidden, key=lambda r: (r.hidden, r.company.lower()))]
+             "url": role.url} for role in sorted(hidden, key=lambda r: (r.hidden, -r.score))]
     rows += [{"reason": reason, "company": item.company, "title": item.title,
               "locations": "; ".join(item.locations)[:80],
               "posted": item.posted.isoformat() if item.posted else "", "sources": item.source, "url": item.url}
              for reason, item in sorted(dropped, key=lambda pair: (pair[0], pair[1].company.lower()))]
     return rows
+
+
+def read_postings(roles, settings):
+    """Download the postings of the most promising roles. Returns {url: Posting}."""
+    urls = [role.url for role in roles[: settings.check_jd] if role.url]
+    if not urls:
+        return {}
+
+    def progress(done):
+        if done % 50 == 0 or done == len(urls):
+            print(f"  {done}/{len(urls)}", file=sys.stderr)
+
+    print(f"reading {len(urls)} job descriptions (kept in {settings.cache_dir} for a few days)...", file=sys.stderr)
+    return read_all(urls, PostingCache(settings.cache_dir / "postings"), progress=progress)
+
+
+def score_roles(roles, today, settings, profile, postings=None):
+    """Set score, why and jd on each role."""
+    for role in roles:
+        posting = (postings or {}).get(role.url)
+        check = jd.check(posting, settings.grad_window, settings.year) if posting else None
+        role.jd = check.summary() if check else ""
+        role.score, parts = score.score(role, today, profile, posting, check)
+        role.why = score.explain(parts)
+    return score.rank(roles, postings)
 
 
 def main(argv=None):
@@ -166,20 +194,20 @@ def main(argv=None):
     if before != len(shortlist):
         hidden[f"fewer than {settings.min_h1b} H-1B approvals"] = before - len(shortlist)
 
-    shortlist.sort(key=sort_key)
-    top = [role for role in shortlist[: settings.check_jd] if role.url]
-    postings = {}
-    if top:
-        print(f"reading {len(top)} job descriptions...", file=sys.stderr)
-        postings = read_all([role.url for role in top], PostingCache(settings.cache_dir / "postings"))
-        for role in top:
-            role.jd = jd.check(postings[role.url], settings.grad_window, settings.year).summary()
+    # Rank once on what the lists say, read the postings in that order, then rank again on what they say.
+    profile = score.Profile(settings.skills, settings.roles)
+    shortlist = score_roles(shortlist, today, settings, profile)
+    postings = read_postings(shortlist, settings)
+    if postings:
+        shortlist = score_roles(shortlist, today, settings, profile, postings)
+    hidden_roles = [role for role in roles if role.hidden]
+    add_h1b(hidden_roles, h1b_index)
+    hidden_roles = score_roles(hidden_roles, today, settings, profile)
 
     folder = Path(settings.output_dir)
     out = folder / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
-    hidden_roles = [role for role in roles if role.hidden]
     write_csv(out_dropped, DROPPED_COLUMNS, dropped_rows(dropped, hidden_roles))
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
@@ -195,19 +223,25 @@ def main(argv=None):
     if postings:
         status = [posting.status for posting in postings.values()]
         print(f"job descriptions: {status.count(OK)} of {len(status)} read, {status.count(CLOSED)} gone, "
-              f"{status.count(BLOCKED)} on sites that only answer a browser, {status.count(UNREADABLE)} unreadable")
+              f"{status.count(BLOCKED)} on sites that only answer a browser, "
+              f"{len(status) - sum(map(status.count, (OK, CLOSED, BLOCKED)))} unreadable")
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
     for role in shortlist[: settings.console_rows]:
         star = "★" if role.underclass else " "
-        h1b = "" if role.h1b is None else f"H1B {role.h1b}"
-        extra = f" | {role.jd}" if role.jd else ""
-        posted = role.posted.isoformat() if role.posted else "          "
-        print(f"{star} {posted} | {role.company[:24]:24} | {role.title[:58]:58} | {h1b:>9}{extra}")
+        posted = role.posted.isoformat()[5:] if role.posted else "     "
+        print(f"{role.score:4} {star} {posted} | {role.company[:22]:22} | {role.title[:56]:56} | {role.why}")
+    unread = [role for role in shortlist[settings.console_rows:] if postings.get(role.url)
+              and postings[role.url].status in (BLOCKED, UNREADABLE)][:8]
+    if unread:
+        print("next best roles whose posting could not be read (their score is a guess; open them yourself):")
+        for role in unread:
+            print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | {role.url}")
     limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED][:5]
     if limited:
-        print("hidden by a company limit (raise it in [company_limits] to see them):")
+        print("best roles hidden by a company limit (raise it in [company_limits] to see them):")
         for role in limited:
-            print(f"  {role.company[:24]:24} | {role.title[:58]:58} | {role.applied_at_company} applied there")
+            print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | "
+                  f"{role.applied_at_company} applied there")
 
 
 if __name__ == "__main__":

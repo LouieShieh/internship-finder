@@ -4,10 +4,9 @@ from datetime import date
 from pathlib import Path
 
 from internship_finder.applied import AppliedIndex
-from internship_finder.config import build_settings, load_config
+from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.pipeline import (LIMIT_REACHED, Role, add_h1b, compare_with_applied, keep, limit_for, merge,
-                                        sort_key)
+from internship_finder.pipeline import LIMIT_REACHED, Role, add_h1b, compare_with_applied, keep, limit_for, merge
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -70,9 +69,9 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("sponsorship", keep(listing(sponsorship="no-sponsorship"), self.today, 14, set()))
         self.assertIn("exclusion", keep(listing(), self.today, 14, {"acme"}))
         self.assertIn("US", keep(listing(locations=["Toronto, ON"]), self.today, 14, set()))
-        self.assertIsNone(keep(listing(locations=["NYC"]), self.today, 14, set()))
-        self.assertIsNone(keep(listing(locations=["Remote"]), self.today, 14, set()))  # not clearly abroad
         self.assertEqual(keep(listing(title="Marketing Intern"), self.today, 14, set()), "title: business role")
+        self.assertIsNone(keep(listing(locations=["NYC"]), self.today, 14, set()))
+        self.assertIsNone(keep(listing(locations=["Remote"]), self.today, 14, set()))
         self.assertIn("days", keep(listing(posted=date(2026, 10, 1)), self.today, 14, set()))
         self.assertIsNone(keep(listing(posted=None), self.today, 14, set()))
 
@@ -128,15 +127,6 @@ class PipelineTest(unittest.TestCase):
         fresh = [Role(company="Google", title="SWE"), Role(company="Tiny Startup", title="SWE")]
         self.assertEqual([r.h1b for r in add_h1b(fresh, None, minimum=5)], [None, None])
 
-    def test_sort_order(self):
-        old = Role(company="A", title="x", posted=date(2026, 11, 1))
-        new = Role(company="B", title="x", posted=date(2026, 11, 19))
-        applied = Role(company="C", title="x", posted=date(2026, 11, 20), applied_at_company=1)
-        step = Role(company="D", title="x", posted=date(2026, 11, 2), underclass=True)
-        undated = Role(company="E", title="x")
-        order = sorted([undated, applied, old, new, step], key=sort_key)
-        self.assertEqual([r.company for r in order], ["D", "B", "A", "E", "C"])
-
 
 class ConfigTest(unittest.TestCase):
     def test_config_file_and_overrides(self):
@@ -159,6 +149,16 @@ class ConfigTest(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     load_config(path)
+
+    def test_limits_profile_and_reading_everything(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.toml"
+            path.write_text('[search]\ncheck_jd = "all"\n[company_limits]\nLucid = 6\n'
+                            '[profile]\nskills = ["Python"]\nroles = ["AI"]\n', encoding="utf-8")
+            settings = build_settings(path)
+            self.assertEqual((settings.check_jd, settings.company_limits, settings.skills, settings.roles),
+                             (ALL, {"Lucid": 6}, ["Python"], ["AI"]))
+            self.assertEqual(build_settings(path, {"check_jd": parse_count("20")}).check_jd, 20)
 
 
 if __name__ == "__main__":

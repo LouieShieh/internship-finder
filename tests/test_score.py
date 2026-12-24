@@ -1,0 +1,114 @@
+import unittest
+from datetime import date
+
+from internship_finder import jd
+from internship_finder.filters import LIKELY, POSSIBLE, STRONG
+from internship_finder.pipeline import Role
+from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
+from internship_finder.score import Profile, explain, hourly_pay, rank, score, skill_names, skills_in
+
+TODAY = date(2026, 12, 23)
+WINDOW = ((2028, 12), (2030, 5))
+PROFILE = Profile(["Python", "React.js", "Postgres", "Docker", "Java", "C++"], ["full stack", "AI"])
+STACK = "You will write Python and React, store data in PostgreSQL and ship it with Docker. "
+
+
+def role(title="Software Engineer Intern", company="Acme", grade=STRONG, **fields):
+    return Role(company=company, title=title, grade=grade, season_known=True, posted=TODAY, **fields)
+
+
+def points(item, text=None, status=OK, profile=PROFILE):
+    posting = Posting(status, text or "") if text or status != OK else None
+    check = jd.check(posting, WINDOW, 2027) if posting else None
+    return score(item, TODAY, profile, posting, check)[0]
+
+
+class SkillTest(unittest.TestCase):
+    def test_names_people_write(self):
+        self.assertEqual(skill_names(["React.js", "Postgres", "GitHub", "Zig"]), {"react", "postgresql", "git", "zig"})
+
+    def test_look_alikes(self):
+        self.assertEqual(skills_in("JavaScript"), {"javascript"})
+        self.assertEqual(skills_in("C++ and C#"), {"c++", "c#"})
+        self.assertEqual(skills_in("We go to market with R&D and react quickly"), {"react"})
+        self.assertEqual(skills_in("Experience with R, Go, or Rust"), {"r", "go", "rust"})
+        self.assertEqual(skills_in("Java/Go"), {"java"} | skills_in("Golang"))
+        self.assertEqual(skills_in("The Go programming language"), {"go"})
+
+    def test_skills_outside_the_vocabulary(self):
+        self.assertEqual(skills_in("We use Zig.", extra={"zig"}), {"zig"})
+
+
+class PayTest(unittest.TestCase):
+    def test_pay_per_hour(self):
+        for text, pay in (("$1,610/week", 40), ("$25.00 - $35.00 per hour", 35), ("$42.50 an hour", 42),
+                          ("$95,000 - $120,000 per year", 58), ("$9,000 monthly", 52), ("$50k - $60K annually", 29),
+                          ("raised $450 million last year", None), ("a $1000 signing bonus", None), ("", None)):
+            self.assertEqual(hourly_pay(text), pay, text)
+
+
+class ScoreTest(unittest.TestCase):
+    def test_matching_skills_win(self):
+        other = "You will write Scala and PHP, store data in MongoDB and ship it with Terraform. "
+        self.assertGreater(points(role(), STACK), points(role(), other))
+
+    def test_unread_postings_are_average_not_bad(self):
+        unread = points(role(), status=BLOCKED)
+        self.assertEqual(unread, points(role()))
+        self.assertLess(unread, points(role(), STACK))
+        self.assertGreater(unread, points(role(), "You will write Scala, PHP, Ruby, Kotlin and Swift. "))
+
+    def test_restrictions_cost_more_the_harder_they_are(self):
+        clean = points(role(), STACK)
+        bare = points(role(), STACK + "Visa sponsorship is not available.")
+        hard = points(role(), STACK + "You must not require sponsorship now or in the future.")
+        self.assertGreater(clean, bare)
+        self.assertGreater(bare, hard)
+        self.assertGreater(hard, points(role(), status=CLOSED))
+
+    def test_graduation_dates(self):
+        fits = points(role(), STACK + "Graduating between December 2028 and May 2029.")
+        self.assertGreater(fits, points(role(), STACK))
+        self.assertGreater(points(role(), STACK), points(role(), STACK + "Class of 2027 only."))
+
+    def test_a_vague_title_is_judged_by_its_posting(self):
+        vague = role("Summer Engineering Internship", grade=POSSIBLE)
+        self.assertLess(points(vague), points(role(grade=LIKELY)))
+        self.assertGreater(points(vague, STACK + "Java and C++ help."), points(vague, "You will use CAD and MATLAB."))
+
+    def test_programs_for_first_and_second_years(self):
+        self.assertEqual(points(role(underclass=True)) - points(role()), 20)
+        self.assertGreater(points(role(), STACK + "Open to freshmen and sophomores."), points(role(), STACK))
+        self.assertLess(points(role(), STACK + "Completion of at least sophomore year."), points(role(), STACK))
+
+    def test_works_without_a_profile(self):
+        self.assertGreater(points(role(), STACK, profile=None), 0)
+
+    def test_every_point_is_explained(self):
+        total, parts = score(role(h1b=1000, salary="$50/hr"), TODAY, PROFILE)
+        self.assertEqual(total, sum(p for p, _ in parts))
+        self.assertTrue(explain(parts).startswith("+30 software job; "))
+
+
+class RankTest(unittest.TestCase):
+    def scored(self, company, title, value, url=""):
+        return Role(company=company, title=title, score=value, urls={url})
+
+    def test_one_company_does_not_fill_the_top(self):
+        roles = [self.scored("Acme", f"Role {i}", 60 - i) for i in range(5)] + [self.scored("Beta", "Role", 57)]
+        ordered = rank(roles)
+        self.assertEqual([r.company for r in ordered[:3]], ["Acme", "Beta", "Acme"])
+        self.assertEqual(ordered[-1].score, 60 - 4 - 18)  # the penalty stops growing
+
+    def test_copies_of_one_posting(self):
+        text = " ".join(f"word{i}" for i in range(200))
+        roles = [self.scored("Medical Associates", "AI Intern", 58, "a"),
+                 self.scored("Medical Assoc.", "AI Intern", 57, "b"),
+                 self.scored("Gamma", "Data Intern", 50, "c")]
+        ordered = rank(roles, {"a": Posting(OK, text), "b": Posting(OK, text + " Austin"), "c": Posting(OK, text)})
+        self.assertEqual([r.urls for r in ordered], [{"a"}, {"c"}, {"b"}])
+        self.assertIn("same posting as Medical Associates", ordered[-1].why)
+
+
+if __name__ == "__main__":
+    unittest.main()

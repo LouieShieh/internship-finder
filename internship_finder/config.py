@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .sources import SOURCE_URLS
 
+ALL = 1_000_000
 PACKAGE_DATA = Path(__file__).resolve().parent / "data"
 
 
@@ -14,8 +15,11 @@ class Settings:
     year: int = 2027
     days: int = 14
     max_per_company: int = 2
-    check_jd: int = 0
+    check_jd: int = ALL            # how many job descriptions to read, best-looking roles first
     company_limits: dict = field(default_factory=dict)  # {"Cisco": 4}: overrides max_per_company
+    # What you can do and want: used for the ranking
+    skills: list = field(default_factory=list)
+    roles: list = field(default_factory=list)
     sources: list = field(default_factory=lambda: list(SOURCE_URLS))
     source_urls: dict = field(default_factory=dict)  # override a list's URL, e.g. for another cycle
     # Your applications file (CSV or XLSX). Read-only.
@@ -49,6 +53,11 @@ def parse_month(text):
     return int(year), int(month or 12)
 
 
+def parse_count(value):
+    """20 -> 20, "all" -> every role."""
+    return ALL if str(value).lower() == "all" else int(value)
+
+
 def parse_window(values):
     if not values:
         return None
@@ -60,6 +69,7 @@ def parse_window(values):
 CONFIG_KEYS = {
     "search": {"year": "year", "days": "days", "max_per_company": "max_per_company", "check_jd": "check_jd",
                "sources": "sources", "source_urls": "source_urls"},
+    "profile": {"skills": "skills", "roles": "roles"},
     "applied": {"path": "applied", "sheet": "applied_sheet", "header_row": "applied_header_row",
                 "first_data_row": "applied_first_data_row", "columns": "applied_columns"},
     "filters": {"exclude_files": "exclude_files", "default_exclusions": "default_exclusions",
@@ -93,6 +103,8 @@ def load_config(path):
         values[name] = base / Path(values[name]).expanduser()
     for name in PATH_LIST_FIELDS & set(values):
         values[name] = [base / Path(p).expanduser() for p in values[name]]
+    if "check_jd" in values:
+        values["check_jd"] = parse_count(values["check_jd"])
     if "grad_window" in values:
         values["grad_window"] = parse_window(values["grad_window"])
     assert set(values) <= known
