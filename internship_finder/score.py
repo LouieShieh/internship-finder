@@ -191,8 +191,10 @@ def score(role, today, profile=None, posting=None, check=None):
     # When it was posted, and where you have already been
     if role.posted:
         add(max(0, 6 - (today - role.posted).days // 2), "new")
-    add(4 if not role.applied_at_company else -3 * min(role.applied_at_company, 3),
-        "new company" if not role.applied_at_company else f"{role.applied_at_company} applied there")
+    if not role.applied_at_company:
+        add(4, "new company")
+    elif not role.limit_raised:
+        add(-3 * min(role.applied_at_company, 3), f"{role.applied_at_company} applied there")
     return sum(points for points, _ in parts), sorted(parts, key=lambda part: -abs(part[0]))
 
 

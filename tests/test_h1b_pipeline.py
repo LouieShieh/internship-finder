@@ -154,6 +154,9 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(hidden["already applied (same posting)"], 1)
         self.assertEqual(hidden["  of which caught only by the job link"], 1)
         self.assertEqual(shortlist[0].applied_at_company, 1)
+        self.assertFalse(shortlist[0].limit_raised)
+        shortlist, _ = compare_with_applied(roles, index, max_per_company=2, limits={"Acme": 5})
+        self.assertEqual([r.limit_raised for r in shortlist], [True, False])
 
     def test_add_h1b_and_minimum(self):
         index = H1BIndex(read_export(ARCHIVE_CSV))

@@ -88,6 +88,12 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(points(role(refusals=(1, 1))), points(role()))    # one posting is not a pattern
         self.assertEqual(points(role(refusals=(66, 72)), STACK) - points(role(), STACK), -10)
 
+    def test_earlier_applications(self):
+        before = points(role(applied_at_company=3))
+        self.assertLess(before, points(role()))
+        # Not where you asked for more roles than usual.
+        self.assertGreater(points(role(applied_at_company=3, limit_raised=True)), before)
+
     def test_government_contractors(self):
         self.assertEqual(points(role(company="Northrop Grumman")) - points(role()), -15)
         self.assertLess(points(role(), STACK + "You will support the DoD."), points(role(), STACK))

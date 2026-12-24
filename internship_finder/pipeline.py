@@ -29,6 +29,7 @@ class Role:
     other_season: str = ""     # what the lists say instead of this summer, e.g. "Winter 2027"
     refusals: tuple = (0, 0)   # (postings of this company that a list marks as closed to F-1, all its postings)
     applied_at_company: int = 0
+    limit_raised: bool = False  # [company_limits] asks for more roles from this company than the default
     hidden: str = ""           # why it was left off the shortlist
     underclass: bool = False
     h1b: int | None = None
@@ -144,8 +145,9 @@ def limit_for(company, limits, default):
 def compare_with_applied(roles, index, max_per_company, limits=None):
     """Split roles into (shortlist, hidden reasons). Sets applied_at_company and hidden on each role.
 
-    limits overrides max_per_company for single companies: {"Cisco": 4}. Programs for first- and second-year
-    students are never hidden by a limit, because there are few of them.
+    limits overrides max_per_company for single companies: {"Cisco": 4}. Raising one also means earlier
+    applications there don't count against a role (score.py). Programs for first- and second-year students are
+    never hidden by a limit, because there are few of them.
     """
     limits = {company_key(name): count for name, count in (limits or {}).items()}
     shortlist, reasons = [], Counter()
@@ -153,6 +155,7 @@ def compare_with_applied(roles, index, max_per_company, limits=None):
         count, status = index.check(role.company, role.title, role.urls)
         role.applied_at_company = count
         limit = limit_for(role.company, limits, max_per_company)
+        role.limit_raised = limit > max_per_company
         full = count >= limit and not role.underclass
         if not status and not full:
             shortlist.append(role)

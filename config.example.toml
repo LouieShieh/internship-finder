@@ -18,7 +18,8 @@ check_jd = "all"         # read every job description; a number reads only that 
 # roles = ["full stack", "machine learning", "security"]     # words you like to see in a title / 你希望职位名里出现的词
 
 [company_limits]
-# Overrides max_per_company for single companies. / 给个别公司单独设上限，覆盖 max_per_company。
+# Overrides max_per_company for single companies. With a higher limit, earlier applications there also stop
+# lowering a role's score. / 给个别公司单独设上限，覆盖 max_per_company。调高之后，之前投过这家也不再扣分。
 # "Big Company" = 5
 
 [applied]
