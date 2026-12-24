@@ -29,13 +29,15 @@ LEGAL_SUFFIX = {"inc", "incorporated", "llc", "llp", "lp", "ltd", "limited", "co
 ALIASES = {
     # Abbreviations
     "adi": ["analog devices"], "amd": ["advanced micro devices"], "aws": ["amazon web services"],
-    "bcg": ["boston consulting group"], "bny": ["bank of new york mellon", "bny mellon"], "bofa": ["bank of america", "bofa"],
+    "bcg": ["boston consulting group"], "bny": ["bank of new york mellon", "bny mellon"],
+    "bofa": ["bank of america", "bofa"],
     "cme group": ["chicago mercantile exchange"], "ctc": ["ctc trading group"],
     "dtcc": ["depository trust clearing", "depository trust and clearing"], "epri": ["electric power research institute"],
     "ey": ["ernst young", "ernst and young"], "finra": ["financial industry regulatory authority"],
     "gdit": ["general dynamics information technology", "general dynamics info tech"], "gm": ["general motors"],
     "hp": ["=hp"], "hpe": ["hewlett packard enterprise"], "hrt": ["hudson river trading"],
-    "ibm": ["ibm", "international business machines"], "ice": ["intercontinental exchange", "ice mortgage", "ice data", "ice clear"],
+    "ibm": ["ibm", "international business machines"],
+    "ice": ["intercontinental exchange", "ice mortgage", "ice data", "ice clear"],
     "imc": ["imc americas", "imc markets"], "imc trading": ["imc americas", "imc markets"],
     "lseg": ["london stock exchange", "refinitiv"], "p and g": ["procter and gamble"], "pg": ["procter and gamble"],
     "pwc": ["pwc", "pricewaterhousecoopers"], "rbc": ["rbc capital markets", "royal bank of canada"],
@@ -144,7 +146,7 @@ class H1BIndex:
         key = normalize(company)
         if not key:
             return None
-        starts = ALIASES.get(key) or [key if len(key) >= MIN_PREFIX_LENGTH else "=" + key]
+        starts = [*ALIASES[key], "=" + key] if key in ALIASES else [key if len(key) >= MIN_PREFIX_LENGTH else "=" + key]
         matches = {name for start in starts for name in self._names(start)}
         if not matches:
             return None
