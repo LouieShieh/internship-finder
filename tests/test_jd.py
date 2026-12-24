@@ -110,7 +110,11 @@ class ScanTest(unittest.TestCase):
         found = scan(BODY + "This is a Fall 2027 internship.", year=2027)
         self.assertEqual(found.flags, [(jd.SEASON, "fall 2027")])
         self.assertEqual(scan(BODY + "Summer 2027 or Fall 2027.", year=2027).flags, [])
-        self.assertEqual(scan(BODY + "Graduating Spring 2029.", year=2027).flags, [])
+        for text in ("Graduating Spring 2029.", "You must be enrolled in Fall 2027 classes.", "Winter 2027 graduates.",
+                     "Open to motivated students (spring/summer/fall 2027)."):
+            self.assertEqual(scan(BODY + text, year=2027).flags, [], text)
+        rising = scan(BODY + "You are a rising junior (junior year commencing Fall 2027).", year=2027)
+        self.assertNotIn(jd.SEASON, rising.labels)
 
     def test_start_dates_outside_the_summer(self):
         for text in ("Start Date: January 2027.", "The internship will begin in mid January 2027.",
@@ -151,6 +155,17 @@ class GraduationTest(unittest.TestCase):
             result = self.check(text)
             self.assertFalse(result.grad_mismatch, text)
             self.assertTrue(result.grad_fit, text)
+
+        for text in ("Graduation date of December [2027] or later.", "Graduating no earlier than December 2027.",
+                     "You need a graduation date after December 1st, 2027."):
+            self.assertFalse(self.check(text).grad_mismatch, text)
+
+    def test_undergraduate_is_not_a_graduation_date(self):
+        for text in ("We are seeking an undergraduate intern to join us in summer 2027.",
+                     "Enrolled in an undergraduate or graduate program for a 12-week internship during 2027."):
+            self.assertEqual(self.check(text).grad_years, [], text)
+        self.assertEqual(self.check("An undergraduate who will graduate in May 2028.").grad_years, [2028])
+        self.assertEqual(self.check("Earning a degree in a technology field by Spring 2028.").grad_years, [2028])
 
     def test_no_window_means_no_warning(self):
         self.assertFalse(self.check("Class of 2027 only.", window=None).grad_mismatch)

@@ -110,15 +110,24 @@ CHECKS = [
 UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college student|sophomore|\bjuniors?\b", re.I)
 GRAD_ONLY = re.compile(r"(enrolled in|pursuing|working towards?|candidate for|completing)[^.;]{0,50}?"
                        r"(master|\bm\.?s\.?\b|ph\.?\s?d|doctora|graduate (degree|program|student))", re.I)
-
-GRAD = re.compile(r"(graduat\w*|class of|degree completion)[^.;]{0,120}", re.I)
+# "graduate" counts as a verb only: "undergraduates ... Summer 2027" and "a graduate program" give no graduation date.
+GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|between|by|during|from|in|no|on|with|within|"
+                  r"spring|summer|fall|winter|dec|may|june?)\w*\b)|class of\b|degree completion|"
+                  # "earning a Bachelor's degree in a technology field by Spring 2028"
+                  r"degree\b[^.;]{0,80}?\bby (?=(spring|summer|fall|winter|may|june|dec\w*) 20))[^.;]{0,120}", re.I)
 GRAD_YEAR = re.compile(r"\b(20[2-3]\d)\b")
 MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
 MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?\s*(20[2-3]\d)\b", re.I)
-OR_LATER = re.compile(r"(20[2-3]\d)\s*(or|and)\s*(later|after|beyond)", re.I)
+OR_LATER = re.compile(r"(20[2-3]\d)\W{0,2}\s*(?:or|and)\s*(?:later|after|beyond)|"
+                      r"(?:no earlier than|not before|\bafter)[^.;\d]{0,20}(?:\d\d?(?:st|nd|rd|th)?,? )?"
+                      r"(20[2-3]\d)", re.I)
 SEASON_YEAR = re.compile(r"\b(spring|summer|fall|autumn|winter)(?: semester| term| intern\w*| of|,)?\s*(20[2-3]\d)|"
                          r"\b(20[2-3]\d)\s*(spring|summer|fall|autumn|winter)", re.I)
+# When you study, not when you work: "enrolled in Fall 2027 classes", "rising senior (commencing Fall 2027)"
+SCHOOL_TERM = re.compile(r"\b(enrol\w*|return\w*|(sopho|juni|seni)or\w*)\b[^.;]{0,40}?(?:" + SEASON_YEAR.pattern
+                         + ")|(?:" + SEASON_YEAR.pattern + r")(?=\s+(graduat|class|semester))", re.I)
+SUMMER_TOO = re.compile(r"\bsummer\s*(/|,|or|and|&)\s*(spring|fall|autumn|winter)\s*20[2-3]\d", re.I)
 # "Start date: January 2027", "to begin in Q1 2027", "from February - June 2027"
 OTHER_START = re.compile(
     r"\b(start(s|ing)?( date)?|begin(s|ning)?|commenc\w+|internship dates|dates of (the )?internship)\b[^.;]{0,45}?"
@@ -175,7 +184,7 @@ def graduation_mismatch(segments, years, window):
     if not window or not years:
         return False
     (first_year, first_month), (last_year, _) = window
-    later = [int(year) for year, *_ in OR_LATER.findall(segments)]
+    later = [int(before or after) for before, after in OR_LATER.findall(segments)]
     if any(year <= last_year for year in later):
         return False  # "graduating in 2027 or later"
     if min(years) < first_year and max(years) > last_year:
@@ -223,10 +232,10 @@ def scan(text, window=None, year=None):
     result.grad_fit = bool(window and result.grad_years and not result.grad_mismatch)
 
     # The season is read outside the graduation sentences ("graduating Spring 2028" isn't when the job is).
-    rest = GRAD.sub(" ", text)
+    rest = GRAD.sub(" ", SCHOOL_TERM.sub(" ", text))
     found = {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(rest)}
     result.seasons = sorted(found)
-    if year and found and not any(season.startswith("summer") for season in found):
+    if year and found and not any(season.startswith("summer") for season in found) and not SUMMER_TOO.search(rest):
         result.flags.append((SEASON, ", ".join(result.seasons)))
     elif year and not re.search(r"\bsummer\b", rest, re.I) and not OR_SUMMER.search(rest):
         start = _first_match(OTHER_START, NOT_THE_JOB, rest)
