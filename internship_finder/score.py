@@ -61,7 +61,7 @@ GOVERNMENT_NAME = re.compile(
 GOVERNMENT_WORK = re.compile(r"\bdod\b|department of (defense|war|energy|homeland)|war ?fighter|defense (industry|"
                              r"contractor|customer|program|sector|technology)|national security|\bclassified (work|"
                              r"program|information|environment)", re.I)
-SENIOR_ONLY = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b|(one|1) .*or less", re.I)
+SENIOR_ONLY = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b|3rd|4th|(one|1) .*or less", re.I)
 PREFERENCE = re.compile(r"prefer|priority|a plus", re.I)
 JUNIOR = re.compile(r"junior|sophomore|second|two|\b2\b", re.I)
 

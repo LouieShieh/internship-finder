@@ -104,7 +104,8 @@ class ScanTest(unittest.TestCase):
     def test_seniors_in_other_words(self):
         for text in ("Enrolled full time as a rising undergraduate senior or a master's student.",
                      "Pursuing a BS, with one academic year or less remaining after the internship.",
-                     "This internship is ideal for a Junior, Senior, or Graduate student."):
+                     "This internship is ideal for a Junior, Senior, or Graduate student.",
+                     "3rd & 4th year bachelor's in computer engineering."):
             self.assertIn(jd.CLASS_YEAR, labels(text), text)
         for text in ("For rising college sophomores, juniors, and seniors.", "At least one year remaining.",
                      "This tool is ideal for senior engineers."):

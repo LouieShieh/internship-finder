@@ -98,7 +98,7 @@ CHECKS = [
         r"\b(ideal for|open to) (a |college )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
         r"\b(one|1|two|2) (academic )?(year|semester)s? or less (remaining|left|until)|"
         r"\b(must|should) be (a )?(junior|senior)\b" + NOT_CLASS_YEAR + r"|"
-        r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*|of)|"
+        r"\b(third|fourth|3rd|4th|final|penultimate)[- ]year (student|undergrad\w*|bachelor|of)|"
         r"(entering|going into) (their|your|the) (junior|senior|third|fourth|final) year|"
         r"complet\w+ (of )?(at least |a minimum of |their |your |the )*(sophomore|junior|second|third|two|three|2|3)"
         r"( \(\d\))? (full )?(academic )?years?\b(?! of (professional|work|experience|relevant))|"
