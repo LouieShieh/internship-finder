@@ -9,7 +9,7 @@ from .links import SHORT_LINK, posting_keys
 from .normalize import company_key, title_tokens
 from .places import where
 from .readers import OFF_LIMITS
-from .sources import BLOCKING
+from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
 
 
 @dataclass
@@ -48,6 +48,7 @@ class Role:
 
 LIMIT_REACHED = "company limit reached"
 OTHER_SEASON = "list gives another season, and the posting doesn't say summer"
+UNREAD_REFUSAL = "list says no sponsorship, and the posting couldn't be read"
 TOO_OLD = "posted more than {days} days ago"
 
 
@@ -55,8 +56,8 @@ def keep(listing, today, days, excluded):
     """Return the reason a listing is dropped, or None to keep it."""
     if listing.posted and (today - listing.posted).days > days:
         return TOO_OLD.format(days=days)
-    if listing.sponsorship in BLOCKING:
-        return "list says no sponsorship / citizens only"
+    if listing.sponsorship == CITIZENS_ONLY:
+        return "list says citizens only"
     if company_key(listing.company) in excluded:
         return "company in exclusion list"
     if where(listing.locations) == "abroad":
@@ -119,16 +120,22 @@ def merge(listings, links):
     return roles
 
 
-def keep_summer(roles, checks):
-    """Drop the roles a list files under another season, unless their own posting says summer.
+def second_look(roles, checks):
+    """Let the posting decide about roles that a list speaks against. checks is {url: jd.JDCheck}.
 
-    checks is {url: jd.JDCheck}. A posting that couldn't be read doesn't count as proof.
+    A role filed under another season stays only if its posting says summer. One marked "no sponsorship" stays if
+    its posting could be read: some of those postings turn every visa holder away, but others only say that the
+    company won't sponsor a visa, which a student on CPT doesn't need, and the score tells the two apart. A posting
+    that couldn't be read proves nothing.
     """
     kept = []
     for role in roles:
         check = checks.get(role.url)
-        if role.other_season and not (check and check.readable and check.summer):
+        readable = check and check.readable
+        if role.other_season and not (readable and check.summer):
             role.hidden = OTHER_SEASON
+        elif NO_SPONSORSHIP in role.sponsorship and not readable:
+            role.hidden = UNREAD_REFUSAL
         else:
             kept.append(role)
     return kept

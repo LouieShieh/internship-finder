@@ -14,8 +14,8 @@ from .filters import load_exclusions
 from .h1b import load_index
 from .links import resolve_short_links
 from .normalize import company_key
-from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, add_h1b, compare_with_applied, keep, keep_summer, merge,
-                       refusal_history)
+from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, keep,
+                       merge, refusal_history, second_look)
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
@@ -204,10 +204,10 @@ def main(argv=None):
     shortlist = score_roles(shortlist, today, profile)
     postings = read_postings(shortlist, settings)
     checks = {url: jd.check(posting, settings.grad_window, settings.year) for url, posting in postings.items()}
-    before = len(shortlist)
-    shortlist = score_roles(keep_summer(shortlist, checks), today, profile, postings, checks)
-    if before != len(shortlist):
-        hidden[OTHER_SEASON] = before - len(shortlist)
+    shortlist = score_roles(second_look(shortlist, checks), today, profile, postings, checks)
+    for reason in (OTHER_SEASON, UNREAD_REFUSAL):
+        if count := sum(role.hidden == reason for role in roles):
+            hidden[reason] = count
     hidden_roles = [role for role in roles if role.hidden]
     add_h1b(hidden_roles, h1b_index)
     hidden_roles = score_roles(hidden_roles, today, profile)

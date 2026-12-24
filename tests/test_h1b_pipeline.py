@@ -7,8 +7,8 @@ from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import JDCheck
-from internship_finder.pipeline import (LIMIT_REACHED, OTHER_SEASON, Role, add_h1b, compare_with_applied, keep,
-                                        keep_summer, limit_for, merge, refusal_history)
+from internship_finder.pipeline import (LIMIT_REACHED, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b,
+                                        compare_with_applied, keep, limit_for, merge, refusal_history, second_look)
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -81,7 +81,8 @@ class PipelineTest(unittest.TestCase):
 
     def test_keep_reasons(self):
         self.assertIsNone(keep(listing(), self.today, 14, set()))
-        self.assertIn("sponsorship", keep(listing(sponsorship="no-sponsorship"), self.today, 14, set()))
+        self.assertIn("citizens only", keep(listing(sponsorship="citizens-only"), self.today, 14, set()))
+        self.assertIsNone(keep(listing(sponsorship="no-sponsorship"), self.today, 14, set()))  # its posting decides
         self.assertIn("exclusion", keep(listing(), self.today, 14, {"acme"}))
         self.assertIn("US", keep(listing(locations=["Toronto, ON"]), self.today, 14, set()))
         self.assertEqual(keep(listing(title="Marketing Intern"), self.today, 14, set()), "title: business role")
@@ -151,8 +152,15 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(roles[0].sources, {"Simplify", "vansh"})
         # Only a posting that says summer brings one back; an unread one stays out.
         checks = {winter.url: JDCheck(summer=True), same_title.url: JDCheck("blocked", summer=True)}
-        self.assertEqual([r.url for r in keep_summer(roles, checks)], [listing().url, winter.url])
+        self.assertEqual([r.url for r in second_look(roles, checks)], [listing().url, winter.url])
         self.assertEqual(roles[2].hidden, OTHER_SEASON)
+
+    def test_a_role_marked_no_sponsorship_stays_if_its_posting_can_be_read(self):
+        roles = merge([listing(sponsorship="no-sponsorship"),
+                       listing(title="Data Intern", url="https://acme.com/2", sponsorship="no-sponsorship")], {})
+        checks = {roles[0].url: JDCheck(), roles[1].url: JDCheck("blocked")}
+        self.assertEqual(second_look(roles, checks), roles[:1])
+        self.assertEqual(roles[1].hidden, UNREAD_REFUSAL)
 
     def test_compare_with_applied(self):
         roles = merge([listing(), listing(title="Data Intern", url="https://boards.greenhouse.io/acme/jobs/2"),

@@ -13,6 +13,7 @@ from . import jd
 from .filters import LIKELY, OTHER_ENGINEERING, STRONG
 from .normalize import company_key, similarity, title_tokens
 from .readers import CLOSED
+from .sources import NO_SPONSORSHIP
 
 # name -> how it appears in postings. Names on the left are also what you write in [profile] skills.
 SKILLS = {
@@ -179,6 +180,9 @@ def score(role, today, profile=None, posting=None, check=None):
         add(-20, "unpaid")
     if "offers" in role.sponsorship:
         add(5, "list says it sponsors")
+    elif NO_SPONSORSHIP in role.sponsorship and not (check and check.labels & {*jd.HARD, jd.NO_SPONSOR}):
+        # The company may ask on its application form instead. A posting that welcomes CPT/OPT settles it.
+        add(0 if check and check.takes_opt else -8, "list says no sponsorship")
     if role.h1b:
         add(min(6, 1 + round(2 * math.log10(role.h1b))), f"H-1B approvals {role.h1b}")
     if role.other_season:

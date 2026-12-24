@@ -35,7 +35,8 @@ SPONSORSHIP = {
     "no-sponsorship": "no-sponsorship",
     "citizens-only": "citizens-only",
 }
-BLOCKING = {"no-sponsorship", "citizens-only"}
+NO_SPONSORSHIP, CITIZENS_ONLY = "no-sponsorship", "citizens-only"
+BLOCKING = {NO_SPONSORSHIP, CITIZENS_ONLY}
 
 
 @dataclass
@@ -65,7 +66,7 @@ def parse_simplify(items, year):
     """SimplifyJobs listings.json: open roles for Summer <year> that accept bachelor's students.
 
     Roles filed under "N/A" or another season are kept with season_known=False: the lists guess the season, and
-    some summer roles end up under "Winter". The posting decides later (pipeline.keep_summer). Categories are
+    some summer roles end up under "Winter". The posting decides later (pipeline.second_look). Categories are
     passed on rather than filtered: "Hardware" and "Product" also hold software jobs, and the title filter tells
     them apart.
     """

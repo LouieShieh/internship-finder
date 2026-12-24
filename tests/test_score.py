@@ -61,6 +61,11 @@ class ScoreTest(unittest.TestCase):
     def test_restrictions_cost_more_the_harder_they_are(self):
         clean = points(role(), STACK)
         bare = points(role(), STACK + "Visa sponsorship is not available.")
+        marked = role(sponsorship={"no-sponsorship"})  # what a list says counts, unless the posting says more
+        self.assertEqual(points(marked, STACK + "Visa sponsorship is not available."), bare)
+        self.assertEqual(points(marked, STACK), points(role(), STACK) - 8)
+        self.assertEqual(points(marked, STACK + "Students on CPT are welcome."),
+                         points(role(), STACK + "Students on CPT are welcome."))
         hard = points(role(), STACK + "You must not require sponsorship now or in the future.")
         self.assertGreater(clean, bare)
         self.assertGreater(bare, hard)

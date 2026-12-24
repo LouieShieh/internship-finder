@@ -16,7 +16,7 @@ lists: Simplify 3209, vansh 2549, Speedy 658, Automated 1092
 kept 917 rows -> 572 distinct roles -> 572 on the shortlist
   dropped  6094: posted more than 14 days ago
   dropped   188: not in the US
-  dropped    53: list says no sponsorship / citizens only
+  dropped    53: list says citizens only
   dropped    50: title: business role
   ...
 H-1B data: USCIS H-1B approvals FY2022-FY2023 (65725 employers)
@@ -63,12 +63,13 @@ International students applying for internships run into the same problems again
 1. **Collects** open Summer internships from six public lists (see [Data sources](#data-sources--数据来源)).
 
    **收集**：从六个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
-2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "no
-   sponsorship" or "citizens only", and companies on an exclusion list. When a list gives no clear
-   location or season, the role is kept and marked instead of dropped. A role filed under another season comes
-   back only if its own posting says summer.
+2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "citizens
+   only", and companies on an exclusion list. When a list gives no clear location or season, the role is kept and
+   marked instead of dropped. Two kinds of roles are decided by their own posting: one filed under another season
+   stays only if the posting says summer, and one marked "no sponsorship" stays only if the posting can be read
+   (many just say the company won't sponsor a visa, which an internship on CPT doesn't need).
 
-   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"或"仅限公民"的岗位，以及排除表里的公司，都会去掉。
+   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"的岗位要读到正文才留下（很多只是说公司不办签证，而 CPT 实习本来就不需要）。列表标了"仅限公民"的岗位，以及排除表里的公司，都会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to
    the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first.
 
@@ -249,6 +250,7 @@ The score is a plain sum, and the `why` column lists its parts. The main ones:
 | A role you want (`[profile] roles`), pay, H-1B record, new posting, new company<br>你想做的方向、薪资、H-1B 记录、刚发布、没投过的公司 | up to +6 each |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
+| Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
 | Says it takes students on CPT/OPT<br>写明接受 CPT/OPT | +4 |
 | May be export-controlled<br>可能涉及出口管制 | −10 |
 | Each earlier application there, unless you raised that company's limit<br>之前每投过这家公司一次（调高了这家的上限就不扣） | −3 (up to −9) |
