@@ -181,6 +181,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
 | `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
+| `graduate students preferred` | "PhD students preferred"; undergraduates can still apply<br>优先研究生，本科生也可以投 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |
 | graduation years | Years mentioned near "graduating" / "class of". With `--grad-window`, a ⚠ means the posting's range leaves you out, for example "graduating by June 2028" when you graduate in December 2028<br>毕业年份："graduating" / "class of" 附近出现的年份。设置了 `--grad-window` 时，⚠ 表示岗位要求的毕业时间不包括你，比如岗位写 "graduating by June 2028"，而你 2028 年 12 月毕业 |
 
@@ -253,6 +254,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | No skills known, e.g. an unread posting<br>不知道要求什么技能，比如正文没读到 | +11 |
 | Your graduation date fits / doesn't fit<br>毕业时间符合 / 不符合 | +10 / −25 |
 | Seniors only / another class year, or only preferred<br>只要大四 / 要求其他年级，或者只是优先 | −15 / −3 |
+| Graduate students preferred<br>优先研究生 | −10 |
 | Posting is gone<br>岗位已经关闭 | −100 |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |

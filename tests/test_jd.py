@@ -91,6 +91,22 @@ class ScanTest(unittest.TestCase):
         self.assertNotIn(jd.EXPORT, jd.HARD)
         self.assertEqual(labels("Handle data in accordance with security and export-control requirements."), [])
 
+    def test_seniors_in_other_words(self):
+        for text in ("Enrolled full time as a rising undergraduate senior or a master's student.",
+                     "Pursuing a BS, with one academic year or less remaining after the internship.",
+                     "This internship is ideal for a Junior, Senior, or Graduate student."):
+            self.assertIn(jd.CLASS_YEAR, labels(text), text)
+        for text in ("For rising college sophomores, juniors, and seniors.", "At least one year remaining.",
+                     "This tool is ideal for senior engineers."):
+            self.assertNotIn(jd.CLASS_YEAR, labels(text), text)
+
+    def test_graduate_students_preferred(self):
+        bachelor = "Pursuing a Bachelor's degree. "
+        for text in ("We prefer candidates nearing completion of a PhD in computer science.",
+                     "Preferred: Currently enrolled in a Master's program.", "PhD students are strongly preferred."):
+            self.assertEqual(labels(bachelor + text), [jd.GRADUATE_FIRST], text)
+        self.assertEqual(labels("Preferred education: pursuing a Bachelor's or Master's degree."), [])
+
     def test_years_of_study_already_completed(self):
         for text in ("Minimum of 2 years of completed undergraduate coursework required.",
                      "At least 2+ years of college education.",

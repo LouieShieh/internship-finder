@@ -16,6 +16,7 @@ VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance"
                                       "graduate students only")
 NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
                                                      "part-time/term-time", "season")
+GRADUATE_FIRST = "graduate students preferred"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 
@@ -92,7 +93,9 @@ CHECKS = [
         r"(?:\b(?:priority|preference|prefer\w*)\b[^.;:]{0,25})?(?:"
         r"\b(junior|senior)s? (or|and|/) (junior|senior)s? (standing|status|year)|"
         r"\b(junior|senior) (standing|status)\b|"
-        r"\b(rising|current) (junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
+        r"\b(rising|current) (college |undergrad\w* )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
+        r"\bideal for (a |college )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
+        r"\b(one|1|two|2) (academic )?(year|semester)s? or less (remaining|left|until)|"
         r"\b(must|should) be (a )?(junior|senior)\b" + NOT_CLASS_YEAR + r"|"
         r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*|of)|"
         r"(entering|going into) (their|your|the) (junior|senior|third|fourth|final) year|"
@@ -123,6 +126,13 @@ GRAD_ONLY = re.compile(r"(enrolled in|pursuing|working towards?|candidate for|co
 # "Nice to have: pursuing a PhD", "for candidates who are pursuing a graduate degree, the hourly rate is $35"
 GRAD_OPTIONAL = re.compile(r"(nice to have|bonus( points)?|a plus|preferably)\b[^.;]{0,40}|"
                            r"\b(for|if) (candidates|interns|students|those|you)( who)?( are)?\b[^.;]{0,20}", re.I)
+
+# "We prefer candidates nearing completion of a PhD"; not "Preferred: pursuing a Bachelor's or Master's degree"
+GRAD_PREFERRED = re.compile(
+    r"\bprefer\w*\b[^.;]{0,60}?\b(completion of|enrolled in|pursuing|working towards?) (a |an |their )?"
+    r"(master|\bm\.?s\b|ph\.?\s?d|doctora|graduate (degree|program))|"
+    r"\bgraduate[- ]level (academic )?experience (is )?preferred|"
+    r"\b(master|ph\.?\s?d|graduate) (students?|candidates?) (are |is )?(strongly )?preferred", re.I)
 
 # "graduate" counts as a verb only: "undergraduates ... Summer 2027" and "a graduate program" give no graduation date.
 GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|between|by|during|from|in|no|on|with|within|"
@@ -274,6 +284,9 @@ def scan(text, window=None, year=None):
         words = _first_match(GRAD_ONLY, GRAD_OPTIONAL, text)
         if words:
             result.flags.append((GRADUATE, words))
+    words = GRADUATE not in result.labels and _first_match(GRAD_PREFERRED, None, text)
+    if words:
+        result.flags.append((GRADUATE_FIRST, words))
 
     segments = " ".join(m.group(0) for m in GRAD.finditer(text))
     result.grad_years = sorted({int(y) for y in GRAD_YEAR.findall(segments)})

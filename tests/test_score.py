@@ -110,6 +110,9 @@ class ScoreTest(unittest.TestCase):
                            points(role(), STACK))
         self.assertEqual(points(role(), STACK + "At least one year of law school."), points(role(), STACK))
         self.assertLess(points(role(), STACK + "Completion of at least sophomore year."), points(role(), STACK))
+        bachelor = STACK + "Pursuing a Bachelor's degree. "
+        self.assertEqual(points(role(), bachelor + "One academic year or less remaining.") - points(role(), bachelor), -15)
+        self.assertEqual(points(role(), bachelor + "PhD students preferred.") - points(role(), bachelor), -10)
 
     def test_companies_that_usually_refuse_visa_holders(self):
         self.assertEqual(points(role(refusals=(66, 72))) - points(role()), -20)
