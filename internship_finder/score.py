@@ -152,13 +152,15 @@ def score(role, today, profile=None, posting=None, check=None):
             if label in jd.HARD:
                 add(-45, label)
             elif label == jd.NO_SPONSOR:
-                add(-12, label)
+                add(-3 if check.takes_opt else -12, label + (", but takes CPT/OPT" if check.takes_opt else ""))
             elif label == jd.CLASS_YEAR:
                 add(-15 if SENIOR_ONLY.search(words) and not JUNIOR.search(words) else -3, f"class year: {words}")
             elif label == jd.PART_TIME:
                 add(-5, label)
             elif label == jd.SEASON:
                 add(-30, f"not summer: {words}")
+        if check.takes_opt and jd.NO_SPONSOR not in check.labels:
+            add(4, "takes CPT/OPT")
         if check.grad_mismatch:
             add(-25, "graduation year doesn't fit")
         elif check.grad_fit:

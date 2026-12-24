@@ -32,6 +32,32 @@ class ScanTest(unittest.TestCase):
                      "Must be authorized to work in the U.S. on a permanent basis."):
             self.assertEqual(labels(text), [jd.VISA], text)
 
+    def test_more_ways_to_rule_out_visa_holders(self):
+        for text in ("Ability to work in the US without current, or future, need of visa sponsorship.",
+                     "We are not in a position now, nor in the future, to offer immigration sponsorship.",
+                     "There is no immigration sponsorship available for this role (ex: H1-B, OPT, CPT, TN).",
+                     "We will not sign any documentation for immigration sponsorship, e.g. optional practical training."):
+            self.assertEqual(labels(text), [jd.VISA], text)
+
+    def test_sponsorship_words_that_are_not_a_refusal(self):
+        for text in ("Interns are not eligible for company-sponsored medical benefits.",
+                     "Acme may but is not obligated to sponsor foreign national employees.",
+                     "Authorized to work for the duration of the internship without requiring sponsorship.",
+                     "Must be eligible to work without sponsorship during the internship period."):
+            self.assertEqual(labels(text), [], text)
+
+    def test_postings_that_take_students_on_cpt_or_opt(self):
+        for text in ("H-1B sponsorship available; OPT/CPT candidates welcome.",
+                     "Open to students authorized to work for the internship, including through CPT or OPT.",
+                     "We are unable to sponsor new H1B visas at this time. However, we can support OPT."):
+            self.assertTrue(scan(BODY + text).takes_opt, text)
+        self.assertEqual(labels("We are unable to sponsor new visas. However, we can support OPT."), [jd.NO_SPONSOR])
+        for text in ("", "OPT and CPT are not accepted.", "We cannot support CPT or OPT.",
+                     "You may opt in to text messages.",
+                     "We can't sponsor visas; however, we do not accept OPT.",
+                     "Must be a U.S. citizen or a master's student (CPT accepted)."):
+            self.assertEqual(scan(BODY + text).takes_opt, "", text)
+
     def test_a_bare_no_sponsorship_is_a_weaker_flag(self):
         for text in ("We are unable to sponsor work visas for this role.", "Visa sponsorship is not available."):
             self.assertEqual(labels(text), [jd.NO_SPONSOR], text)

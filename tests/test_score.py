@@ -66,6 +66,11 @@ class ScoreTest(unittest.TestCase):
         self.assertGreater(bare, hard)
         self.assertGreater(hard, points(role(), status=CLOSED))
 
+    def test_postings_that_take_cpt_or_opt(self):
+        refusal, welcome = "We are unable to sponsor new visas. ", "However, we can support OPT."
+        self.assertLess(points(role(), STACK + refusal), points(role(), STACK + refusal + welcome))
+        self.assertGreater(points(role(), STACK + "OPT/CPT candidates welcome."), points(role(), STACK))
+
     def test_graduation_dates(self):
         fits = points(role(), STACK + "Graduating between December 2028 and May 2029.")
         self.assertGreater(fits, points(role(), STACK))

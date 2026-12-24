@@ -20,6 +20,21 @@ HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
                   r"level|software|data|product|consult|partner|architect|technical|research))")
 FORM_QUESTION = re.compile(r"\b(will|do|would|are) you\b[^.?]{0,80}sponsor", re.I)
+STATUS = r"\b(opt|cpt|optional practical training|curricular practical training)\b(?! (out|in|for|to)\b)"
+# "We can't sponsor new H-1B visas. However, we support OPT."
+BUT_OPT = re.compile(r"\b(but|however)\b(?:(?!\bnot\b|\bno\b|cannot|n't)[^.;]){0,80}" + STATUS, re.I)
+# Not a rule about you: company-paid insurance, "may but is not obligated to sponsor", and "authorized for the
+# duration of the internship without sponsorship", which a student on CPT is.
+NOT_A_REFUSAL = re.compile(
+    FORM_QUESTION.pattern + r"|sponsored[^.;]{0,30}(medical|health|benefit|insurance|retirement|401)|"
+    r"not obligated to[^.;]{0,30}sponsor|"
+    r"(duration of|during) the (internship|program)[^.;]{0,30}without[^.;]{0,30}sponsorship|"
+    r"without[^.;]{0,30}sponsorship (during|for the duration of) the (internship|program)", re.I)
+# The posting says students on CPT/OPT can apply. A "no" earlier in the sentence turns it around.
+TAKES_OPT = re.compile(
+    r"\b(support|welcom|accept|consider|includ|eligible|open to)\w*[^.;]{0,60}" + STATUS + r"|"
+    + STATUS + r"[^.;]{0,40}\b(welcome|accepted|eligible|supported|(support|sponsorship) (is )?available)\b", re.I)
+NEGATED = re.compile(r"\b(no|not|nor|never|unable|cannot|can't|won't|without|ineligible)\b[^;]{0,240}", re.I)
 
 # (label, pattern, ignore). A match is skipped when `ignore` overlaps it: application-form questions and benefits
 # fine print mention the same words without stating a rule.
@@ -27,18 +42,23 @@ CHECKS = [
     # "...now or in the future" and "unrestricted" also rule out CPT/OPT; a bare "we don't sponsor" may not.
     (VISA, re.compile(
         r"(sponsor|authori[sz])[^?]{0,140}?\b(now|currently)\b,? (and|or|nor) (at any (time|point) )?in the future|"
-        r"\b(now|currently) or in the future\b[^?]{0,80}sponsor|"
+        r"\b(now|currently),? (and|or|nor) (at any (time|point) )?in the future\b[^?]{0,80}sponsor|"
+        r"\bwithout[^.?]{0,30}\b(current|present),? (and|or) future\b[^.?]{0,40}sponsor|"
         r"\b(unrestricted|permanent)(ly)? (u\.?s\.? )?((work|employment) )?authori[sz]|"
         r"authori[sz](ed|ation) to work[^?]{0,60}(permanent(ly)? basis|permanently|indefinitely)|"
         r"\b(f-?1|opt|cpt|stem opt)\b[^.]{0,60}(not (be )?(eligible|accepted|considered|supported|available)|ineligible)|"
-        r"\b(not|unable to|cannot|can't|won't|no)\b[^.]{0,40}\b(f-?1|opt|cpt)\b(?! out)",
-        re.I), FORM_QUESTION),
+        r"\b(not|unable to|cannot|can't|won't|no)\b[^.]{0,40}\b(f-?1|opt|cpt)\b(?! (out|in|for|to)\b)|"
+        # "no immigration sponsorship available (ex: H-1B, OPT, CPT)"
+        r"\b(not|no|nor|unable|cannot|can't|won't)\b[^.;]{0,200}\b(sponsor\w*|visas?|immigration)\b[^.;]{0,140}"
+        + STATUS,
+        re.I), re.compile(FORM_QUESTION.pattern + "|" + BUT_OPT.pattern, re.I)),
     (NO_SPONSOR, re.compile(
         r"\b(not|unable to|cannot|can't|won't|no|nor)\b[^.]{0,60}\bsponsor|"
         r"without (the )?(need for |requiring |company |employer |any )?[^.]{0,30}sponsorship|"
-        r"sponsorship[^.]{0,40}(not (be )?(available|provided|offered)|unavailable)|"
-        r"(ineligible|not eligible) for[^.]{0,30}sponsorship",
-        re.I), FORM_QUESTION),
+        r"sponsorship[^.]{0,40}(not (be )?(available|provided|offered|considered|supported)|unavailable)|"
+        r"(ineligible|not eligible) for[^.]{0,30}sponsorship|"
+        r"\bsponsor(ship|ed job)\s*:\s*no\b",
+        re.I), NOT_A_REFUSAL),
     (CITIZEN, re.compile(
         r"u\.?s\.? citizen(ship)? (is |status )?(required|only)|must (be|have|hold|possess)[^.]{0,20}u\.?s\.? citizen|"
         r"(united states|u\.?s\.?) citizens? (or|and) (lawful |legal |u\.?s\.? )?(permanent resident|green card)|"
@@ -100,6 +120,7 @@ class JDCheck:
     grad_fit: bool = False                          # they do
     seasons: list = field(default_factory=list)     # ["summer 2027"]
     summer: bool = False                            # it says it is a summer job, or is as long as one
+    takes_opt: str = ""                             # the words that say students on CPT/OPT can apply
 
     @property
     def readable(self):
@@ -115,6 +136,8 @@ class JDCheck:
                     BLOCKED: "the site only answers a browser; open it yourself",
                     UNREADABLE: "could not read the posting; open it yourself"}[self.status]
         parts = [f"⚠ {label}: {words}" for label, words in self.flags] or ["no restriction wording found"]
+        if self.takes_opt:
+            parts.append(f"takes CPT/OPT: {self.takes_opt}")
         if self.grad_years:
             mark = "⚠ " if self.grad_mismatch else ""
             parts.append(f"{mark}graduation years mentioned: {', '.join(map(str, self.grad_years))}")
@@ -159,11 +182,14 @@ def _first_match(pattern, ignore, text):
 def scan(text, window=None, year=None):
     """Search a job description for restrictions. Returns a JDCheck."""
     text = html.unescape(text or "").replace("\xa0", " ")
+    text = re.sub(r"\b(e)\.\s?(g)\.|\b(i)\.\s?(e)\.", r"\1\2\3\4", text, flags=re.I)  # not the end of a sentence
     result = JDCheck()
     for label, pattern, ignore in CHECKS:
         words = _first_match(pattern, ignore, text)
         if words and not (label == NO_SPONSOR and VISA in result.labels):  # one visa flag is enough
             result.flags.append((label, words))
+    if not result.labels & HARD:
+        result.takes_opt = _first_match(TAKES_OPT, NEGATED, text) or _first_match(BUT_OPT, None, text) or ""
     if not UNDERGRAD.search(text):
         match = GRAD_ONLY.search(text)
         if match:

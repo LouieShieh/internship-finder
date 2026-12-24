@@ -171,7 +171,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | Flag 标记 | Examples of what it catches 能抓到的例子 |
 |---|---|
 | `no visa holders` | "without sponsorship now or in the future", "OPT/CPT not eligible", "unrestricted work authorization"<br>不收签证持有者：现在和将来都不需要担保、OPT/CPT 不符合条件、要求不受限的工作许可 |
-| `no sponsorship` | "unable to sponsor", "visa sponsorship is not available". Weaker than the row above: an internship on CPT needs no sponsorship, so ask<br>不担保。比上一行弱：用 CPT 实习不需要担保，可以问一下 |
+| `no sponsorship` | "unable to sponsor", "visa sponsorship is not available". Weaker than the row above: an internship on CPT needs no sponsorship, so ask. If the posting also says it takes students on CPT/OPT, the report says so<br>不担保。比上一行弱：用 CPT 实习不需要担保，可以问一下。如果正文同时写了接受 CPT/OPT，报告里会注明 |
 | `citizenship/clearance` | "must be a U.S. citizen", "ability to obtain a security clearance"<br>公民身份 / 安全许可：必须是美国公民、能拿到安全许可 |
 | `U.S. person/export control` | "U.S. person", ITAR, export licenses. These matter for some nationalities, so read the wording<br>U.S. Person / 出口管制：U.S. person、ITAR、出口许可。对部分国籍有影响，要读原文 |
 | `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
