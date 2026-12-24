@@ -166,9 +166,12 @@ the words that matched:
 
 | Flag 标记 | Examples of what it catches 能抓到的例子 |
 |---|---|
-| `visa` | "unable to sponsor", "without sponsorship now or in the future", "OPT/CPT not eligible", "unrestricted work authorization"<br>签证：不担保、现在和将来都不需要担保、OPT/CPT 不符合条件、要求不受限的工作许可 |
+| `no visa holders` | "without sponsorship now or in the future", "OPT/CPT not eligible", "unrestricted work authorization"<br>不收签证持有者：现在和将来都不需要担保、OPT/CPT 不符合条件、要求不受限的工作许可 |
+| `no sponsorship` | "unable to sponsor", "visa sponsorship is not available". Weaker than the row above: an internship on CPT needs no sponsorship, so ask<br>不担保。比上一行弱：用 CPT 实习不需要担保，可以问一下 |
 | `citizenship/clearance` | "must be a U.S. citizen", "ability to obtain a security clearance"<br>公民身份 / 安全许可：必须是美国公民、能拿到安全许可 |
 | `U.S. person/export control` | "U.S. person", ITAR, export licenses. These matter for some nationalities, so read the wording<br>U.S. Person / 出口管制：U.S. person、ITAR、出口许可。对部分国籍有影响，要读原文 |
+| `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
+| `season` | The posting names only other seasons, for example "Fall 2027"<br>季节不对：正文只写了别的季节，比如 "Fall 2027" |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |
 | graduation years | Years mentioned near "graduating" / "class of". With `--grad-window`, a ⚠ means the posting's range leaves you out, for example "graduating by June 2028" when you graduate in December 2028<br>毕业年份："graduating" / "class of" 附近出现的年份。设置了 `--grad-window` 时，⚠ 表示岗位要求的毕业时间不包括你，比如岗位写 "graduating by June 2028"，而你 2028 年 12 月毕业 |
@@ -309,8 +312,8 @@ python3 -m unittest discover -s tests -v    # offline; about 85 tests / 离线�
 | `links.py` | Job-site link patterns (posting ID + company account), short-link resolution with cache<br>招聘系统链接规则（职位 ID + 公司账号），带缓存的短链接还原 |
 | `applied.py` | Read your CSV/XLSX (standard-library XLSX reader) and match roles against it<br>读你的 CSV/XLSX（用标准库实现的 XLSX 读取），判断岗位是否已投 |
 | `pipeline.py` | Filter → merge → compare with applications → H-1B → sort (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B → 排序（都是纯函数） |
-| `readers.py` | Read posting text through job-site endpoints and keep it on disk for a few days<br>通过招聘系统接口读 JD 正文，并在本地缓存几天 |
-| `jd.py` | Flag restrictions in the text, check graduation years<br>标出正文里的限制，检查毕业年份 |
+| `readers.py` | Read posting text from each job site, with a cache<br>从各个招聘系统读 JD 正文，带缓存 |
+| `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 

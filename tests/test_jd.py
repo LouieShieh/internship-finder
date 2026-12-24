@@ -15,7 +15,7 @@ def labels(text):
 class ScanTest(unittest.TestCase):
     def test_postings_that_could_not_be_read(self):
         for status, words in ((CLOSED, "gone"), (BLOCKED, "only answers a browser"), (UNREADABLE, "could not read")):
-            result = jd.check(Posting(status), WINDOW)
+            result = jd.check(Posting(status), WINDOW, 2027)
             self.assertFalse(result.readable)
             self.assertIn(words, result.summary())
         self.assertTrue(jd.check(Posting(OK, BODY)).readable)
@@ -25,18 +25,24 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(result.flags, [])
         self.assertEqual(result.summary(), "no restriction wording found")
 
-    def test_visa_wording(self):
-        self.assertEqual(labels("We are unable to sponsor work visas for this role."), ["visa"])
-        self.assertEqual(labels("Candidates must be authorized to work in the U.S. now and in the future."), ["visa"])
-        self.assertEqual(labels("F-1 students on OPT are not eligible."), ["visa"])
-        self.assertEqual(labels("Requires unrestricted work authorization."), ["visa"])
+    def test_wording_that_rules_out_every_visa_holder(self):
+        for text in ("Candidates must be authorized to work in the U.S. without sponsorship now or in the future.",
+                     "F-1 students on OPT are not eligible.",
+                     "Requires unrestricted work authorization.",
+                     "Must be authorized to work in the U.S. on a permanent basis."):
+            self.assertEqual(labels(text), [jd.VISA], text)
+
+    def test_a_bare_no_sponsorship_is_a_weaker_flag(self):
+        for text in ("We are unable to sponsor work visas for this role.", "Visa sponsorship is not available."):
+            self.assertEqual(labels(text), [jd.NO_SPONSOR], text)
+        self.assertNotIn(jd.NO_SPONSOR, jd.HARD)
 
     def test_form_question_is_not_a_rule(self):
         self.assertEqual(labels("Will you now or in the future require sponsorship? Yes No"), [])
 
     def test_rule_next_to_form_question_still_counts(self):
         text = "Will you require sponsorship? Yes No. Note that we will not sponsor visas for interns."
-        self.assertEqual(labels(text), ["visa"])
+        self.assertEqual(labels(text), [jd.NO_SPONSOR])
 
     def test_citizenship_and_export_control(self):
         self.assertEqual(labels("Must be a U.S. citizen."), ["citizenship/clearance"])
@@ -46,11 +52,23 @@ class ScanTest(unittest.TestCase):
     def test_class_year(self):
         self.assertEqual(labels("Open to rising seniors only."), ["class year"])
         self.assertEqual(labels("Must have junior or senior standing."), ["class year"])
+        self.assertEqual(labels("Completion of at least sophomore year."), ["class year"])
         self.assertEqual(labels("You will work with a senior engineer."), [])
+        self.assertEqual(labels("Open to freshmen, sophomores, juniors or seniors."), [])
 
     def test_part_time(self):
         self.assertEqual(labels("This is a part-time role, 20 hours per week."), ["part-time/term-time"])
         self.assertEqual(labels("Have you worked here full-time / part-time before?"), [])
+
+    def test_graduate_students_only(self):
+        self.assertEqual(labels("Currently pursuing a Master's or PhD in Computer Science."), [jd.GRADUATE])
+        self.assertEqual(labels("Pursuing a Bachelor's or Master's degree."), [])
+
+    def test_season(self):
+        found = scan(BODY + "This is a Fall 2027 internship.", year=2027)
+        self.assertEqual(found.flags, [(jd.SEASON, "fall 2027")])
+        self.assertEqual(scan(BODY + "Summer 2027 or Fall 2027.", year=2027).flags, [])
+        self.assertEqual(scan(BODY + "Graduating Spring 2029.", year=2027).flags, [])
 
 
 class GraduationTest(unittest.TestCase):
@@ -70,6 +88,12 @@ class GraduationTest(unittest.TestCase):
         self.assertTrue(self.check("Graduating between December 2027 and June 2028.").grad_mismatch)
         self.assertFalse(self.check("Graduating between May 2028 and December 2028.").grad_mismatch)
         self.assertFalse(self.check("Graduating in spring 2028 or later.").grad_mismatch)
+
+    def test_open_ended_and_wide_ranges_include_you(self):
+        for text in ("Graduating in 2027 or later.", "Graduating between 2027 and 2031."):
+            result = self.check(text)
+            self.assertFalse(result.grad_mismatch, text)
+            self.assertTrue(result.grad_fit, text)
 
     def test_no_window_means_no_warning(self):
         self.assertFalse(self.check("Class of 2027 only.", window=None).grad_mismatch)

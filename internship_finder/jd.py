@@ -1,4 +1,4 @@
-"""Read a job description and flag wording that matters to F-1 students.
+"""Check a job description for wording that matters to F-1 students, and for who and when it is for.
 
 The check is a keyword search: no flag is not proof that a role accepts F-1 students, so always read the posting
 before applying. readers.py gets the text.
@@ -10,43 +10,67 @@ from dataclasses import dataclass, field
 
 from .readers import BLOCKED, CLOSED, OK, UNREADABLE
 
+# Labels. The first group rules a role out for most F-1 undergraduates; the second makes it less likely.
+VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance", "U.S. person/export control",
+                                      "graduate students only")
+NO_SPONSOR, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "class year", "part-time/term-time", "season")
+HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
+
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
                   r"level|software|data|product|consult|partner|architect|technical|research))")
+FORM_QUESTION = re.compile(r"\b(will|do|would|are) you\b[^.?]{0,80}sponsor", re.I)
 
-# (label, pattern, ignore). A match is skipped when `ignore` overlaps it: application-form questions and
-# benefits fine print mention the same words without stating a rule.
+# (label, pattern, ignore). A match is skipped when `ignore` overlaps it: application-form questions and benefits
+# fine print mention the same words without stating a rule.
 CHECKS = [
-    ("visa", re.compile(
-        r"\b(not|unable to|cannot|can't|won't|no)\b[^.]{0,60}\bsponsor|"
+    # "...now or in the future" and "unrestricted" also rule out CPT/OPT; a bare "we don't sponsor" may not.
+    (VISA, re.compile(
+        r"(sponsor|authori[sz])[^?]{0,140}?\b(now|currently)\b,? (and|or|nor) (at any (time|point) )?in the future|"
+        r"\b(now|currently) or in the future\b[^?]{0,80}sponsor|"
+        r"\b(unrestricted|permanent)(ly)? (u\.?s\.? )?((work|employment) )?authori[sz]|"
+        r"authori[sz](ed|ation) to work[^?]{0,60}(permanent(ly)? basis|permanently|indefinitely)|"
+        r"\b(f-?1|opt|cpt|stem opt)\b[^.]{0,60}(not (be )?(eligible|accepted|considered|supported|available)|ineligible)|"
+        r"\b(not|unable to|cannot|can't|won't|no)\b[^.]{0,40}\b(f-?1|opt|cpt)\b(?! out)",
+        re.I), FORM_QUESTION),
+    (NO_SPONSOR, re.compile(
+        r"\b(not|unable to|cannot|can't|won't|no|nor)\b[^.]{0,60}\bsponsor|"
         r"without (the )?(need for |requiring |company |employer |any )?[^.]{0,30}sponsorship|"
-        r"sponsorship[^.]{0,40}(not (be )?(available|provided|offered))|"
-        r"\b(f-?1|opt|cpt)\b[^.]{0,40}(not (be )?(eligible|accepted|considered)|ineligible)|"
-        r"authori[sz]ed to work.{0,60}?\bnow (and|or) in the future|"  # ".{0,60}" because "U.S." contains dots
-        r"unrestricted (work |employment )?authori[sz]ation",
-        re.I),
-     # "Will you now or in the future require sponsorship? Yes / No" is a form question, not a rule.
-     re.compile(r"\b(will|do|would|are) you\b[^.?]{0,80}sponsor", re.I)),
-    ("citizenship/clearance", re.compile(
-        r"u\.?s\.? citizen(ship)? (is )?required|must be (a )?u\.?s\.? citizen|u\.?s\.? citizens? only|"
-        r"(active|obtain|eligible for)[^.]{0,30}security clearance",
+        r"sponsorship[^.]{0,40}(not (be )?(available|provided|offered)|unavailable)|"
+        r"(ineligible|not eligible) for[^.]{0,30}sponsorship",
+        re.I), FORM_QUESTION),
+    (CITIZEN, re.compile(
+        r"u\.?s\.? citizen(ship)? (is |status )?(required|only)|must (be|have|hold|possess)[^.]{0,20}u\.?s\.? citizen|"
+        r"(united states|u\.?s\.?) citizens? (or|and) (lawful |legal |u\.?s\.? )?(permanent resident|green card)|"
+        r"\b(require|limited to|restricted to|only)[^.]{0,30}(united states|u\.?s\.?) citizen|"
+        r"(active|obtain|eligible for|eligibility for)[^.]{0,30}(security )?clearance\b(?! sale)|"
+        r"(secret|top secret|ts/sci|public trust|security) clearance (is )?(required|eligib)",
         re.I), None),
-    ("U.S. person/export control", re.compile(r"u\.?s\.? persons?\b|\bitar\b|export licen[cs]e", re.I), None),
-    ("class year", re.compile(
+    (US_PERSON, re.compile(r"\bu\.?s\.? persons?\b|\bitar\b|export licen[cs]e", re.I), None),
+    (CLASS_YEAR, re.compile(
         r"\b(junior|senior)s? (or|and|/) (junior|senior)s? (standing|status|year)|"
         r"\b(junior|senior) (standing|status)\b|"
         r"\b(rising|current) (junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
         r"\b(must|should) be (a )?(junior|senior)\b" + NOT_CLASS_YEAR + r"|"
-        r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*)|"
-        r"(entering|going into) (their|your|the) (junior|senior|third|fourth|final) year",
-        re.I), None),
+        r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*|of)|"
+        r"(entering|going into) (their|your|the) (junior|senior|third|fourth|final) year|"
+        r"complet\w+ (of )?(at least |a minimum of |their |your |the )*(sophomore|junior|second|third|two|three|2|3)"
+        r"( \(\d\))? (full )?(academic )?years?\b(?! of (professional|work|experience|relevant))",
+        re.I),
+     # "Freshmen, sophomores, juniors or seniors" is open to everyone.
+     re.compile(r"(freshm[ae]n|first[- ]year|sophomores?)\s*(,|or|and|/|through|to|-)[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.
-    ("part-time/term-time", re.compile(
+    (PART_TIME, re.compile(
         r"part[- ]time|year[- ]round|during the (academic|school) year|\b[12]\d\s*hours (per|a|each) week",
         re.I),
      # "Have you worked here full-time / part-time?", "part-time employment is a plus", benefits fine print.
-     re.compile(r"full[- ]time\s*[/,]\s*part[- ]time|part[- ]time\s+(employ\w*|and temporary|jobs?\b)", re.I)),
+     re.compile(r"full[- ]time\s*(,|/|or|and)\s*part[- ]time|part[- ]time (or|and) full[- ]time|"
+                r"part[- ]time\s+(employ\w*|and temporary|jobs?\b|associates?)|not[^.]{0,30}part[- ]time", re.I)),
 ]
+
+UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college student|sophomore|\bjuniors?\b", re.I)
+GRAD_ONLY = re.compile(r"(enrolled in|pursuing|working towards?|candidate for|completing)[^.;]{0,50}?"
+                       r"(master|\bm\.?s\.?\b|ph\.?\s?d|doctora|graduate (degree|program|student))", re.I)
 
 GRAD = re.compile(r"(graduat\w*|class of|degree completion)[^.;]{0,120}", re.I)
 GRAD_YEAR = re.compile(r"\b(20[2-3]\d)\b")
@@ -54,6 +78,8 @@ MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, 
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
 MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?\s*(20[2-3]\d)\b", re.I)
 OR_LATER = re.compile(r"(20[2-3]\d)\s*(or|and)\s*(later|after|beyond)", re.I)
+SEASON_YEAR = re.compile(r"\b(spring|summer|fall|autumn|winter)(?: semester| term| intern\w*| of|,)?\s*(20[2-3]\d)|"
+                         r"\b(20[2-3]\d)\s*(spring|summer|fall|autumn|winter)", re.I)
 
 
 @dataclass
@@ -62,10 +88,16 @@ class JDCheck:
     flags: list = field(default_factory=list)       # [(label, matched words)]
     grad_years: list = field(default_factory=list)  # years mentioned near "graduat..." / "class of"
     grad_mismatch: bool = False                     # those years don't include your graduation date
+    grad_fit: bool = False                          # they do
+    seasons: list = field(default_factory=list)     # ["summer 2027"]
 
     @property
     def readable(self):
         return self.status == OK
+
+    @property
+    def labels(self):
+        return {label for label, _ in self.flags}
 
     def summary(self):
         if self.status != OK:
@@ -89,34 +121,57 @@ def graduation_mismatch(segments, years, window):
     if not window or not years:
         return False
     (first_year, first_month), (last_year, _) = window
+    later = [int(year) for year, *_ in OR_LATER.findall(segments)]
+    if any(year <= last_year for year in later):
+        return False  # "graduating in 2027 or later"
+    if min(years) < first_year and max(years) > last_year:
+        return False  # "between 2027 and 2031"
     if not any(first_year <= year <= last_year for year in years):
         return True
-    if max(years) == first_year and not any(int(y) == first_year for y, *_ in OR_LATER.findall(segments)):
+    if max(years) == first_year:
         months = [MONTHS[m.lower()] for m, y in MONTH_YEAR.findall(segments) if int(y) == first_year]
         if months and max(months) < first_month:
             return True
     return False
 
 
-def scan(text, window=None):
+def _first_match(pattern, ignore, text):
+    for match in pattern.finditer(text):
+        # Skip the match only if an ignore phrase overlaps it, so a real rule next to a form question counts.
+        start = max(0, match.start() - 80)
+        ignored = ignore and any(start + m.start() < match.end() and start + m.end() > match.start()
+                                 for m in ignore.finditer(text[start:match.end() + 40]))
+        if not ignored:
+            return re.sub(r"\s+", " ", match.group(0))[:90]
+    return None
+
+
+def scan(text, window=None, year=None):
     """Search a job description for restrictions. Returns a JDCheck."""
     text = html.unescape(text or "").replace("\xa0", " ")
     result = JDCheck()
     for label, pattern, ignore in CHECKS:
-        for match in pattern.finditer(text):
-            # Skip the match only if an ignore phrase overlaps it, so a real rule next to a form question counts.
-            start = max(0, match.start() - 80)
-            ignored = ignore and any(start + m.start() < match.end() and start + m.end() > match.start()
-                                     for m in ignore.finditer(text[start:match.end() + 40]))
-            if not ignored:
-                result.flags.append((label, match.group(0)[:60]))
-                break
+        words = _first_match(pattern, ignore, text)
+        if words and not (label == NO_SPONSOR and VISA in result.labels):  # one visa flag is enough
+            result.flags.append((label, words))
+    if not UNDERGRAD.search(text):
+        match = GRAD_ONLY.search(text)
+        if match:
+            result.flags.append((GRADUATE, match.group(0)[:90]))
+
     segments = " ".join(m.group(0) for m in GRAD.finditer(text))
-    result.grad_years = sorted({int(year) for year in GRAD_YEAR.findall(segments)})
+    result.grad_years = sorted({int(y) for y in GRAD_YEAR.findall(segments)})
     result.grad_mismatch = graduation_mismatch(segments, result.grad_years, window)
+    result.grad_fit = bool(window and result.grad_years and not result.grad_mismatch)
+
+    # The season is read outside the graduation sentences ("graduating Spring 2028" isn't when the job is).
+    found = {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(GRAD.sub(" ", text))}
+    result.seasons = sorted(found)
+    if year and found and f"summer {year}" not in found and not any(s.startswith("summer") for s in found):
+        result.flags.append((SEASON, ", ".join(result.seasons)))
     return result
 
 
-def check(posting, window=None):
+def check(posting, window=None, year=None):
     """Check a readers.Posting."""
-    return scan(posting.text, window) if posting.status == OK else JDCheck(posting.status)
+    return scan(posting.text, window, year) if posting.status == OK else JDCheck(posting.status)

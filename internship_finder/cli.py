@@ -153,7 +153,7 @@ def main(argv=None):
         print(f"reading {len(top)} job descriptions...", file=sys.stderr)
         postings = read_all([role.url for role in top], PostingCache(settings.cache_dir / "postings"))
         for role in top:
-            role.jd = jd.check(postings[role.url], settings.grad_window).summary()
+            role.jd = jd.check(postings[role.url], settings.grad_window, settings.year).summary()
 
     out = Path(settings.output_dir) / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, shortlist)
