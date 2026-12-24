@@ -11,6 +11,9 @@ license = "MIT"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+ai = ["anthropic>=2"]  # only for the AI reading (--ai)
+
 [project.scripts]
 internship-finder = "internship_finder.cli:main"
 
