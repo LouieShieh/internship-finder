@@ -38,6 +38,10 @@ TAKES_OPT = re.compile(
     + STATUS + r"[^.;]{0,40}\b(welcome|accepted|eligible|supported|(support|sponsorship) (is )?available)\b", re.I)
 NEGATED = re.compile(r"\b(no|not|nor|never|unable|cannot|can't|won't|without|ineligible)\b[^;]{0,240}", re.I)
 
+# "a U.S. security clearance": these dots don't end the sentence either.
+US = re.compile(r"\bU\.\s?S\.(?=\s+([a-z(]|Citizen|Clearance|Defense|Department|Export|Government|Permanent|Person|"
+                r"Security|Visa))")
+
 # (label, pattern, ignore). A match is skipped when `ignore` overlaps it: application-form questions and benefits
 # fine print mention the same words without stating a rule.
 CHECKS = [
@@ -47,7 +51,8 @@ CHECKS = [
         r"\b(now|currently),? (and|or|nor) (at any (time|point) )?in the future\b[^?]{0,80}sponsor|"
         r"\bwithout[^.?]{0,30}\b(current|present),? (and|or) future\b[^.?]{0,40}sponsor|"
         r"\b(unrestricted|permanent)(ly)? (u\.?s\.? )?((work|employment) )?authori[sz]|"
-        r"authori[sz](ed|ation) to work[^?]{0,60}(permanent(ly)? basis|permanently|indefinitely)|"
+        r"(authori[sz](ed|ation)|eligib(le|ility)) to work[^?]{0,60}(permanent(ly)? basis|permanently|indefinitely)|"
+        r"authori[sz](ed|ation) to work[^.?]{0,40}without (any )?restrictions?\b|"
         r"\b(f-?1|opt|cpt|stem opt)\b[^.]{0,60}(not (be )?(eligible|accepted|considered|supported|available)|ineligible)|"
         r"\b(not|unable to|cannot|can't|won't|no)\b[^.]{0,40}\b(f-?1|opt|cpt)\b(?! (out|in|for|to)\b)|"
         # "no immigration sponsorship available (ex: H-1B, OPT, CPT)"
@@ -66,11 +71,17 @@ CHECKS = [
         r"(united states|u\.?s\.?) citizens? (or|and) (lawful |legal |u\.?s\.? )?(permanent resident|green card)|"
         r"\b(require|limited to|restricted to|only)[^.]{0,30}(united states|u\.?s\.?) citizen|"
         r"(active|obtain|eligible for|eligibility for)[^.]{0,30}(security )?clearance\b(?! sale)|"
-        r"(secret|top secret|ts/sci|public trust|security) clearance (is )?(required|eligib)",
+        r"(secret|top secret|ts/sci|public trust|security) clearance (is )?(required|eligib)|"
+        r"clearance,? (to include|including) u\.?s\.? citizenship|"
+        # A bare item in a list of requirements: "What you'll bring: US Citizen", "U.S. Citizenship."
+        r"(?-i:(?<!\ba )(?<!\bof )(?<!\bor )(?<!\bthe )(?<!\bnon[- ])\bU\.?S\.? Citizen(ship)?\b"
+        r"(?! (and Immigration|may be|or\b|status\b)))",
         re.I), None),
     (US_PERSON, re.compile(
         r"\bu\.?s\.? persons?\b|\bitar\b|export licen[cs]e|controlled for export|"
-        r"\bnot consider a foreign national|export[- ]controlled[^.;]{0,60}without restriction", re.I), None),
+        r"\bnot consider a foreign national|export[- ]controlled[^.;]{0,60}without restriction|"
+        r"authorized to access (such |the |this )?controlled technology|"
+        r"citizens of[^.]{0,250}\bare prohibited from", re.I), None),
     # "...may involve technology subject to export controls": it depends on the team and on your nationality.
     (EXPORT, re.compile(
         r"(subject to|access(es)?( to)?)\b[^.;]{0,60}export[- ]control|"
@@ -192,6 +203,7 @@ def scan(text, window=None, year=None):
     """Search a job description for restrictions. Returns a JDCheck."""
     text = html.unescape(text or "").replace("\xa0", " ")
     text = re.sub(r"\b(e)\.\s?(g)\.|\b(i)\.\s?(e)\.", r"\1\2\3\4", text, flags=re.I)  # not the end of a sentence
+    text = US.sub("US", text)
     result = JDCheck()
     for label, pattern, ignore in CHECKS:
         words = _first_match(pattern, ignore, text)

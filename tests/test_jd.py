@@ -36,7 +36,9 @@ class ScanTest(unittest.TestCase):
         for text in ("Ability to work in the US without current, or future, need of visa sponsorship.",
                      "We are not in a position now, nor in the future, to offer immigration sponsorship.",
                      "There is no immigration sponsorship available for this role (ex: H1-B, OPT, CPT, TN).",
-                     "We will not sign any documentation for immigration sponsorship, e.g. optional practical training."):
+                     "We will not sign any documentation for immigration sponsorship, e.g. optional practical training.",
+                     "Be legally eligible to work in the U.S. indefinitely.",
+                     "Are authorized to work in the U.S. without restrictions."):
             self.assertEqual(labels(text), [jd.VISA], text)
 
     def test_sponsorship_words_that_are_not_a_refusal(self):
@@ -73,7 +75,14 @@ class ScanTest(unittest.TestCase):
     def test_citizenship_and_export_control(self):
         self.assertEqual(labels("Must be a U.S. citizen."), ["citizenship/clearance"])
         self.assertEqual(labels("Ability to obtain a security clearance."), ["citizenship/clearance"])
+        for text in ("Eligibility to obtain and maintain a U.S. security clearance.", "What you'll bring: US Citizen",
+                     "Currently enrolled in college. U.S. Citizenship. Interest in robotics."):
+            self.assertEqual(labels(text), [jd.CITIZEN], text)
+        for text in ("Tell us whether you are a U.S. Citizen or national.", "U.S. Citizenship and Immigration Services",
+                     "US Citizenship may be required for certain projects."):
+            self.assertEqual(labels(text), [], text)
         for text in ("This role requires access to ITAR-controlled data.",
+                     "Candidates must be legally authorized to access such controlled technology before starting.",
                      "Our technology is controlled for export by various agencies of the U.S. Government.",
                      "You must be eligible to work with export-controlled products and data without restriction."):
             self.assertEqual(labels(text), [jd.US_PERSON], text)
