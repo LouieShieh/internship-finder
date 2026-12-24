@@ -238,27 +238,36 @@ before you accept an offer.
 
 ## Ranking / 排序
 
-The score is a plain sum, and the `why` column lists its parts. The main ones:
+The score is a plain sum, and the `why` column lists its parts. All of them:
 
-分数就是几项相加，`why` 列会写出每一项。主要的几项：
+分数就是几项相加，`why` 列会写出每一项。全部规则：
 
 | Signal 信号 | Points 分数 |
 |---|---|
-| Software job (by its title, or by what the posting asks for)<br>软件岗（看职位名，或者看正文要求的技能） | +28 to +30 |
+| Software job by its title / by the coding skills its posting asks for (four or more)<br>软件岗：看职位名 / 看正文（要求四种以上编程技能） | +30 / +28 |
 | Technical role / vague title<br>技术岗 / 职位名笼统 | +22 / +8 |
-| Program for first- and second-year students<br>面向大一、大二的项目 | +20 |
-| Your skills among those the posting asks for (`[profile] skills`)<br>岗位要求的技能里你会多少 | up to +20 |
+| Software title on the hardware side ("Embedded Hardware Engineer")<br>偏硬件的软件岗 | −6 |
+| Program for first- and second-year students / posting open to them<br>专门面向大一、大二的项目 / 正文写明大一、大二可以投 | +20 / +8 |
+| Title contains one of your `roles`<br>职位名里有你写在 `roles` 里的词 | +6 |
+| Skills: 16 × (yours + 1.5) / (asked + 3), plus 1 for each of yours up to 6<br>技能：16 ×（你会的 + 1.5）/（要求的 + 3），你会的每种再 +1（最多 +6） | +1 to +21 |
+| No skills known, e.g. an unread posting<br>不知道要求什么技能，比如正文没读到 | +11 |
 | Your graduation date fits / doesn't fit<br>毕业时间符合 / 不符合 | +10 / −25 |
-| A role you want (`[profile] roles`), pay, H-1B record, new posting, new company<br>你想做的方向、薪资、H-1B 记录、刚发布、没投过的公司 | up to +6 each |
+| Seniors only / another class year, or only preferred<br>只要大四 / 要求其他年级，或者只是优先 | −15 / −3 |
+| Posting is gone<br>岗位已经关闭 | −100 |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
 | Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
-| Says it takes students on CPT/OPT<br>写明接受 CPT/OPT | +4 |
+| Says it takes students on CPT/OPT / a list says it sponsors<br>写明接受 CPT/OPT / 列表标了会担保 | +4 / +5 |
+| H-1B approvals of the employer, on a log scale<br>这家公司的 H-1B 批准数（按对数算） | +1 to +6 |
 | May be export-controlled<br>可能涉及出口管制 | −10 |
-| Applications close within ten days / closed already<br>十天内截止 / 已经过了截止日 | +3 / −50 |
-| Each earlier application there, unless you raised that company's limit<br>之前每投过这家公司一次（调高了这家的上限就不扣） | −3 (up to −9) |
-| Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −8 to −20 |
+| Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −4 to −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
+| Not in summer / a list gives another season / season not stated<br>不在暑期 / 列表写的是别的学期 / 没写学期 | −30 / −8 / −6 |
+| Unpaid / part-time or during the school year / location unclear<br>无薪 / 兼职或学期中 / 地点不明 | −20 / −5 / −4 |
+| Pay per hour: $40 or more / $28 or more / below $20<br>时薪：$40 以上 / $28 以上 / 不到 $20 | +6 / +3 / −4 |
+| Posted today, one point less every two days<br>今天发布，之后每两天少 1 分 | +6 to 0 |
+| Applications close within ten days / closed already<br>十天内截止 / 已经过了截止日 | +3 / −50 |
+| No application there yet / each earlier one, unless you raised that company's limit<br>还没投过这家公司 / 之前每投过一次（调高了这家的上限就不扣） | +4 / −3 (up to −9) |
 | Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
 
 The weights are judgment calls, not a trained model. They live in one function, `score()` in
