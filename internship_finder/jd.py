@@ -102,14 +102,22 @@ CHECKS = [
     (PART_TIME, re.compile(
         r"part[- ]time|year[- ]round|during the (academic|school) year|\b[12]\d\s*hours (per|a|each) week",
         re.I),
-     # "Have you worked here full-time / part-time?", "part-time employment is a plus", benefits fine print.
-     re.compile(r"full[- ]time\s*(,|/|or|and)\s*part[- ]time|part[- ]time (or|and) full[- ]time|"
-                r"part[- ]time\s+(employ\w*|and temporary|jobs?\b|associates?)|not[^.]{0,30}part[- ]time", re.I)),
+     # "Have you worked here full-time / part-time?", "part-time employment is a plus", benefits fine print,
+     # "June - August with potential to extend part time in the fall", "applications are accepted year-round".
+     re.compile(r"full[- ]time\s*(,|/|or|and)\s*part[- ]time|part[- ]time\s*(/|or|and)\s*full[- ]time|"
+                r"part[- ]time\s+(employ\w*|and (temporary|interns)|jobs?\b|associates?|work,|interns? benefits)|"
+                r"not[^.]{0,30}part[- ]time|\b(extend|continu)\w*\b[^.]{0,20}part[- ]time|"
+                r"\b(applications?|accepted|offered|hir(e|ing)|recruit\w*)\b[^.;]{0,30}year[- ]round|"
+                r"employees (who )?work(ing)?\b[^.;]{0,40}hours", re.I)),
 ]
 
 UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college student|sophomore|\bjuniors?\b", re.I)
 GRAD_ONLY = re.compile(r"(enrolled in|pursuing|working towards?|candidate for|completing)[^.;]{0,50}?"
                        r"(master|\bm\.?s\.?\b|ph\.?\s?d|doctora|graduate (degree|program|student))", re.I)
+# "Nice to have: pursuing a PhD", "for candidates who are pursuing a graduate degree, the hourly rate is $35"
+GRAD_OPTIONAL = re.compile(r"(nice to have|bonus( points)?|a plus|preferably)\b[^.;]{0,40}|"
+                           r"\b(for|if) (candidates|interns|students|those|you)( who)?( are)?\b[^.;]{0,20}", re.I)
+
 # "graduate" counts as a verb only: "undergraduates ... Summer 2027" and "a graduate program" give no graduation date.
 GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|between|by|during|from|in|no|on|with|within|"
                   r"spring|summer|fall|winter|dec|may|june?)\w*\b)|class of\b|degree completion|"
@@ -222,9 +230,9 @@ def scan(text, window=None, year=None):
     if not result.labels & HARD:
         result.takes_opt = _first_match(TAKES_OPT, NEGATED, text) or _first_match(BUT_OPT, None, text) or ""
     if not UNDERGRAD.search(text):
-        match = GRAD_ONLY.search(text)
-        if match:
-            result.flags.append((GRADUATE, match.group(0)[:90]))
+        words = _first_match(GRAD_ONLY, GRAD_OPTIONAL, text)
+        if words:
+            result.flags.append((GRADUATE, words))
 
     segments = " ".join(m.group(0) for m in GRAD.finditer(text))
     result.grad_years = sorted({int(y) for y in GRAD_YEAR.findall(segments)})

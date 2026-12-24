@@ -100,11 +100,16 @@ class ScanTest(unittest.TestCase):
 
     def test_part_time(self):
         self.assertEqual(labels("This is a part-time role, 20 hours per week."), ["part-time/term-time"])
-        self.assertEqual(labels("Have you worked here full-time / part-time before?"), [])
+        for text in ("Have you worked here full-time / part-time before?", "Applications are accepted year-round.",
+                     "June - August with potential to extend part time in the fall.",
+                     "Employees working fewer than 20 hours per week are not eligible for vacation."):
+            self.assertEqual(labels(text), [], text)
 
     def test_graduate_students_only(self):
         self.assertEqual(labels("Currently pursuing a Master's or PhD in Computer Science."), [jd.GRADUATE])
-        self.assertEqual(labels("Pursuing a Bachelor's or Master's degree."), [])
+        for text in ("Pursuing a Bachelor's or Master's degree.", "Nice to have: pursuing a PhD in physics.",
+                     "For candidates who are pursuing a graduate degree, the hourly rate is $35."):
+            self.assertEqual(labels(text), [], text)
 
     def test_season(self):
         found = scan(BODY + "This is a Fall 2027 internship.", year=2027)
