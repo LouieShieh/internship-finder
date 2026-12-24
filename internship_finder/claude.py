@@ -8,13 +8,14 @@ score they already have.
 import hashlib
 import html
 import json
+import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import ai
-from .senders import API, PRICES, Unavailable
+from .senders import PRICES, SENDERS, Unavailable
 
 EFFORTS = ("low", "medium", "high")
 MAX_TOKENS = 6000          # room for thinking; an answer itself is a few hundred tokens
@@ -31,12 +32,20 @@ class Reader:
     answers from earlier runs are available.
     """
 
-    def __init__(self, settings, connect=API.connect, clock=time.monotonic):
+    def __init__(self, settings, connect=None, clock=time.monotonic):
         if settings.ai_model not in PRICES:
             raise ValueError(f"[ai] model: {settings.ai_model!r} is not one of {', '.join(PRICES)}")
         if settings.ai_effort not in EFFORTS:
             raise ValueError(f"[ai] effort: {settings.ai_effort!r} is not one of {', '.join(EFFORTS)}")
-        self.model, self.effort, self.limit = settings.ai_model, settings.ai_effort, float(settings.ai_max_cost)
+        if settings.ai_through not in SENDERS:
+            raise ValueError(f"[ai] through: {settings.ai_through!r} is not one of {', '.join(SENDERS)}")
+        if (settings.ai_max_postings or 0) < 0:
+            raise ValueError("[ai] max_postings can't be negative")
+        sender = SENDERS[settings.ai_through]
+        self.model, self.effort = settings.ai_model, settings.ai_effort
+        self.paid, self.name = sender.PAID, sender.NAME
+        self.limit = float(settings.ai_max_cost) if self.paid else math.inf
+        self.most_postings = sender.POSTINGS if settings.ai_max_postings is None else settings.ai_max_postings
         self.system = ai.instructions(ai.describe_student(settings))
         self.folder = Path(settings.cache_dir) / "ai"
         self.clock, self.deadline = clock, 0
@@ -48,7 +57,7 @@ class Reader:
         self.sender = None
         self.stopped = ""        # why no more requests are sent
         try:
-            self.sender = connect()
+            self.sender = (connect or sender.connect)()
         except Unavailable as error:
             self.stopped = str(error)
 
@@ -130,9 +139,13 @@ class Reader:
             else:
                 self.kept += 1
                 self.keep(readings, role, text, answer)
+        if self.most_postings is not None:
+            self.left += len(new[self.most_postings:])
+            new = new[:self.most_postings]
         if new and not self.stopped:
             tell(f"asking {self.model} about {len(new)} postings: roughly ${self.estimate(new):.2f}, "
-                 f"never more than ${self.limit:.2f}...")
+                 f"never more than ${self.limit:.2f}..." if self.paid else
+                 f"asking {self.model} about {len(new)} postings through {self.name}, at most {MINUTES} minutes...")
         self.deadline = self.clock() + 60 * MINUTES
 
         def one(job):
@@ -151,7 +164,7 @@ class Reader:
         with ThreadPoolExecutor(max_workers=self.sender.WORKERS if self.sender else 1) as pool:
             for result in pool.map(one, waiting):
                 results.append(result)
-                if len(results) % 100 == 0 and not self.stopped:
+                if len(results) % (100 if self.paid else 20) == 0 and not self.stopped:
                     tell(f"  {len(results)}/{len(new)}")
         for role, text, answer in results:
             if answer is not None:
@@ -176,7 +189,8 @@ class Reader:
 
     def summary(self):
         """One line for the end of a run."""
-        parts = [f"{self.asked} new for ${self.cost:.2f}", f"{self.kept} from earlier runs"]
+        new = f"for ${self.cost:.2f}" if self.paid else f"through {self.name}"
+        parts = [f"{self.asked} new {new}", f"{self.kept} from earlier runs"]
         if self.failed:
             parts.append(f"{self.failed} failed")
         if self.declined:

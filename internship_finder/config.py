@@ -40,9 +40,11 @@ class Settings:
     h1b_archive_years: list = field(default_factory=lambda: [2022, 2023])
     # AI reading (claude.py)
     ai: bool = False
+    ai_through: str = "api"           # "api" (pay per use) or "claude-code" (counts toward your Claude plan)
     ai_model: str = "claude-haiku-5-5"
     ai_effort: str = "medium"         # how long the model thinks about each posting
-    ai_max_cost: float = 1.0          # dollars per run
+    ai_max_cost: float = 1.0          # dollars per run, on the API
+    ai_max_postings: int | None = None  # new postings per run; None: all on the API, 100 through Claude Code
     ai_about: str = ""                # anything else about you that the model should know
     # Output
     output_dir: Path = Path("output")
@@ -82,7 +84,8 @@ CONFIG_KEYS = {
     "filters": {"exclude_files": "exclude_files", "default_exclusions": "default_exclusions",
                 "graduation_window": "grad_window", "min_h1b_approvals": "min_h1b"},
     "h1b": {"enabled": "h1b", "csv": "h1b_csv", "archive_years": "h1b_archive_years"},
-    "ai": {"enabled": "ai", "model": "ai_model", "effort": "ai_effort", "max_cost": "ai_max_cost", "about": "ai_about"},
+    "ai": {"enabled": "ai", "through": "ai_through", "model": "ai_model", "effort": "ai_effort",
+           "max_cost": "ai_max_cost", "max_postings": "ai_max_postings", "about": "ai_about"},
     "output": {"dir": "output_dir", "cache_dir": "cache_dir", "console_rows": "console_rows"},
 }
 PATH_FIELDS = {"applied", "output_dir", "cache_dir"}
