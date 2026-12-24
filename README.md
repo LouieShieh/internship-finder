@@ -205,6 +205,7 @@ posting API where there is one:
 - ADP
 - Dayforce
 - Breezy, Comeet, DirectEmployers, Dover, saashr
+- SAP SuccessFactors (from the marks in the page / 读页面里的标记)
 - Apple
 
 On other sites it uses the job data the page carries for search engines, then the visible text. A page that
@@ -333,7 +334,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 110 tests / 离线运行，约 110 个测试
+python3 -m unittest discover -s tests -v    # offline; about 125 tests / 离线运行，约 125 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
@@ -361,6 +362,9 @@ python3 -m unittest discover -s tests -v    # offline; about 110 tests / 离线�
 - **Company-name matching is heuristic.** That applies to both the exclusion list and the H-1B data.
 
   **公司名匹配是启发式的。** 排除表和 H-1B 数据都是这样。
+- **The ranking is a starting point.** The weights are judgment calls. Look past the top 20.
+
+  **排序只是起点。** 权重是凭判断定的，前 20 名以后也值得翻一翻。
 - **List dates vary.** `posted` is when a list first showed the role, which isn't always when the company
   posted it.
 

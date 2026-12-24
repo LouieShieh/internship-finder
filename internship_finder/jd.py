@@ -106,7 +106,8 @@ OTHER_START = re.compile(
     r"\b(jan|feb|mar|sep|oct|nov|dec|q1|q4)(uary|ruary|ch|t|tember|ober|ember)?\b\.?[^.;]{0,20}?20[2-3]\d|"
     r"\bfrom (early |mid[- ]|late )?(january|february|march|september|october)\b[^.;]{0,25}20[2-3]\d", re.I)
 NOT_THE_JOB = re.compile(
-    r"(appl(y|ication)|interview|recruit|posting|posted|review|offers?|hiring|deadline)[^.;]{0,60}", re.I)
+    r"(appl(y|ication)|interview|recruit|posting|posted|review|offers?|hiring|deadline|benefits)[^.;]{0,60}", re.I)
+OR_SUMMER = re.compile(r"\bor (in |early |mid[- ]|late )?(may|june?)\b[^.;]{0,12}20[2-3]\d", re.I)
 SUMMER = re.compile(r"\bsummer\b|\b(10|11|12|ten|eleven|twelve)(\s*(-|–|to|or)\s*\d\d)?[\s-]*weeks?\b[^.;]{0,20}\bintern|"
                     r"\bintern\w*\b[^.;]{0,30}\b(10|11|12|ten|eleven|twelve)[\s-]*weeks?\b", re.I)
 
@@ -206,7 +207,7 @@ def scan(text, window=None, year=None):
     result.seasons = sorted(found)
     if year and found and not any(season.startswith("summer") for season in found):
         result.flags.append((SEASON, ", ".join(result.seasons)))
-    elif year and not re.search(r"\bsummer\b", rest, re.I):
+    elif year and not re.search(r"\bsummer\b", rest, re.I) and not OR_SUMMER.search(rest):
         start = _first_match(OTHER_START, NOT_THE_JOB, rest)
         if start:
             result.flags.append((SEASON, start))

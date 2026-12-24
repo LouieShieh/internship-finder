@@ -101,7 +101,8 @@ class ScanTest(unittest.TestCase):
                      "Full time and in person, from February - June 2027."):
             self.assertEqual([label for label, _ in scan(BODY + text, year=2027).flags], [jd.SEASON], text)
         for text in ("Interviews begin in January 2027.", "Summer internship. Orientation begins in March 2027.",
-                     "Applications start in October 2026."):
+                     "Applications start in October 2026.", "Benefits start in January 2027.",
+                     "Start date: January 2027 or June 2027."):
             self.assertEqual(scan(BODY + text, year=2027).flags, [], text)
 
     def test_proof_of_a_summer_job(self):
