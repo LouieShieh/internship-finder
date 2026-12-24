@@ -156,8 +156,9 @@ def read_postings(roles, settings):
 def read_with_ai(reader, roles, postings, checks):
     """Let Claude read the postings that could be downloaded. Returns {url: ai.Reading}."""
     jobs = [(role, postings[role.url]) for role in roles if role.url in checks and checks[role.url].readable]
+    known = reader.stopped  # reported when the run began
     readings = reader.read(jobs, tell=lambda message: print(message, file=sys.stderr))
-    if reader.left and reader.asked:
+    if reader.stopped != known:
         warn(f"the AI reading stopped early: {reader.stopped}")
     return readings
 

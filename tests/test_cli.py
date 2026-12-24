@@ -6,6 +6,7 @@ import unittest
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from internship_finder import claude, cli, jd
@@ -123,6 +124,20 @@ class RunTest(unittest.TestCase):
         self.assertEqual(tables, plain)  # the run goes on as if the AI reading were off
         self.assertIn("no new AI readings in this run: you are not signed in", self.warned.getvalue())
         self.assertIn("2 left for the next run", printed)
+
+    def test_ai_reading_that_stops_says_why(self):
+        class Refused(Exception):
+            status_code, message = 400, "Your credit balance is too low"
+
+        def create(**request):
+            raise Refused
+
+        nothing = type("Nothing", (Exception,), {})
+        sdk = SimpleNamespace(APIStatusError=Refused, APIConnectionError=nothing, AnthropicError=nothing)
+        client = SimpleNamespace(messages=SimpleNamespace(create=create))
+        _, printed = self.run_cli("--ai", reader=lambda settings: READER(settings, connect=lambda: (sdk, client)))
+        self.assertIn("the AI reading stopped early: HTTP 400: Your credit balance is too low", self.warned.getvalue())
+        self.assertIn("0 new for $0.00, 0 from earlier runs, 1 failed, 1 left for the next run", printed)
 
     def test_ai_settings_are_checked_before_the_run(self):
         with self.assertRaises(SystemExit) as stopped:
