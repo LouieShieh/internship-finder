@@ -180,6 +180,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `may be export-controlled` | "positions may involve technology subject to export controls". Weaker than the row above: it depends on the team and on your nationality<br>可能涉及出口管制。比上一行弱：要看具体团队和你的国籍 |
 | `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
 | `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
+| `longer than a summer` | "6-month internship", "duration: at least six months"; it would run into the fall term<br>长达六个月以上，会和秋季学期冲突 |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
 | `graduate students preferred` | "PhD students preferred"; undergraduates can still apply<br>优先研究生，本科生也可以投 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |
@@ -264,7 +265,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | May be export-controlled<br>可能涉及出口管制 | −10 |
 | Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −4 to −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
-| Not in summer / a list gives another season / season not stated<br>不在暑期 / 列表写的是别的学期 / 没写学期 | −30 / −8 / −6 |
+| Not in summer, or six months and longer / a list gives another season / season not stated<br>不在暑期，或者长达六个月以上 / 列表写的是别的学期 / 没写学期 | −30 / −8 / −6 |
 | Unpaid / part-time or during the school year / location unclear<br>无薪 / 兼职或学期中 / 地点不明 | −20 / −5 / −4 |
 | Pay per hour: $40 or more / $28 or more / below $20<br>时薪：$40 以上 / $28 以上 / 不到 $20 | +6 / +3 / −4 |
 | Posted today, one point less every two days<br>今天发布，之后每两天少 1 分 | +6 to 0 |

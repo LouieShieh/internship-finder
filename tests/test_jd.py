@@ -91,6 +91,16 @@ class ScanTest(unittest.TestCase):
         self.assertNotIn(jd.EXPORT, jd.HARD)
         self.assertEqual(labels("Handle data in accordance with security and export-control requirements."), [])
 
+    def test_internships_longer_than_a_summer(self):
+        for text in ("This is a six-month, full-time paid internship.", "Preferred duration: at least 6 months.",
+                     "For this 11-month internship, we offer competitive pay.", "A 6-month Internship in Houston.",
+                     "Internship of fixed term of 11 months."):
+            self.assertIn(jd.LONG, labels(text), text)
+        for text in ("Summer internship (3–6 Months).", "Position type: term, less than 6 months.",
+                     "Within 12 months after the internship.", "A 12-week internship.",
+                     "Must graduate within 12 months of internship completion."):
+            self.assertNotIn(jd.LONG, labels(text), text)
+
     def test_seniors_in_other_words(self):
         for text in ("Enrolled full time as a rising undergraduate senior or a master's student.",
                      "Pursuing a BS, with one academic year or less remaining after the internship.",

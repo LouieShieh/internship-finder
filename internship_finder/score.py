@@ -172,6 +172,8 @@ def score(role, today, profile=None, posting=None, check=None):
                 add(-5, label)
             elif label == jd.SEASON:
                 add(-30, f"not summer: {words}")
+            elif label == jd.LONG and jd.SEASON not in check.labels:
+                add(-30, f"{label}: {words}")
         if check.takes_opt and jd.NO_SPONSOR not in check.labels:
             add(4, "takes CPT/OPT")
         if check.grad_mismatch:

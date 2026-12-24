@@ -16,7 +16,7 @@ VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance"
                                       "graduate students only")
 NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
                                                      "part-time/term-time", "season")
-GRADUATE_FIRST = "graduate students preferred"
+GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 
@@ -44,6 +44,7 @@ NEGATED = re.compile(r"\b(no|not|nor|never|unable|cannot|can't|won't|without|ine
 US = re.compile(r"\bU\.\s?S\.(?=\s+([a-z(]|Citizen|Clearance|Defense|Department|Export|Government|Permanent|Person|"
                 r"Security|Visa))")
 
+MANY = r"(6|7|8|9|10|11|12|six|seven|eight|nine|ten|eleven|twelve)"
 # (label, pattern, ignore). A match is skipped when `ignore` overlaps it: application-form questions and benefits
 # fine print mention the same words without stating a rule.
 CHECKS = [
@@ -94,7 +95,7 @@ CHECKS = [
         r"\b(junior|senior)s? (or|and|/) (junior|senior)s? (standing|status|year)|"
         r"\b(junior|senior) (standing|status)\b|"
         r"\b(rising|current) (college |undergrad\w* )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
-        r"\bideal for (a |college )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
+        r"\b(ideal for|open to) (a |college )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
         r"\b(one|1|two|2) (academic )?(year|semester)s? or less (remaining|left|until)|"
         r"\b(must|should) be (a )?(junior|senior)\b" + NOT_CLASS_YEAR + r"|"
         r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*|of)|"
@@ -107,6 +108,12 @@ CHECKS = [
         r")(?:[^.;:,]{0,25}\b(?:preferred|a plus)\b)?", re.I),
      # "Freshmen, sophomores, juniors or seniors" is open to everyone.
      re.compile(r"(freshm[ae]n|first[- ]year|sophomores?)\s*(,|or|and|/|through|to|-)[^.;]{0,40}", re.I)),
+    # "6-month internship", "Duration: at least six months"; not "3-6 months", which a summer can satisfy
+    (LONG, re.compile(
+        r"(?<![-–~])(?<![-–~] )\b" + MANY + r"[- ]months?,? (full[- ]time,? )?(paid )?(internship|co-?op\b|placement)|"
+        r"\b(duration|length|internship|join us|commitment)\b[^.;]{0,40}?(?<!less than )(?<![-–~])(?<![-–~] )\b" + MANY
+        + r"[- ]months?\b(?! (of|until|after|before|prior|from|following))", re.I),
+     re.compile(r"\b(within|graduat\w*|completed|experience)\b[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.
     (PART_TIME, re.compile(
         r"part[- ]time|year[- ]round|during the (academic|school) year|\b[12]\d\s*hours (per|a|each) week",
