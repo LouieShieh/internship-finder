@@ -154,7 +154,8 @@ The file is opened read-only and never modified.
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
 | `company`, `title`, `locations`, `posted`, `salary` | From the lists. `posted` is the earliest date among the rows kept<br>来自列表。`posted` 取留下的几条记录里最早的日期 |
-| `first_listed` | Filled in when a list showed the same posting even earlier: it has been open for a while, or was opened again<br>同一个岗位更早就在列表里出现过时才有值：说明它已经开放很久，或者是重新开放的 |
+| `first_listed` | Filled in when a list or the employer showed the same posting even earlier: it has been open for a while, or was opened again<br>同一个岗位更早就在列表里出现过，或者公司更早就发布了，才有值：说明它已经开放很久，或者是重新开放的 |
+| `closes` | Last day to apply, if the job site or the posting gives one. No date doesn't mean no deadline<br>申请截止日，招聘网站或正文写了才有。空着不代表没有截止日 |
 | `h1b_approvals` | H-1B petitions USCIS approved for this employer in the loaded years. Blank means no name match, not zero<br>已加载年份里 USCIS 为这家雇主批准的 H-1B 数量。空白表示名字没匹配上，不等于零 |
 | `h1b_employer` | The legal name that matched, so you can check it ("+N more" when several entities were summed)<br>匹配到的法定公司名，方便核对（多个实体加总时显示 "+N more"） |
 | `list_sponsorship` | `offers` if a list marks the role as offering sponsorship<br>列表标了"提供担保"的显示 `offers` |
@@ -254,6 +255,7 @@ The score is a plain sum, and the `why` column lists its parts. The main ones:
 | Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
 | Says it takes students on CPT/OPT<br>写明接受 CPT/OPT | +4 |
 | May be export-controlled<br>可能涉及出口管制 | −10 |
+| Applications close within ten days / closed already<br>十天内截止 / 已经过了截止日 | +3 / −50 |
 | Each earlier application there, unless you raised that company's limit<br>之前每投过这家公司一次（调高了这家的上限就不扣） | −3 (up to −9) |
 | Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −8 to −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |

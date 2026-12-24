@@ -14,6 +14,9 @@ from internship_finder.sources import Listing
 BOARD = "https://boards.greenhouse.io/acme/jobs/"
 
 
+SOON = date.today() + timedelta(days=5)
+
+
 def listing(company, title, number, places=("NYC",), **fields):
     yesterday = date.today() - timedelta(days=1)
     return Listing(company, title, list(places), BOARD + str(number), yesterday, "Simplify", **fields)
@@ -32,7 +35,8 @@ class RunTest(unittest.TestCase):
     ]
     POSTINGS = {
         BOARD + "1": Posting(OK, "You will write Scala. You must not require sponsorship now or in the future."),
-        BOARD + "2": Posting(OK, "You will write Python and React."),
+        BOARD + "2": Posting(OK, "You will write Python and React. First published: 2026-01-05. "
+                                 f"Application deadline: {SOON.isoformat()}."),
         BOARD + "6": Posting(BLOCKED),
     }
 
@@ -67,6 +71,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(self.asked), 3)
         self.assertIn("no visa holders", tables["shortlist"][-1]["jd_check"])
         self.assertIn("skills 2/2: python, react", tables["shortlist"][0]["why"])
+        self.assertEqual(tables["shortlist"][0]["first_listed"], "2026-01-05")
         self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 refused with a browser check", printed)
 
     def test_everything_left_out_is_written_down(self):

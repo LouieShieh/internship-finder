@@ -62,6 +62,13 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(points(role(first_listed=date(2026, 9, 1))), points(role()) - 6)
         self.assertEqual(points(role(first_listed=TODAY)), points(role()))
 
+    def test_deadlines(self):
+        later, soon, over = (points(role(closes=day)) for day in (
+            date(2027, 2, 1), date(2026, 12, 28), date(2026, 12, 20)))
+        self.assertEqual(later, points(role()))
+        self.assertGreater(soon, later)
+        self.assertLess(over, later - 40)
+
     def test_restrictions_cost_more_the_harder_they_are(self):
         clean = points(role(), STACK)
         bare = points(role(), STACK + "Visa sponsorship is not available.")

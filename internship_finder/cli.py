@@ -19,7 +19,7 @@ from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
-COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "first_listed", "salary",
+COLUMNS = ["score", "why", "underclass", "company", "title", "locations", "posted", "first_listed", "closes", "salary",
            "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
@@ -107,6 +107,7 @@ def shortlist_row(role):
         "locations": "; ".join(sorted(role.locations))[:80],
         "posted": role.posted.isoformat() if role.posted else "",
         "first_listed": role.first_listed.isoformat() if older(role) else "",
+        "closes": role.closes.isoformat() if role.closes else "",
         "salary": role.salary,
         "h1b_approvals": "" if role.h1b is None else role.h1b,
         "h1b_employer": role.h1b_employer,
@@ -151,6 +152,9 @@ def score_roles(roles, today, profile, postings=None, checks=None):
     for role in roles:
         posting, check = (postings or {}).get(role.url), (checks or {}).get(role.url)
         role.jd = check.summary() if check else ""
+        if check:
+            role.closes = check.closes
+            role.first_listed = min(filter(None, (role.first_listed, check.published)), default=None)
         role.score, parts = score.score(role, today, profile, posting, check)
         role.why = score.explain(parts)
     return score.rank(roles, postings)
@@ -245,6 +249,13 @@ def main(argv=None):
         star = "★" if role.underclass else " "
         posted = role.posted.isoformat()[5:] if role.posted else "     "
         print(f"{role.score:4} {star} {posted} | {role.company[:22]:22} | {role.title[:56]:56} | {role.why}")
+    closing = sorted((role for role in shortlist[: 5 * settings.console_rows]
+                      if role.closes and 0 <= (role.closes - today).days <= 14), key=lambda role: role.closes)[:10]
+    if closing:
+        print("closing within two weeks:")
+        for role in closing:
+            print(f"{role.score:4}   {role.closes.isoformat()[5:]} | {role.company[:22]:22} | {role.title[:56]:56} | "
+                  f"{role.url}")
     unread = [role for role in shortlist[settings.console_rows:] if postings.get(role.url)
               and postings[role.url].status in (BLOCKED, SKIPPED, UNREADABLE)][:8]
     if unread:

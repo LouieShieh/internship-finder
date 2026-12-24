@@ -20,7 +20,8 @@ class Role:
     locations: set = field(default_factory=set)
     urls: set = field(default_factory=set)
     posted: date | None = None
-    first_listed: date | None = None  # when any list first showed this posting, if that was before `posted`
+    first_listed: date | None = None  # the first day any list showed this posting, or its employer published it
+    closes: date | None = None         # the last day to apply, if the posting gives one
     sources: set = field(default_factory=set)
     sponsorship: set = field(default_factory=set)
     salary: str = ""

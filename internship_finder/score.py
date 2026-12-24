@@ -205,6 +205,10 @@ def score(role, today, profile=None, posting=None, check=None):
     dates = [day for day in (role.posted, role.first_listed) if day]
     if dates:
         add(max(0, 6 - (today - min(dates)).days // 2), "new")
+    if role.closes:
+        left = (role.closes - today).days
+        add(-50 if left < 0 else 3 if left <= 10 else 0,
+            f"closed on {role.closes}" if left < 0 else f"closes in {left} days")
     if not role.applied_at_company:
         add(4, "new company")
     elif not role.limit_raised:
