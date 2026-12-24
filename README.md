@@ -12,15 +12,15 @@ Python 3.11+, standard library only, no API keys.
 
 ```text
 $ python3 -m internship_finder
-lists: Simplify 3209, vansh 2549, Speedy 658, Automated 1092
-kept 917 rows -> 572 distinct roles -> 572 on the shortlist
-  dropped  6094: posted more than 14 days ago
-  dropped   188: not in the US
-  dropped    53: list says citizens only
-  dropped    50: title: business role
+lists: Simplify 3206, vansh 2550, Speedy 658, Automated 1092, Boardsweep 3131, DreamWork 1806
+kept 1900 rows -> 953 distinct roles
+  dropped 10872: posted more than 14 days ago
+  dropped   228: not in the US
+  dropped   154: title: no technical word in the title
+  dropped   151: title: business role
   ...
-H-1B data: USCIS H-1B approvals FY2022-FY2023 (65725 employers)
-job descriptions: 363 of 570 read, 12 gone, 155 on sites that only answer a browser, 40 unreadable
+H-1B data: USCIS H-1B approvals FY2022-FY2023 (66432 employers)
+job descriptions: 474 of 824 read, 45 gone, 34 refused with a browser check, 181 unreadable, 90 left for the next run
 saved: output/shortlist_2026-12-23.csv
 saved: output/dropped_2026-12-23.csv (what was left out, and why)
   80 ★ 12-18 | Amazon                 | Junior Software Development Engineer Intern - Jr. Develo | +30 software job; +20 program for first/second-years; +11 skills 2/3: java, python; ...

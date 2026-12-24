@@ -176,7 +176,7 @@ PUBLISHED = re.compile(r"First published: (20\d\d-\d\d-\d\d)\.")
 DEADLINE = re.compile(
     r"\b(deadline|appl(y|ications?) (by|before|due)|applications? (will )?(be )?(close[sd]?|accepted (until|through))|"
     r"(posting|post|position|requisition|job) (is |will )?(be )?(scheduled to )?(close|end|expire)s?|"
-    r"(posting|anticipated) end date)\b[^.;]{0,60}?"
+    r"(posting|anticipated) end date|accepting applications[^.;]{0,30} (until|through))\b[^.;]{0,60}?"
     r"(?:(?P<iso>20\d\d-\d\d-\d\d)|(?P<m>\d{1,2})/(?P<d>\d{1,2})/(?P<y>\d{4}|\d\d)\b|"
     r"\b(?P<month>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (?P<day>\d{1,2})(?:st|nd|rd|th)?\b"
     r"(?:,? (?P<year>20\d\d))?)", re.I)

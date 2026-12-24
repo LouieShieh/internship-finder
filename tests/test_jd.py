@@ -194,6 +194,7 @@ class DeadlineTest(unittest.TestCase):
                           ("Please submit your application by December 30th, 2026.", "2026-12-30"),
                           ("Applications will be accepted through the end of the day on January 15, 2027.", "2027-01-15"),
                           ("This job post is scheduled to close on January 18th, 2027.", "2027-01-18"),
+                          ("We are accepting applications for this position until 2/19/2027", "2027-02-19"),
                           ("Posting End Date: 1/2/27", "2027-01-02")):
             self.assertEqual(self.closes(text), day, text)
 
