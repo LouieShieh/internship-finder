@@ -13,8 +13,10 @@ from .readers import BLOCKED, CLOSED, OK, UNREADABLE
 # Labels. The first group rules a role out for most F-1 undergraduates; the second makes it less likely.
 VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance", "U.S. person/export control",
                                       "graduate students only")
-NO_SPONSOR, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "class year", "part-time/term-time", "season")
+NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
+                                                     "part-time/term-time", "season")
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
+IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
@@ -66,7 +68,13 @@ CHECKS = [
         r"(active|obtain|eligible for|eligibility for)[^.]{0,30}(security )?clearance\b(?! sale)|"
         r"(secret|top secret|ts/sci|public trust|security) clearance (is )?(required|eligib)",
         re.I), None),
-    (US_PERSON, re.compile(r"\bu\.?s\.? persons?\b|\bitar\b|export licen[cs]e", re.I), None),
+    (US_PERSON, re.compile(
+        r"\bu\.?s\.? persons?\b|\bitar\b|export licen[cs]e|controlled for export|"
+        r"\bnot consider a foreign national|export[- ]controlled[^.;]{0,60}without restriction", re.I), None),
+    # "...may involve technology subject to export controls": it depends on the team and on your nationality.
+    (EXPORT, re.compile(
+        r"(subject to|access(es)?( to)?)\b[^.;]{0,60}export[- ]control|"
+        r"export control[^.;]{0,120}\b(applicants?|candidates?|hiring)\b", re.I), None),
     (CLASS_YEAR, re.compile(
         r"\b(junior|senior)s? (or|and|/) (junior|senior)s? (standing|status|year)|"
         r"\b(junior|senior) (standing|status)\b|"
@@ -187,7 +195,7 @@ def scan(text, window=None, year=None):
     result = JDCheck()
     for label, pattern, ignore in CHECKS:
         words = _first_match(pattern, ignore, text)
-        if words and not (label == NO_SPONSOR and VISA in result.labels):  # one visa flag is enough
+        if words and not result.labels & IMPLIED_BY.get(label, set()):
             result.flags.append((label, words))
     if not result.labels & HARD:
         result.takes_opt = _first_match(TAKES_OPT, NEGATED, text) or _first_match(BUT_OPT, None, text) or ""

@@ -174,6 +174,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `no sponsorship` | "unable to sponsor", "visa sponsorship is not available". Weaker than the row above: an internship on CPT needs no sponsorship, so ask. If the posting also says it takes students on CPT/OPT, the report says so<br>不担保。比上一行弱：用 CPT 实习不需要担保，可以问一下。如果正文同时写了接受 CPT/OPT，报告里会注明 |
 | `citizenship/clearance` | "must be a U.S. citizen", "ability to obtain a security clearance"<br>公民身份 / 安全许可：必须是美国公民、能拿到安全许可 |
 | `U.S. person/export control` | "U.S. person", ITAR, export licenses. These matter for some nationalities, so read the wording<br>U.S. Person / 出口管制：U.S. person、ITAR、出口许可。对部分国籍有影响，要读原文 |
+| `may be export-controlled` | "positions may involve technology subject to export controls". Weaker than the row above: it depends on the team and on your nationality<br>可能涉及出口管制。比上一行弱：要看具体团队和你的国籍 |
 | `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
 | `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |

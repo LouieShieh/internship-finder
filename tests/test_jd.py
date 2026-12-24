@@ -73,7 +73,13 @@ class ScanTest(unittest.TestCase):
     def test_citizenship_and_export_control(self):
         self.assertEqual(labels("Must be a U.S. citizen."), ["citizenship/clearance"])
         self.assertEqual(labels("Ability to obtain a security clearance."), ["citizenship/clearance"])
-        self.assertEqual(labels("This role requires access to ITAR-controlled data."), ["U.S. person/export control"])
+        for text in ("This role requires access to ITAR-controlled data.",
+                     "Our technology is controlled for export by various agencies of the U.S. Government.",
+                     "You must be eligible to work with export-controlled products and data without restriction."):
+            self.assertEqual(labels(text), [jd.US_PERSON], text)
+        self.assertEqual(labels("Positions may involve access to technology subject to export controls."), [jd.EXPORT])
+        self.assertNotIn(jd.EXPORT, jd.HARD)
+        self.assertEqual(labels("Handle data in accordance with security and export-control requirements."), [])
 
     def test_class_year(self):
         self.assertEqual(labels("Open to rising seniors only."), ["class year"])

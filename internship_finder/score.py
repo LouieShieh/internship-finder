@@ -153,6 +153,8 @@ def score(role, today, profile=None, posting=None, check=None):
                 add(-45, label)
             elif label == jd.NO_SPONSOR:
                 add(-3 if check.takes_opt else -12, label + (", but takes CPT/OPT" if check.takes_opt else ""))
+            elif label == jd.EXPORT:
+                add(-10, label)
             elif label == jd.CLASS_YEAR:
                 add(-15 if SENIOR_ONLY.search(words) and not JUNIOR.search(words) else -3, f"class year: {words}")
             elif label == jd.PART_TIME:
