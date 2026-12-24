@@ -64,8 +64,8 @@ class RealPackageTest(unittest.TestCase):
 
     def reader(self, **variables):
         """A reader that sees only these variables, and no sign-in that this computer may have."""
-        clean = {key: value for key, value in os.environ.items() if not key.startswith("ANTHROPIC_")}
-        clean |= {"HOME": str(self.folder), "USERPROFILE": str(self.folder), "ANTHROPIC_CONFIG_DIR": str(self.folder),
+        clean = {key: value for key, value in os.environ.items() if not key.startswith(("ANTHROPIC_", "XDG_"))}
+        clean |= {"HOME": str(self.folder), "USERPROFILE": str(self.folder), "APPDATA": str(self.folder),
                   "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{self.server.server_port}", **variables}
         with mock.patch.dict(os.environ, clean, clear=True):
             return claude.Reader(Settings(cache_dir=self.folder / "cache"))
