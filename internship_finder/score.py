@@ -119,8 +119,8 @@ class Profile:
                                                        .replace("\\-", "-")), re.I) for role in self.roles]
 
 
-def score(role, today, profile=None, posting=None, check=None):
-    """Return (points, reasons). Pure function of the role, its posting text and your profile."""
+def score(role, today, profile=None, posting=None, check=None, reading=None):
+    """Return (points, reasons). Pure function of the role, its posting text, your profile and the AI's reading."""
     parts = []
     add = lambda points, why: parts.append((points, why)) if points else None  # noqa: E731
     text = posting.text if posting and check and check.readable else ""
@@ -137,7 +137,7 @@ def score(role, today, profile=None, posting=None, check=None):
         add(-6, "hardware side")
     if role.underclass:
         add(20, "program for first/second-years")
-    elif YOUNG.search(text) and jd.CLASS_YEAR not in check.labels:  # not "completed your sophomore year"
+    elif YOUNG.search(text) and not check.labels & {jd.CLASS_YEAR, jd.NOT_YOUR_YEAR}:  # "completed your sophomore year"
         add(8, "open to first/second-years")
     if profile:
         wanted = next((name for name, p in zip(profile.roles, profile.role_patterns) if p.search(role.title)), None)
@@ -152,6 +152,8 @@ def score(role, today, profile=None, posting=None, check=None):
                 + (", ".join(sorted(have)[:6]) or "none"))
         elif profile.skills:
             add(11, "skills not known")
+    if reading:  # 5 is neutral, so a posting the AI hasn't read is treated as average
+        add(4 * (reading.fit - 5), f"AI: fit {reading.fit}/10")
 
     # Whether you can take it
     if check:
@@ -167,6 +169,10 @@ def score(role, today, profile=None, posting=None, check=None):
             elif label == jd.CLASS_YEAR:
                 must = SENIOR_ONLY.search(words) and not JUNIOR.search(words) and not PREFERENCE.search(words)
                 add(-15 if must else -3, f"class year: {words}")
+            elif label == jd.NOT_YOUR_YEAR:
+                add(-15, label)
+            elif label == jd.NOT_OPEN:
+                add(-50, label)
             elif label == jd.GRADUATE_FIRST:
                 add(-10, label)
             elif label == jd.PART_TIME:
@@ -189,7 +195,7 @@ def score(role, today, profile=None, posting=None, check=None):
         add(points // 2 if clean else points, f"{refused} of {total} postings there are closed to F-1")
     if GOVERNMENT_NAME.search(role.company) or GOVERNMENT_WORK.search(f"{role.title} {text}"):
         add(-15, "defense/government work")
-    if UNPAID.search(text):
+    if UNPAID.search(text) or (check and jd.NO_PAY in check.labels):
         add(-20, "unpaid")
     if "offers" in role.sponsorship:
         add(5, "list says it sponsors")

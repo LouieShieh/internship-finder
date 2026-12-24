@@ -2,6 +2,7 @@ import unittest
 from datetime import date
 
 from internship_finder import jd
+from internship_finder.ai import RULES, Reading
 from internship_finder.filters import LIKELY, POSSIBLE, STRONG
 from internship_finder.pipeline import Role
 from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
@@ -37,6 +38,31 @@ class SkillTest(unittest.TestCase):
 
     def test_skills_outside_the_vocabulary(self):
         self.assertEqual(skills_in("We use Zig.", extra={"zig"}), {"zig"})
+
+
+class ReadingTest(unittest.TestCase):
+    """The points that the AI reading adds."""
+
+    def with_ai(self, fit, *rules, text=STACK):
+        posting, reading = Posting(OK, text), Reading(fit, rules=list(rules))
+        check = jd.with_reading(jd.check(posting, WINDOW, 2027), reading)
+        return score(role(), TODAY, PROFILE, posting, check, reading)
+
+    def test_fit_moves_a_role_up_or_down(self):
+        plain = points(role(), STACK)
+        self.assertEqual([self.with_ai(fit)[0] - plain for fit in (0, 5, 8, 10)], [-20, 0, 12, 20])
+        self.assertIn("+12 AI: fit 8/10", explain(self.with_ai(8)[1]))
+
+    def test_rules_cost_what_the_same_rule_costs_elsewhere(self):
+        plain = self.with_ai(5)[0]
+        for label, cost in ((jd.VISA, 45), (jd.CITIZEN, 45), (jd.GRADUATE, 45), (jd.NO_SPONSOR, 12), (jd.EXPORT, 10),
+                            (jd.GRADUATE_FIRST, 10), (jd.NOT_YOUR_YEAR, 15), (jd.GRADUATION, 25), (jd.SEASON, 30),
+                            (jd.LONG, 30), (jd.PART_TIME, 5), (jd.NO_PAY, 20), (jd.NOT_OPEN, 50)):
+            self.assertEqual(plain - self.with_ai(5, (label, "quote"))[0], cost, label)
+
+    def test_every_rule_has_a_price(self):
+        for name, rule in RULES.items():
+            self.assertLess(self.with_ai(5, (rule.label, "quote"))[0], self.with_ai(5)[0], name)
 
 
 class PayTest(unittest.TestCase):
