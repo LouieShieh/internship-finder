@@ -106,6 +106,9 @@ class ScoreTest(unittest.TestCase):
     def test_programs_for_first_and_second_years(self):
         self.assertEqual(points(role(underclass=True)) - points(role()), 20)
         self.assertGreater(points(role(), STACK + "Open to freshmen and sophomores."), points(role(), STACK))
+        self.assertGreater(points(role(), STACK + "At least one (1) year of undergraduate education."),
+                           points(role(), STACK))
+        self.assertEqual(points(role(), STACK + "At least one year of law school."), points(role(), STACK))
         self.assertLess(points(role(), STACK + "Completion of at least sophomore year."), points(role(), STACK))
 
     def test_companies_that_usually_refuse_visa_holders(self):

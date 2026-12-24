@@ -44,7 +44,10 @@ NOT_CODING = {"r", "c", "tableau", "power bi", "matlab", "verilog", "plc", "cad"
               "git", "llm apis", "azure"}
 
 YOUNG = re.compile(r"\bfreshm[ae]n\b|\bsophomores?\b|first[- ]year (student|undergrad)|all (class years|undergraduates?|"
-                   r"class levels)|any (class year|year of study)|(1st|first) (or|and) (2nd|second)[- ]year", re.I)
+                   r"class levels)|any (class year|year of study)|(1st|first) (or|and) (2nd|second)[- ]year|"
+                   # "at least one year of college": met by the summer after the first year
+                   r"\b(one|1)( \(1\))? (full )?(academic )?year of (completed |academic )?(undergrad|college|university)",
+                   re.I)
 UNPAID = re.compile(r"\bunpaid\b(?! (leave|time|meal|lunch|break|holiday))|for (academic|course) credit only", re.I)
 # Contractors often ask for citizenship only on the application form, even when the posting says nothing.
 GOVERNMENT_NAME = re.compile(
@@ -134,7 +137,7 @@ def score(role, today, profile=None, posting=None, check=None):
     if role.underclass:
         add(20, "program for first/second-years")
     elif YOUNG.search(text) and jd.CLASS_YEAR not in check.labels:  # not "completed your sophomore year"
-        add(8, "mentions freshmen/sophomores")
+        add(8, "open to first/second-years")
     if profile:
         wanted = next((name for name, p in zip(profile.roles, profile.role_patterns) if p.search(role.title)), None)
         if wanted:

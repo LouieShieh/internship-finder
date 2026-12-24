@@ -97,7 +97,10 @@ CHECKS = [
         r"\b(third|fourth|final|penultimate)[- ]year (student|undergrad\w*|of)|"
         r"(entering|going into) (their|your|the) (junior|senior|third|fourth|final) year|"
         r"complet\w+ (of )?(at least |a minimum of |their |your |the )*(sophomore|junior|second|third|two|three|2|3)"
-        r"( \(\d\))? (full )?(academic )?years?\b(?! of (professional|work|experience|relevant))"
+        r"( \(\d\))? (full )?(academic )?years?\b(?! of (professional|work|experience|relevant))|"
+        r"\b(two|three|2|3)\+?( \(\d\))? (full )?(academic )?years?( or more)? (completed in pursuit|of "
+        r"((completed|relevant|qualified|undergraduate|college|university)([- ]level)? ){1,3}"
+        r"(coursework|education|study|studies))"
         r")(?:[^.;:,]{0,25}\b(?:preferred|a plus)\b)?", re.I),
      # "Freshmen, sophomores, juniors or seniors" is open to everyone.
      re.compile(r"(freshm[ae]n|first[- ]year|sophomores?)\s*(,|or|and|/|through|to|-)[^.;]{0,40}", re.I)),

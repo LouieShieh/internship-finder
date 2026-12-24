@@ -91,6 +91,16 @@ class ScanTest(unittest.TestCase):
         self.assertNotIn(jd.EXPORT, jd.HARD)
         self.assertEqual(labels("Handle data in accordance with security and export-control requirements."), [])
 
+    def test_years_of_study_already_completed(self):
+        for text in ("Minimum of 2 years of completed undergraduate coursework required.",
+                     "At least 2+ years of college education.",
+                     "Candidates have completed at least two (2) years of university-level coursework.",
+                     "Requires at least 2 years completed in pursuit of a BS in Computer Science."):
+            self.assertIn(jd.CLASS_YEAR, labels(text), text)
+        for text in ("At least one year of undergraduate coursework.", "2 years of relevant experience.",
+                     "At least 2 full semesters of school remaining."):
+            self.assertNotIn(jd.CLASS_YEAR, labels(text), text)
+
     def test_class_year(self):
         self.assertEqual(labels("Open to rising seniors only."), ["class year"])
         self.assertEqual(labels("Must have junior or senior standing."), ["class year"])
