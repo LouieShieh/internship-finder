@@ -71,6 +71,8 @@ class FilterTest(unittest.TestCase):
             self.assertEqual(grade_title(title)[0], STRONG, title)
 
     def test_underclass_programs(self):
+        self.assertTrue(is_underclass_program("Discovery Day Program"))
+        self.assertFalse(is_underclass_program("Machine Learning Scientist Intern - AI for Drug Discovery"))
         self.assertTrue(is_underclass_program("STEP Intern 2027"))
         self.assertTrue(is_underclass_program("Explore Program - Freshman/Sophomore"))
         self.assertFalse(is_underclass_program("Software Engineer Intern"))

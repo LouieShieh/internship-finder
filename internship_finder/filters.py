@@ -105,7 +105,8 @@ STRONG, LIKELY, POSSIBLE, NO = 3, 2, 1, 0
 SOFTWARE_CATEGORIES = re.compile(r"software|security", re.I)
 
 UNDERCLASS = re.compile(
-    r"explore|first play|ignite|discovery|freshm|sophomore|first.year|1st.year|underclass|\bstep\b|exploratory|"
+    r"explore|first play|ignite|(?<!drug )(?<!business )(?<!e-)discovery|"
+    r"freshm|sophomore|first.year|1st.year|underclass|\bstep\b|exploratory|"
     r"early insight|insight program|launch program|emerging talent|\bjunior developer program|\bjr\.? developer program",
     re.I,
 )
