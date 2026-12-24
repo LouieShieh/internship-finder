@@ -25,16 +25,43 @@ from .net import fetch_bytes
 ARCHIVE_URL = "https://www.uscis.gov/sites/default/files/document/data/h1b_datahubexport-{year}.csv"
 LEGAL_SUFFIX = {"inc", "incorporated", "llc", "llp", "lp", "ltd", "limited", "corp", "corporation", "co", "company",
                 "plc", "pc", "pllc", "na", "us", "usa", "and"}
-# List names whose legal name doesn't start with them.
-ALIASES = {"ibm": "international business machines", "meta": "meta platforms", "aws": "amazon web services",
-           "jpmorgan": "jpmorgan chase", "jp morgan": "jpmorgan chase", "jpmorgan chase": "jpmorgan chase",
-           "google deepmind": "google", "deepmind": "google"}
+# Names people use whose legal name doesn't start with them -> how the legal names start. "=" means exactly that name.
+ALIASES = {
+    # Abbreviations
+    "adi": ["analog devices"], "amd": ["advanced micro devices"], "aws": ["amazon web services"],
+    "bcg": ["boston consulting group"], "bny": ["bank of new york mellon", "bny mellon"], "bofa": ["bank of america", "bofa"],
+    "cme group": ["chicago mercantile exchange"], "ctc": ["ctc trading group"],
+    "dtcc": ["depository trust clearing", "depository trust and clearing"], "epri": ["electric power research institute"],
+    "ey": ["ernst young", "ernst and young"], "finra": ["financial industry regulatory authority"],
+    "gdit": ["general dynamics information technology", "general dynamics info tech"], "gm": ["general motors"],
+    "hp": ["=hp"], "hpe": ["hewlett packard enterprise"], "hrt": ["hudson river trading"],
+    "ibm": ["ibm", "international business machines"], "ice": ["intercontinental exchange", "ice mortgage", "ice data", "ice clear"],
+    "imc": ["imc americas", "imc markets"], "imc trading": ["imc americas", "imc markets"],
+    "lseg": ["london stock exchange", "refinitiv"], "p and g": ["procter and gamble"], "pg": ["procter and gamble"],
+    "pwc": ["pwc", "pricewaterhousecoopers"], "rbc": ["rbc capital markets", "royal bank of canada"],
+    "rtx": ["raytheon"], "sig": ["susquehanna"], "td": ["td bank", "td securities"], "ti": ["texas instruments"],
+    "ubs": ["ubs"], "ups": ["united parcel service", "ups worldwide", "ups supply chain"],
+    # Brands, and companies that were renamed or file under a subsidiary
+    "alphabet": ["google"], "amtrak": ["national railroad passenger"], "b braun group": ["b braun medical"],
+    "baxter international": ["baxter healthcare"], "bosch home comfort": ["bosch thermotechnology"],
+    "citi": ["citibank", "citigroup", "citicorp"], "cvs health": ["cvs", "caremark", "aetna"],
+    "deepmind": ["google"], "freddie mac": ["federal home loan mortgage"], "google deepmind": ["google"],
+    "jp morgan": ["jpmorgan chase"], "jpmorgan": ["jpmorgan chase"], "jump trading": ["jump operations"],
+    "lucid motors": ["=lucid", "lucid group"], "meta": ["meta platforms", "facebook"], "pnc": ["pnc"],
+    "rocket companies": ["rocket central", "rocket mortgage", "rocket homes"],
+    "samsung ai research center": ["samsung research america"], "veradigm": ["allscripts"],
+    "walmart": ["wal mart", "walmart"], "walmart global tech": ["wal mart", "walmart"],
+    "warner bros discovery": ["discovery communications", "warnermedia", "warner bros"],
+    "woven by toyota": ["woven planet"], "youtube": ["google"],
+}
+DBA = re.compile(r"\bd[\s./]?b[\s./]?a\b\.?", re.I)  # "X DBA Y", "X D/B/A Y"
 MIN_PREFIX_LENGTH = 4  # shorter names ("EY", "CAI") only match exactly
 
 
 def normalize(name):
     """'AMAZON.COM SERVICES, L.L.C.' -> 'amazon com services'; 'The Goldman Sachs & Co. LLC' -> 'goldman sachs'."""
     name = re.sub(r"\(.*?\)", " ", (name or "").lower()).replace("&", " and ")
+    name = re.sub(r"['’]", "", name)  # "Moody's" is filed as "MOODYS"
     name = re.sub(r"[^a-z0-9]+", " ", name)
     # Join spelled-out abbreviations: "l l c" -> "llc", "u s" -> "us".
     name = re.sub(r"\b([a-z])\s(?=[a-z]\b)", r"\1", name)
@@ -82,7 +109,7 @@ class H1BIndex:
         self.by_first_word = defaultdict(set)
         self.years = set()
         for fiscal_year, employer, count in rows:
-            names = [employer] + re.split(r"\bd\s?b\s?a\b", employer, flags=re.I)[1:]  # "X DBA Y" counts for both
+            names = [employer] + re.split(DBA, employer)[1:]  # "X DBA Y" counts for both
             for raw in names:
                 key = normalize(raw)
                 if not key:
@@ -102,22 +129,23 @@ class H1BIndex:
         low, high = min(self.years), max(self.years)
         return f"USCIS H-1B approvals FY{low}" + (f"-FY{high}" if high != low else "")
 
+    def _names(self, start):
+        """Employers called exactly this ("=hp"), or whose name starts with these words."""
+        exact, start = start.startswith("="), start.lstrip("=")
+        return [name for name in self.by_first_word.get(start.split()[0], ())
+                if name == start or (not exact and name.startswith(start + " "))]
+
     def lookup(self, company):
         """Return (approvals, matched legal name, number of legal names summed), or None if no match.
 
-        Exact normalized name first; otherwise every employer whose name starts with the company's full name
-        on a word boundary ("amazon" -> "amazon com services", "amazon web services", ...).
+        Counts every employer whose name starts with the company's full name on a word boundary ("amazon" ->
+        "amazon com services", "amazon web services", ...). Names shorter than four letters must match exactly.
         """
         key = normalize(company)
-        key = ALIASES.get(key, key)
         if not key:
             return None
-        if key in self.approvals and len(key) < MIN_PREFIX_LENGTH:
-            return self.approvals[key], self.display[key], 1
-        if len(key) < MIN_PREFIX_LENGTH:
-            return None
-        matches = [name for name in self.by_first_word.get(key.split()[0], ())
-                   if name == key or name.startswith(key + " ")]
+        starts = ALIASES.get(key) or [key if len(key) >= MIN_PREFIX_LENGTH else "=" + key]
+        matches = {name for start in starts for name in self._names(start)}
         if not matches:
             return None
         top = max(matches, key=lambda name: self.approvals[name])

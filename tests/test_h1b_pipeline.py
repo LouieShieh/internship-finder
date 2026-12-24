@@ -18,6 +18,12 @@ ARCHIVE_CSV = (
     '2023,"BLOOMBERG L.P.",4,0,1,0,51\n'
     '2023,"EY LLP",9,0,0,0,54\n'
     '2023,"ACME HOLDINGS INC DBA ROCKET LABS",2,0,0,0,54\n'
+    '2023,"STRYDER CORP D/B/A HANDSHAKE",6,0,0,0,54\n'
+    '2023,"MOODYS ANALYTICS INC",8,0,0,0,54\n'
+    '2023,"LUCID USA INC",40,0,0,0,33\n'
+    '2023,"LUCID SOFTWARE INC",3,0,0,0,51\n'
+    '2023,"PRICEWATERHOUSECOOPERS LLP",50,0,0,0,54\n'
+    '2023,"PWC ADVISORY SERVICES LLC",60,0,0,0,54\n'
 ).encode()
 
 
@@ -40,7 +46,14 @@ class H1BTest(unittest.TestCase):
         self.assertEqual(self.index.lookup("EY")[0], 9)
         self.assertIsNone(self.index.lookup("E"))
         self.assertEqual(self.index.lookup("Rocket Labs")[0], 2)
+        self.assertEqual(self.index.lookup("Handshake")[0], 6)
         self.assertIsNone(self.index.lookup("Unknown Startup"))
+
+    def test_names_that_differ_from_the_legal_name(self):
+        self.assertEqual(self.index.lookup("Moody’s"), (8, "MOODYS ANALYTICS INC", 1))
+        self.assertEqual(self.index.lookup("PwC"), (110, "PWC ADVISORY SERVICES LLC", 2))
+        self.assertEqual(self.index.lookup("Lucid Motors"), (40, "LUCID USA INC", 1))  # not Lucid Software
+        self.assertEqual(self.index.lookup("Lucid Software"), (3, "LUCID SOFTWARE INC", 1))
 
     def test_years(self):
         self.assertEqual(self.index.describe(), "USCIS H-1B approvals FY2022-FY2023")
