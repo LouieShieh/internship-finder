@@ -54,6 +54,16 @@ class AboutTest(unittest.TestCase):
         self.assertFalse(ai.is_about("no_sponsorship", "Will you now or in the future require visa sponsorship?"))
         self.assertTrue(ai.is_about("citizens_only", "We hire without regard to race. U.S. citizenship is required."))
 
+    def test_sentences_that_only_share_a_word_with_the_rule(self):
+        for rule, wrong, right in (
+                ("no_sponsorship", "Company sponsored lunches with leadership", "We don’t offer visa sponsorship"),
+                ("no_sponsorship", "Visa sponsorship: we may but are not obligated to sponsor", "Visa sponsorship: no"),
+                ("unpaid", "This is a paid internship at $30 per hour", "Interns will not be paid for this work"),
+                ("closed", "Work in close collaboration with engineers", "This position has been filled"),
+                ("citizens_only", "International students are welcome", "U.S. nationals only")):
+            self.assertFalse(ai.is_about(rule, wrong), wrong)
+            self.assertTrue(ai.is_about(rule, right), right)
+
     def test_season(self):
         self.assertTrue(ai.is_about("not_summer", "The program runs from January to June"))
         self.assertFalse(ai.is_about("not_summer", "Internships in Summer or Fall 2027"))

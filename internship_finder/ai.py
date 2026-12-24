@@ -29,6 +29,7 @@ class Rule:
 
 _STATUS = (r"sponsor|visa|authori[sz]|permit|permanent|\bf-?1\b|\bopt\b|\bcpt\b|resident|citizen|immigra|eligib|"
            r"\bto work in\b")
+_NO = r"\b(no|not|nor|never|unable|cannot|without|unavailable|ineligible|declin\w+)\b|n't\b"
 _DEGREE = r"ph\.?\s?d|master|doctora|graduate|\bm\.?\s?s\.?c?\b|\bmba\b|degree|bachelor"
 _YEAR = r"senior|junior|sophomore|freshm|penultimate|final|year|graduat|class of|20\d\d|semester|credit"
 _MONTHS = (r"jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|"
@@ -37,13 +38,14 @@ _MONTHS = (r"jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|
 RULES = {
     "no_visa_holders": Rule(jd.VISA, "turns away people on a student visa: it needs permanent or unrestricted work "
                             "authorization, says no sponsorship now or in the future, or rejects F-1, CPT or OPT", _STATUS),
-    "citizens_only": Rule(jd.CITIZEN, "needs US citizenship, or a security clearance", r"citizen|clearance|national"),
+    "citizens_only": Rule(jd.CITIZEN, "needs US citizenship, or a security clearance", r"citizen|clearance|\bnationals?\b"),
     "us_persons_only": Rule(jd.US_PERSON, "takes only US persons (citizens, permanent residents, refugees, asylees), "
                             "usually because of export control law",
                             r"u\.?\s?s\.? person|united states person|export|controlled|\bitar\b|\bear\b|resident|"
                             r"refugee|asyl"),
     "no_sponsorship": Rule(jd.NO_SPONSOR, "says it doesn't sponsor visas and nothing more. A student on CPT may still "
-                           "be able to take the internship", r"sponsor|visa|immigra"),
+                           "be able to take the internship",
+                           rf"(?s)^(?=.*({_NO})).*(sponsor|visa|immigra)"),
     "export_review": Rule(jd.EXPORT, "says export control rules may apply, or that an export license may be needed",
                           r"export|\bitar\b|\bear\b|licen[sc]e"),
     "graduates_only": Rule(jd.GRADUATE, "takes only master's or PhD students, or people who already have a degree",
@@ -57,8 +59,11 @@ RULES = {
                                r"month|week|year|semester|co-?op|term|\b(" + _MONTHS + r")\b"),
     "school_year": Rule(jd.PART_TIME, "is part-time work or runs during the school year",
                         r"part[\s-]?time|semester|school|academic|term|hours|year"),
-    "unpaid": Rule(jd.NO_PAY, "pays nothing, or only course credit", r"unpaid|credit|volunteer|compensat|\bpa(y|id)\b"),
-    "closed": Rule(jd.NOT_OPEN, "is no longer taking applications", r"clos|no longer|filled|expired|not accept"),
+    "unpaid": Rule(jd.NO_PAY, "pays nothing, or only course credit",
+                   r"unpaid|volunteer|(course|academic|college|school) credit|credit only|"
+                   r"\b(no|not|without)\b[^.]{0,40}(pay|paid|compensat|stipend)"),
+    "closed": Rule(jd.NOT_OPEN, "is no longer taking applications",
+                   r"\bclosed\b|no longer|\bfilled\b|expired|not \w* ?accept"),
 }
 # Words that look like a rule and are none: an equal-opportunity statement, a question on the application form.
 NOT_A_RULE = re.compile(r"(?:" + jd.NOT_A_REFUSAL.pattern + r"|without regard to|regardless of|irrespective of|"
@@ -197,6 +202,7 @@ def is_quoted(quote, text):
 
 def is_about(name, quote):
     """Whether a sentence can be the source of a rule at all."""
+    quote = quote.translate(_SAME)
     rest = NOT_A_RULE.sub(" ", quote) if name in STATUS_RULES else quote
     if name == "not_summer":
         if re.search(r"\bsummer\b", quote, re.I):
