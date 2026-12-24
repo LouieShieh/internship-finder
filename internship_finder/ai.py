@@ -27,7 +27,8 @@ class Rule:
     about: str     # a pattern: a sentence without any of these words can't be about this rule
 
 
-_STATUS = r"sponsor|visa|authori[sz]|permit|permanent|\bf-?1\b|\bopt\b|\bcpt\b|resident|citizen|immigra"
+_STATUS = (r"sponsor|visa|authori[sz]|permit|permanent|\bf-?1\b|\bopt\b|\bcpt\b|resident|citizen|immigra|eligib|"
+           r"\bto work in\b")
 _DEGREE = r"ph\.?\s?d|master|doctora|graduate|\bm\.?\s?s\.?c?\b|\bmba\b|degree|bachelor"
 _YEAR = r"senior|junior|sophomore|freshm|penultimate|final|year|graduat|class of|20\d\d|semester|credit"
 _MONTHS = (r"jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|"
@@ -39,7 +40,8 @@ RULES = {
     "citizens_only": Rule(jd.CITIZEN, "needs US citizenship, or a security clearance", r"citizen|clearance|national"),
     "us_persons_only": Rule(jd.US_PERSON, "takes only US persons (citizens, permanent residents, refugees, asylees), "
                             "usually because of export control law",
-                            r"u\.?\s?s\.? person|united states person|export|\bitar\b|\bear\b|resident|refugee|asyl"),
+                            r"u\.?\s?s\.? person|united states person|export|controlled|\bitar\b|\bear\b|resident|"
+                            r"refugee|asyl"),
     "no_sponsorship": Rule(jd.NO_SPONSOR, "says it doesn't sponsor visas and nothing more. A student on CPT may still "
                            "be able to take the internship", r"sponsor|visa|immigra"),
     "export_review": Rule(jd.EXPORT, "says export control rules may apply, or that an export license may be needed",
@@ -169,8 +171,10 @@ _SAME = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-
 
 
 def _plain(text):
-    """Only letters, digits and the signs that carry meaning, so that spacing and quote marks don't matter."""
-    return " ".join(re.findall(r"[^\W_]+|[$%+#]", text.translate(_SAME).lower()))
+    """Only letters, digits and the signs that carry meaning, so that spacing and quote marks don't matter. "U.S.",
+    "Ph.D." and "F-1" become one word each, because a quote may write them as "US", "PhD" and "F1"."""
+    words = " ".join(re.findall(r"[^\W_]+|[$%+#]", text.translate(_SAME).lower()))
+    return re.sub(r"\b(u|f|ph|b|m) (s|1|d|a)\b", r"\1\2", words)
 
 
 def is_quoted(quote, text):

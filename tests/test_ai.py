@@ -21,6 +21,10 @@ class QuoteTest(unittest.TestCase):
         self.assertTrue(ai.is_quoted("you're a RISING  senior - graduating by June 2028", TEXT))
         self.assertTrue(ai.is_quoted('"must be authorized to work in the U.S."', TEXT))
 
+    def test_abbreviations(self):
+        self.assertTrue(ai.is_quoted("authorized to work in the US without", TEXT))
+        self.assertTrue(ai.is_quoted("PhD students on an F1 visa", "We take Ph.D. students on an F-1 visa."))
+
     def test_words_that_are_not_there(self):
         self.assertFalse(ai.is_quoted("must be a U.S. citizen", TEXT))
         self.assertFalse(ai.is_quoted("authorized to work in the U.S. now or in the future", TEXT))  # words left out
@@ -42,6 +46,8 @@ class AboutTest(unittest.TestCase):
     def test_a_sentence_about_something_else(self):
         self.assertFalse(ai.is_about("no_visa_holders", "You will build internal tools in Python and React"))
         self.assertTrue(ai.is_about("no_visa_holders", "authorized to work in the U.S. without sponsorship"))
+        self.assertTrue(ai.is_about("no_visa_holders", "must be eligible to work in the US indefinitely"))
+        self.assertTrue(ai.is_about("us_persons_only", "legally authorized to access such controlled technology"))
 
     def test_equal_opportunity_and_form_questions_are_not_rules(self):
         self.assertFalse(ai.is_about("citizens_only", "hire without regard to race, religion or citizenship status"))
