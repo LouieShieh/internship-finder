@@ -422,7 +422,8 @@ python3 -m unittest discover -s tests -v    # offline; about 200 tests / 离线�
 | `readers.py` | Read posting text from each job site, with a cache<br>从各个招聘系统读 JD 正文，带缓存 |
 | `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
 | `ai.py` | Decide what to ask the AI about a posting, and check its quotes<br>决定问 AI 什么，并核对它引用的原文 |
-| `claude.py` | Send postings to the Claude API: cost limit, saved answers, errors<br>把 JD 发给 Claude API：费用上限、结果保存、出错处理 |
+| `claude.py` | Have the AI read the postings: cost limit, saved answers, when to stop<br>让 AI 读 JD：费用上限、结果保存、什么时候停 |
+| `senders.py` | Send one request to Claude and report what came back<br>把一个请求发给 Claude，返回结果或错误 |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |

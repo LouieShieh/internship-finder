@@ -1,7 +1,6 @@
-"""Send postings to the Claude API and keep the answers. ai.py decides what to ask and what to believe.
+"""Have Claude read postings and keep the answers. ai.py decides what to ask and what to believe, senders.py sends it.
 
-This is the only part of the program that needs a package (`pip install anthropic`) and that costs money, so it is
-careful with both: the package is imported only when the AI reading is on, every answer is kept on disk and never paid
+This is the only part of the program that can cost money, so it is careful: every answer is kept on disk and never paid
 for twice, and no request is sent that could take a run over its limit. When anything goes wrong the roles keep the
 score they already have.
 """
@@ -15,52 +14,24 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import ai
+from .senders import API, PRICES, Unavailable
 
-# Dollars per million tokens: input, writing to the prompt cache, reading from it, output.
-# https://platform.claude.com/docs/en/about-claude/pricing (December 2026, prompts of up to 100,000 tokens)
-PRICES = {
-    "claude-haiku-5-5": (0.10, 0.125, 0.01, 0.50),
-    "claude-sonnet-5-6": (2.00, 2.50, 0.10, 10.00),
-    "claude-opus-5-6": (4.00, 5.00, 0.20, 20.00),
-}
 EFFORTS = ("low", "medium", "high")
 MAX_TOKENS = 6000          # room for thinking; an answer itself is a few hundred tokens
 USUAL_TOKENS = 900         # what an answer usually takes, for the estimate before a run
 CHARS_PER_TOKEN = 3.2      # English text, for the same estimate
-WORKERS = 8
 MINUTES = 10               # stop after this long; the next run goes on from there
 GIVE_UP_AFTER = 5          # failures in a row
-SIGN_IN = ("sign in with `ant auth login` or set ANTHROPIC_API_KEY "
-           "(https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)")
-
-
-class Unavailable(Exception):
-    """The API can't be used at all; the message says why and what to do."""
-
-
-def connect():
-    """Return (the anthropic package, a client). The package finds your sign-in or key by itself."""
-    try:
-        import anthropic
-    except ImportError:
-        raise Unavailable("the anthropic package is missing: pip install anthropic") from None
-    try:
-        client = anthropic.Anthropic(timeout=120)
-    except (anthropic.AnthropicError, TypeError, ValueError) as error:
-        raise Unavailable(f"{error}; {SIGN_IN}") from error
-    if not (client.api_key or client.auth_token or getattr(client, "credentials", None)):
-        raise Unavailable(f"you are not signed in to the Claude API; {SIGN_IN}")
-    return anthropic, client
 
 
 class Reader:
     """Reads postings with one model for one student, within one budget.
 
-    Raises ValueError for a setting that makes no sense. If the API can't be used, `stopped` says why, and only
+    Raises ValueError for a setting that makes no sense. If Claude can't be reached, `stopped` says why, and only
     answers from earlier runs are available.
     """
 
-    def __init__(self, settings, connect=connect, clock=time.monotonic):
+    def __init__(self, settings, connect=API.connect, clock=time.monotonic):
         if settings.ai_model not in PRICES:
             raise ValueError(f"[ai] model: {settings.ai_model!r} is not one of {', '.join(PRICES)}")
         if settings.ai_effort not in EFFORTS:
@@ -70,14 +41,14 @@ class Reader:
         self.folder = Path(settings.cache_dir) / "ai"
         self.clock, self.deadline = clock, 0
         self.lock = threading.Lock()
-        self.cost = 0.0          # dollars, from the token counts the API reports
+        self.cost = 0.0          # dollars, from the token counts that come back with the answers
         self.reserved = 0.0      # the most that the requests under way can still cost
         self.asked = self.kept = self.failed = self.declined = self.left = 0
         self.in_a_row = 0
-        self.sdk = self.client = None
+        self.sender = None
         self.stopped = ""        # why no more requests are sent
         try:
-            self.sdk, self.client = connect()
+            self.sender = connect()
         except Unavailable as error:
             self.stopped = str(error)
 
@@ -119,11 +90,6 @@ class Reader:
         chars = len(self.system) + len(request["messages"][0]["content"]) + len(json.dumps(ai.ANSWER))
         return (chars / 2 * write + MAX_TOKENS * output) / 1e6
 
-    def price(self, usage):
-        plain, write, read, output = PRICES[self.model]
-        return (usage.input_tokens * plain + (usage.cache_creation_input_tokens or 0) * write
-                + (usage.cache_read_input_tokens or 0) * read + usage.output_tokens * output) / 1e6
-
     def ask(self, request):
         """Send one request. Returns the answer as a dict, or None: not sent, failed or unusable."""
         most = self.most(request)
@@ -136,47 +102,19 @@ class Reader:
                 self.left += 1
                 return None
             self.reserved += most
-        cost, answer, problem, final = 0.0, None, "", False
-        try:
-            response = self.client.messages.create(**request)
-            cost = self.price(response.usage)
-            answer, problem = self.unpack(response)
-        except self.sdk.APIConnectionError as error:
-            cost, problem = most, str(error)  # nothing came back, but an answer may have been written and billed
-        except self.sdk.APIStatusError as error:
-            # The SDK has already waited and tried again where that can help. Any other 4xx would meet every request.
-            problem = f"HTTP {error.status_code}: {error.message}"
-            final = error.status_code < 500 and error.status_code not in (408, 409, 429)
-            if error.status_code == 401:
-                problem += f"; {SIGN_IN}"
-        except (self.sdk.AnthropicError, TypeError) as error:
-            problem, final = f"{error}; {SIGN_IN}", True
+        reply = self.sender.send(request)
         with self.lock:
             self.reserved -= most
-            self.cost += cost
-            if answer is not None:
+            self.cost += most if reply.cost is None else reply.cost
+            if reply.answer is not None:
                 self.asked += 1
                 self.in_a_row = 0
-                return answer
+                return reply.answer
             self.failed += 1
             self.in_a_row += 1
-            if not self.stopped and (final or self.in_a_row >= GIVE_UP_AFTER):
-                self.stopped = " ".join(problem.split())[:300]
+            if not self.stopped and (reply.final or self.in_a_row >= GIVE_UP_AFTER):
+                self.stopped = " ".join(reply.problem.split())[:300]
         return None
-
-    @staticmethod
-    def unpack(response):
-        """(answer, "") or (None, what is wrong with the response)."""
-        if response.stop_reason == "refusal":
-            return {"refused": True}, ""  # asking again would be refused again, so this is kept like an answer
-        if response.stop_reason != "end_turn":
-            return None, f"the answer broke off ({response.stop_reason})"
-        text = next((block.text for block in reversed(response.content) if block.type == "text"), "")
-        try:
-            answer = json.loads(text)
-        except ValueError:
-            answer = None
-        return (answer, "") if isinstance(answer, dict) else (None, "the answer is not in the agreed form")
 
     # All postings -----------------------------------------------------------------------------------------------
 
@@ -210,7 +148,7 @@ class Reader:
             results.append(one(job))
             if self.asked or self.stopped:
                 break
-        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        with ThreadPoolExecutor(max_workers=self.sender.WORKERS if self.sender else 1) as pool:
             for result in pool.map(one, waiting):
                 results.append(result)
                 if len(results) % 100 == 0 and not self.stopped:

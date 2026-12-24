@@ -12,6 +12,7 @@ from unittest import mock
 from internship_finder import claude, cli, jd
 from internship_finder.ai import Reading
 from internship_finder.readers import BLOCKED, OK, Posting
+from internship_finder.senders import API
 from internship_finder.sources import Listing
 
 BOARD = "https://boards.greenhouse.io/acme/jobs/"
@@ -97,7 +98,7 @@ class RunTest(unittest.TestCase):
 
         class Reader(READER):
             def __init__(self, settings):
-                super().__init__(settings, connect=lambda: (None, None))
+                super().__init__(settings, connect=lambda: None)
 
             def read(self, jobs, tell):
                 jobs_read.extend(role.company for role, _ in jobs)
@@ -135,7 +136,7 @@ class RunTest(unittest.TestCase):
         nothing = type("Nothing", (Exception,), {})
         sdk = SimpleNamespace(APIStatusError=Refused, APIConnectionError=nothing, AnthropicError=nothing)
         client = SimpleNamespace(messages=SimpleNamespace(create=create))
-        _, printed = self.run_cli("--ai", reader=lambda settings: READER(settings, connect=lambda: (sdk, client)))
+        _, printed = self.run_cli("--ai", reader=lambda settings: READER(settings, connect=lambda: API(sdk, client)))
         self.assertIn("the AI reading stopped early: HTTP 400: Your credit balance is too low", self.warned.getvalue())
         self.assertIn("0 new for $0.00, 0 from earlier runs, 1 failed, 1 left for the next run", printed)
 

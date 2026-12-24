@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from internship_finder import claude
+from internship_finder import claude, senders
 from internship_finder.config import Settings
 from internship_finder.pipeline import Role
 from internship_finder.readers import OK, Posting
@@ -54,7 +54,7 @@ class ReaderTest(unittest.TestCase):
             return result
 
         client = SimpleNamespace(messages=SimpleNamespace(create=create))
-        return claude.Reader(Settings(cache_dir=self.folder, **settings), connect=lambda: (SDK, client),
+        return claude.Reader(Settings(cache_dir=self.folder, **settings), connect=lambda: senders.API(SDK, client),
                              **({"clock": clock} if clock else {}))
 
     @staticmethod
