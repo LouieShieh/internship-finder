@@ -2,9 +2,8 @@
 
 import re
 
-US_STATE = re.compile(r",\s*[A-Z]{2}\b|\bUSA\b|United States|Remote in US|\bUS\b")
-NON_US = re.compile(r"\b(ON|BC|QC|AB|MB|NS|NB|SK|NL|PE|UK)\b|canada|united kingdom|england|india|germany|ireland|"
-                    r"poland", re.I)
+from .places import where
+
 LEGAL_WORDS = re.compile(r"\b(inc|llc|llp|ltd|corp|corporation|co|company|the|group|technologies|holdings)\b")
 # Words that say nothing about which job a title is, so they are ignored when comparing titles.
 NOISE = {"intern", "internship", "summer", "the", "and", "of", "for", "us", "usa", "-", "–", "program", "university",
@@ -31,5 +30,5 @@ def similarity(a, b):
 
 
 def is_us(locations):
-    """True if any location looks like a US place (state abbreviation, 'USA', 'Remote in US')."""
-    return any(US_STATE.search(loc) and not NON_US.search(loc) for loc in locations)
+    """True if any location is in the US ("NYC", "Austin, TX", "Remote in US"). See places.py."""
+    return where(locations) == "us"

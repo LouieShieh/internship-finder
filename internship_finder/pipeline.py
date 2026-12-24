@@ -6,7 +6,8 @@ from datetime import date
 
 from .filters import is_tech, is_underclass_program
 from .links import SHORT_LINK, posting_keys
-from .normalize import company_key, is_us, title_tokens
+from .normalize import company_key, title_tokens
+from .places import where
 from .sources import BLOCKING
 
 
@@ -40,7 +41,7 @@ def keep(listing, today, days, excluded):
         return "list says no sponsorship / citizens only"
     if company_key(listing.company) in excluded:
         return "company in exclusion list"
-    if not is_us(listing.locations):
+    if where(listing.locations) == "abroad":
         return "not in the US"
     if not is_tech(listing.title):
         return "not a tech role for undergrads"

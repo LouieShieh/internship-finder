@@ -289,7 +289,8 @@ python3 -m unittest discover -s tests -v    # offline; about 60 tests / 离线�
 |---|---|
 | `sources.py` | Download and parse each list into `Listing` records<br>下载并解析每个列表，转成 `Listing` 记录 |
 | `filters.py` | Tech-title, underclass-program and exclusion-list rules<br>技术岗判断、低年级项目识别、排除表规则 |
-| `normalize.py` | Company keys, title tokens, US locations<br>公司名归一化、职位名关键词、美国地点判断 |
+| `places.py` | Tell US locations from foreign and unclear ones<br>判断地点在美国、在国外还是不清楚 |
+| `normalize.py` | Company keys, title tokens<br>公司名归一化、职位名关键词 |
 | `links.py` | Job-site link patterns (posting ID + company account), short-link resolution with cache<br>招聘系统链接规则（职位 ID + 公司账号），带缓存的短链接还原 |
 | `applied.py` | Read your CSV/XLSX (standard-library XLSX reader) and match roles against it<br>读你的 CSV/XLSX（用标准库实现的 XLSX 读取），判断岗位是否已投 |
 | `pipeline.py` | Filter → merge → compare with applications → H-1B → sort (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B → 排序（都是纯函数） |

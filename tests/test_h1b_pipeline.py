@@ -69,6 +69,8 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("sponsorship", keep(listing(sponsorship="no-sponsorship"), self.today, 14, set()))
         self.assertIn("exclusion", keep(listing(), self.today, 14, {"acme"}))
         self.assertIn("US", keep(listing(locations=["Toronto, ON"]), self.today, 14, set()))
+        self.assertIsNone(keep(listing(locations=["NYC"]), self.today, 14, set()))
+        self.assertIsNone(keep(listing(locations=["Remote"]), self.today, 14, set()))  # not clearly abroad
         self.assertIn("tech", keep(listing(title="Marketing Intern"), self.today, 14, set()))
         self.assertIn("days", keep(listing(posted=date(2026, 10, 1)), self.today, 14, set()))
         self.assertIsNone(keep(listing(posted=None), self.today, 14, set()))
