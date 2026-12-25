@@ -76,6 +76,19 @@ class PageTest(unittest.TestCase):
         self.assertNotIn('value="unnoted"', first)
         self.assertNotIn("new 新", first)
 
+    def test_deadlines_in_two_weeks_can_be_picked_out(self):
+        near, far, past = (self.role(closes=day) for day in (date(2027, 1, 5), date(2027, 1, 20), date(2026, 12, 1)))
+        self.assertIn('data-soon="1"', self.page(near))
+        self.assertNotIn("data-soon", self.page(far, past, self.role()))
+
+    def test_roles_that_a_company_limit_kept_off_the_list(self):
+        hidden = self.role(title="Web <Intern>", company="Beta", urls=["https://beta.com/2"], applied_at_company=4)
+        page = self.page(self.role(), limited=[hidden])
+        self.assertIn('<a href="https://beta.com/2" target="_blank" rel="noopener">Web &lt;Intern&gt;</a> · Beta', page)
+        self.assertIn("投过这家 4", page)
+        self.assertEqual(page.count("<article"), 1)
+        self.assertNotIn("company limit", self.page(self.role()))
+
 
 if __name__ == "__main__":
     unittest.main()

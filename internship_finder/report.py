@@ -61,6 +61,7 @@ header{display:flex;gap:12px;align-items:baseline}header h2{flex:1;min-width:0;o
 .acts{display:flex;gap:8px;margin-top:12px}button{font:inherit;font-size:13.5px;padding:3px 12px;border-radius:6px;
 border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}button:hover{background:var(--tint)}
 .off h2,.off p{opacity:.5}.facts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px}.warn{color:var(--warn)}
+section{margin-top:40px}li{margin-top:6px}
 details{margin-top:8px;font-size:13.5px}summary{cursor:pointer;color:var(--soft)}[hidden]{display:none}
 """
 SCRIPT = r"""
@@ -84,8 +85,10 @@ if(e.target.matches('.hide')){const id=e.target.closest('article').dataset.id;of
 try{localStorage.setItem(KEY,JSON.stringify([...off]))}catch(e){}show()}});
 boxes.forEach(b=>b.addEventListener('change',show));show();
 """
-FILTERS = (("fresh", "New to my lists 以前没出现过的"), ("clear", "No ⚠ 没有警告的"),
-           ("read", "Posting was read 读到正文的"), ("unnoted", "Not in my notes 笔记里没有的"),
+SOON = 14  # days
+FILTERS = (("fresh", "New to my lists 以前没出现过的"), ("soon", "Closes within two weeks 两周内截止"),
+           ("clear", "No ⚠ 没有警告的"), ("read", "Posting was read 读到正文的"),
+           ("unnoted", "Not in my notes 笔记里没有的"),
            ("off", "Only the ones I put away 只看不要的"))
 ROW = ("{company}", "{title}", "{url}", "{today}")  # the cells that "Copy row" copies
 
@@ -126,11 +129,12 @@ def _facts(role):
         yield f"in your notes 笔记 {role.noted:%m-%d}"
 
 
-def _card(number, role, posting, check, memory, cells):
+def _card(number, role, posting, check, today, memory, cells):
     readable = bool(posting and posting.status == OK)
     warnings = [part for part in role.jd.split(" | ") if "⚠" in part or (check and not check.readable)]
     notes = [part for part in role.jd.split(" | ") if part not in warnings and not part.startswith("no restriction")]
-    data = {"fresh": not role.seen, "clear": not warnings, "read": readable, "unnoted": not role.noted}
+    soon = role.closes and 0 <= (role.closes - today).days <= SOON
+    data = {"fresh": not role.seen, "soon": soon, "clear": not warnings, "read": readable, "unnoted": not role.noted}
     marks = " ".join(f'data-{name}="1"' for name, on in data.items() if on)
     tags = "".join(f' <span class="tag">{tag}</span>' for tag, on in (
         ("new 新", memory and not role.seen), ("first/second-years 低年级", role.underclass)) if on)
@@ -155,9 +159,24 @@ def _card(number, role, posting, check, memory, cells):
     return "".join(parts)
 
 
-def page(roles, postings, checks, today, limit=100, memory=True, notes=True, cells=ROW):
-    """The first `limit` roles as an HTML page. memory: there were earlier runs to compare with; notes: and notes."""
-    cards = [_card(number, role, postings.get(role.url), checks.get(role.url), memory, cells)
+def _limited(roles):
+    """The best roles at companies where you already have as many applications as you allow."""
+    if not roles:
+        return ""
+    lines = "".join(
+        f'<li>{role.score} · ' + (f'<a href="{escape(link)}" target="_blank" rel="noopener">' if (link := _link(role))
+                                  else "<a>")
+        + f'{escape(role.title)}</a> · {escape(role.company)} <span class="soft">(applied there 投过这家 '
+        f'{role.applied_at_company})</span></li>' for role in roles)
+    return ('<section><h2>Hidden by a company limit 因为这家投满了而没显示的</h2><p class="soft">'
+            'Raise the limit in [company_limits] to see them in the list. These postings weren\'t read. '
+            f'在 [company_limits] 里放宽就会进清单。这些还没读过正文。</p><ul>{lines}</ul></section>')
+
+
+def page(roles, postings, checks, today, limit=100, memory=True, notes=True, cells=ROW, limited=()):
+    """The first `limit` roles as an HTML page. memory: there were earlier runs to compare with; notes: and notes.
+    limited: roles to name at the end, which a company limit kept off the list."""
+    cards = [_card(number, role, postings.get(role.url), checks.get(role.url), today, memory, cells)
              for number, role in enumerate(roles[:limit], 1)]
     unused = {name for name, on in (("fresh", memory), ("unnoted", notes)) if not on}
     boxes = "".join(f'<label><input type="checkbox" value="{value}"> {label}</label>'
@@ -167,4 +186,4 @@ def page(roles, postings, checks, today, limit=100, memory=True, notes=True, cel
             f'<h1>Shortlist 实习清单 {today}</h1><p class="soft">The best {len(cards)} of {len(roles)} roles; the rest '
             f'is in the CSV. 前 {len(cards)} 个，共 {len(roles)} 个，其余在 CSV 里。</p>'
             f'<nav>{boxes}<span class="soft"><span id="count">{len(cards)}</span> shown 个</span></nav>'
-            f'{"".join(cards)}<script>{SCRIPT}</script></body></html>')
+            f'{"".join(cards)}{_limited(limited)}<script>{SCRIPT}</script></body></html>')

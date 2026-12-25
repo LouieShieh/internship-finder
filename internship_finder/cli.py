@@ -290,10 +290,11 @@ def main(argv=None):
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
     write_csv(out_dropped, DROPPED_COLUMNS, dropped_rows(dropped, hidden_roles))
+    limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED]
     out_page = folder / f"shortlist_{today.isoformat()}.html"
     if settings.report_rows:
         out_page.write_text(report.page(shortlist, postings, checks, today, settings.report_rows, bool(memory.runs),
-                                        bool(memory.noted), settings.copy_row), encoding="utf-8")
+                                        bool(memory.noted), settings.copy_row, limited[:15]), encoding="utf-8")
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
     print(f"kept {len(kept)} rows -> {len(roles)} distinct roles -> {len(shortlist)} on the shortlist")
@@ -342,10 +343,9 @@ def main(argv=None):
         for role in disputed:
             print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | "
                   f"{', '.join(checks[role.url].disputed)}")
-    limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED][:5]
     if limited:
         print("best roles hidden by a company limit (raise it in [company_limits] to see them):")
-        for role in limited:
+        for role in limited[:5]:
             print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | "
                   f"{role.applied_at_company} applied there")
 
