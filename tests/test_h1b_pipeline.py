@@ -201,7 +201,9 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(values["grad_window"], ((2028, 12), (2030, 5)))
             settings = build_settings(path, {"days": 3, "year": None})
             self.assertEqual((settings.days, settings.year, settings.applied_first_data_row), (3, 2027, 7))
-            self.assertEqual(settings.exclusion_paths()[-1].name, "mine.txt")
+            self.assertEqual([path.name for path in settings.exclusion_paths()], ["mine.txt"])  # no company by default
+            settings = build_settings(path, {"default_exclusions": True})
+            self.assertEqual([path.name for path in settings.exclusion_paths()], ["excluded_companies.txt", "mine.txt"])
 
     def test_unknown_key_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:

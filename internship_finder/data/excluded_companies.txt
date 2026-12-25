@@ -1,17 +1,17 @@
-# Companies whose US internship postings say they won't consider F-1 students (no sponsorship now or in the
-# future, OPT/CPT not accepted, U.S. citizens/persons only, clearance required). Roles from these companies are
-# hidden. Each line was checked against the company's public job posting on the date shown.
+# Companies with a US internship posting that said it won't consider F-1 students (no sponsorship now or in the
+# future, OPT/CPT not accepted, U.S. citizens/persons only, clearance required). Each line was checked against
+# that public posting on the date shown.
 #
-# Policies change and can differ between teams. If you find a posting from one of these companies that doesn't
-# say this, delete the line in your copy, run with --no-default-exclusions, or open an issue.
+# Most lines rest on one or two postings, and other teams there can have other rules. So the list is off by
+# default, and every posting is judged by its own text. With --default-exclusions it hides all their roles.
 #
 # Format: one company per line; text after # is a comment. Matching ignores case, punctuation and Inc/LLC.
 #
-# 在美国实习 JD 里明确表示不考虑 F-1 学生的公司（现在和将来都不担保、不接受 OPT/CPT、仅限美国公民或 U.S. Person、
-# 需要安全许可）。这些公司的岗位会被隐藏。每一条都对照过公司公开的 JD，日期写在后面。
+# 这些公司有美国实习 JD 明确表示不考虑 F-1 学生（现在和将来都不担保、不接受 OPT/CPT、仅限美国公民或 U.S. Person、
+# 需要安全许可）。每一条都对照过那份公开的 JD，日期写在后面。
 #
-# 公司政策会变，不同团队也可能不一样。如果你看到其中某家公司的 JD 没有这样写，可以在你的副本里删掉那一行，
-# 或者加 --no-default-exclusions 运行，也欢迎提 issue。
+# 大多数只查过一两个岗位，同公司别的团队要求可能不一样。所以这份名单默认不启用，每个岗位只看它自己的正文。
+# 加 --default-exclusions 运行，才会把这些公司的岗位全部隐藏。
 #
 # 格式：每行一家公司；# 后面是注释。匹配时忽略大小写、标点和 Inc/LLC。
 

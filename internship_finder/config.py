@@ -33,7 +33,7 @@ class Settings:
     applied_columns: dict | None = None
     # Filters
     exclude_files: list = field(default_factory=list)
-    default_exclusions: bool = True
+    default_exclusions: bool = False  # hides whole companies because of a posting or two
     grad_window: tuple | None = None  # ((year, month), (year, month))
     min_h1b: int = 0
     # H-1B data

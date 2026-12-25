@@ -66,12 +66,12 @@ International students applying for internships run into the same problems again
 
    **收集**：从六个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
 2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "citizens
-   only", and companies on an exclusion list. When a list gives no clear location or season, the role is kept and
+   only". When a list gives no clear location or season, the role is kept and
    marked instead of dropped. Two kinds of roles are decided by their own posting: one filed under another season
    stays only if the posting says summer, and one marked "no sponsorship" stays only if the posting can be read
    (many just say the company won't sponsor a visa, which an internship on CPT doesn't need).
 
-   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"的岗位要读到正文才留下（很多只是说公司不办签证，而 CPT 实习本来就不需要）。列表标了"仅限公民"的岗位，以及排除表里的公司，都会去掉。
+   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"的岗位要读到正文才留下（很多只是说公司不办签证，而 CPT 实习本来就不需要）。列表标了"仅限公民"的岗位会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to
    the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first.
 
@@ -495,17 +495,18 @@ doesn't log in anywhere, doesn't scrape LinkedIn or Indeed (their terms forbid i
 
 ## Exclusion list / 排除表
 
-`internship_finder/data/excluded_companies.txt` lists companies whose internship postings say they won't
-consider F-1 students, with the date each was checked. Policies change and can differ between teams, so:
+**No company is hidden by default.** Every posting is judged by its own text, because one posting that shuts out F-1
+students doesn't speak for the other teams of that company.
 
-`internship_finder/data/excluded_companies.txt` 列出了在实习 JD 里明确表示不考虑 F-1 学生的公司，每条都注明了核查日期。公司政策会变，不同团队也可能不一样，所以：
+**默认不会隐藏任何公司。** 每个岗位只看它自己的正文：一个岗位不收 F-1，不代表这家公司别的团队也不收。
 
-- to keep your own list, add it with `[filters] exclude_files`;
+- to never see a company again, list it in a file of your own and add that with `[filters] exclude_files`;
 
-  想用自己的排除表，用 `[filters] exclude_files` 加进来；
-- to turn the bundled list off, use `--no-default-exclusions`;
+  完全不想看到某家公司，就写进自己的排除表，用 `[filters] exclude_files` 加进来；
+- `internship_finder/data/excluded_companies.txt` lists companies with an internship posting that said it won't consider
+  F-1 students, with the date it was checked. To hide all their roles, use `--default-exclusions`;
 
-  不想用内置的排除表，加 `--no-default-exclusions`；
+  `internship_finder/data/excluded_companies.txt` 列出了有实习 JD 明确不考虑 F-1 学生的公司，每条都注明了核查日期。想把它们的岗位全部隐藏，加 `--default-exclusions`；
 - if an entry is wrong, open an issue.
 
   发现哪条不对，欢迎提 issue。

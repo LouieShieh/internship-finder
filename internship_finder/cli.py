@@ -45,8 +45,8 @@ def parse_args(argv):
     parser.add_argument("--h1b-csv", nargs="+", type=Path, help="H-1B Employer Data Hub exports you downloaded")
     parser.add_argument("--min-h1b", type=int, help="hide companies with fewer H-1B approvals than this")
     parser.add_argument("--no-h1b", action="store_true", help="skip the H-1B lookup")
-    parser.add_argument("--no-default-exclusions", action="store_true",
-                        help="don't use the bundled list of companies that bar F-1 students")
+    parser.add_argument("--default-exclusions", action=argparse.BooleanOptionalAction, default=None,
+                        help="hide every role of the companies on the bundled list, whose postings barred F-1 students")
     parser.add_argument("--ai", action=argparse.BooleanOptionalAction, default=None,
                         help="let Claude read every posting and judge how well it fits you (needs a Claude plan or an "
                              "API account)")
@@ -65,7 +65,7 @@ def settings_from(args):
         "min_h1b": args.min_h1b, "output_dir": args.output_dir,
         "grad_window": parse_window(args.grad_window) if args.grad_window else None,
         "h1b": False if args.no_h1b else None, "ai": args.ai, "ai_max_cost": args.ai_max_cost,
-        "default_exclusions": False if args.no_default_exclusions else None,
+        "default_exclusions": args.default_exclusions,
     }
     return build_settings(config, overrides)
 
