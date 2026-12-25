@@ -19,6 +19,7 @@ NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be e
                                                      "part-time/term-time", "season")
 GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
 LOCAL, CAR = "must already live nearby", "needs a car or a driver's license"
+RESIDENT = "must live in the U.S. permanently"
 # Found only on application forms (forms.py).
 COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.S. person"
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
@@ -29,7 +30,7 @@ IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: 
               CLASS_YEAR: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
               ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 # Rules that are easily taken for one another. Naming any of a group means the reader saw that something is there.
-ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT},
+ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT, RESIDENT},
          {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
 
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
@@ -111,7 +112,12 @@ CHECKS = [
     (CLASS_YEAR, re.compile(
         r"(?:\b(?:priority|preference|prefer\w*)\b[^.;:]{0,25})?(?:"
         r"\b(junior|senior)s? ?(,|or|and|/|,? or) ?(a )?(junior|senior|(post-?)?graduate)s?\b" + NOT_CLASS_YEAR + r"|"
-        r"\b(junior|senior)[- ]year (student|undergrad\w*|bachelor)|\bpenultimate (academic )?year\b|"
+        r"\b(junior|senior)[- ](year|level) (student|undergrad\w*|bachelor)|\bpenultimate (academic )?year\b|"
+        r"\bat (either )?(a |the )?(junior|senior)( or (junior|senior))? level\b|"
+        r"\b(junior|senior) year (in|of) college\b|"
+        r"\bupper[- ]level undergrad\w*|\bundergrad\w* (juniors|seniors)\b|\ba (junior|senior) enrolled\b|"
+        r"\b(bachelor|undergrad)[^.;,]{0,30}\b(final|fourth|4th) year\b|"
+        r"\b(final|fourth|4th) year (on|of|in) (a|an|your|their) (BS|BA|bachelor|undergrad)\w*|"
         r"\b(enrollment|enrolled) as a (junior|senior)\b" + NOT_CLASS_YEAR + r"|"
         r"\b(junior|senior) (standing|status)\b|"
         r"\b(rising|current) (college |undergrad\w* )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
@@ -136,11 +142,14 @@ CHECKS = [
      re.compile(r"\b(within|graduat\w*|completed|experience)\b[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.
     (LOCAL, re.compile(
-        r"\b(must|only|need to(?! know))\b[^.;]{0,45}\b(be local|live locally|(live|living|reside|residing|located) "
+        r"\b(must|only|need to(?! know)|expected to|requires? (that )?you|candidates will)\b[^.;]{0,45}"
+        r"\b(be local|live locally|(live|living|reside|residing|located) "
         r"(with)?in|(live|living|reside|residing|located) (or \w+ )?near)\b[^.;]{0,90}|"
         r"\blocal (candidates|applicants|students) only\b", re.I),
      re.compile(r"relocat|\b(during|for) the (summer|duration|internship)|continental|\b(in|within) (the )?(US\b|U\.S|USA|"
-                r"United States|one of|a state)|time ?zone|eligible|approved", re.I)),
+                r"United States|one of|a state)|time ?zone|eligible|approved|\bif you\b", re.I)),
+    (RESIDENT, re.compile(r"\bpermanently (reside|live|be located)\b[^.;]{0,30}\b(in|within) the (US\b|U\.S|USA|"
+                          r"United States)[^.;]{0,20}", re.I), None),
     (CAR, re.compile(r"\bvalid\b[^.;]{0,30}\bdriver['’]?s? licen[sc]e|\breliable transportation\b|"
                      r"\b(access to|have) (a|an|your own|a personal|a reliable) (car|vehicle|automobile)\b", re.I),
      re.compile(r"\b(passport|identification|identity|if)\b[^.;]{0,50}\blicen[sc]e|"
@@ -165,6 +174,7 @@ GRAD_ONLY = re.compile(
     r"graduate([- ]level)? (degree|program|student))|"
     r"\b(seeking|looking for|intended for|designed for|welcome|we need)\b[^.;]{0,40}?"
     r"\b(ph\.?\s?d|master['’]?s|doctoral|(post-?)?graduate)([- ]level)? ?(students?|candidates?)\b|"
+    r"\bpost[- ]?graduate students?\b|"
     r"\b(master['’]?s?|graduate) degree or (above|higher|ph\.?\s?d)|\bmasters? or ph\.?\s?d degree\b", re.I)
 # These name an undergraduate degree without being open to undergraduates: pay tables, a degree you already have.
 HAS_BACHELOR = re.compile(r"undergraduate (rate|major|pay)\b|\b(completed|earned|holds?|received|AND) (an? |your )?"
@@ -180,7 +190,9 @@ GRAD_PREFERRED = re.compile(
     r"(master|\bm\.?s\b|ph\.?\s?d|doctora|graduate (degree|program))|"
     r"\bgraduate[- ]level (academic )?experience (is )?preferred|"
     r"\b(master['’]?s|ph\.?\s?d|graduate) (program|degree)( \([^)]*\))? is (strongly )?preferred|"
-    r"\b(master|ph\.?\s?d|graduate) (students?|candidates?) (are |is )?(strongly )?preferred", re.I)
+    r"\b(master|ph\.?\s?d|graduate) (students?|candidates?) (are |is )?(strongly )?preferred|"
+    r"\b(master['’]?s?|m\.?s\.?|senior) or ph\.?\s?d\.? (is |are )?((strongly|highly) )?preferred|"
+    r"\bsuited (to|for) [^.;]{0,30}\bgraduate (students?|research)\b|\bequivalent graduate research\b", re.I)
 
 # "graduate" counts as a verb only: "undergraduates ... Summer 2027" and "a graduate program" give no graduation date.
 GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|between|by|during|from|in|no|on|with|within|"

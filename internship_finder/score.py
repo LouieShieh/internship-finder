@@ -194,7 +194,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
                 add(-10, label)
             elif label == jd.PART_TIME:
                 add(-5, label)
-            elif label == jd.LOCAL:
+            elif label in (jd.LOCAL, jd.RESIDENT):
                 add(-15, label)
             elif label == jd.CAR:
                 add(-4, label)

@@ -190,22 +190,33 @@ class ScanTest(unittest.TestCase):
         for text in ("Currently enrolled as a junior, senior, or graduate student.",
                      "Junior, senior, or graduate-level student.", "It is designed for a college junior or senior.",
                      "Incoming junior or senior in CS.",
-                     "Be a senior-year bachelor's student.", "Preferably in their penultimate academic year."):
+                     "Be a senior-year bachelor's student.", "Preferably in their penultimate academic year.",
+                     "Exceptional junior level undergraduate.", "Students at either a junior or senior level.",
+                     "Pursuing a bachelor's degree in your final year.", "In his/her 4th year on a BS degree.",
+                     "A junior enrolled in a four-year program.", "We take upper-level undergraduates."):
             self.assertEqual(labels(text), [jd.CLASS_YEAR], text)
         for text in ("Open to sophomore, junior, or senior students.", "Work with junior and senior engineers.",
-                     "Return offers come before your senior year."):
+                     "Return offers come before your senior year.", "Learn from people at every level."):
             self.assertEqual(labels(text), [], text)
 
     def test_people_who_live_there_already(self):
         for text in ("Students must be local to Dallas/Fort Worth, TX.", "Must be living within commuting distance.",
                      "Only candidates currently residing in the Omaha area will be considered.", "Local candidates only.",
-                     "Must live in or near Phoenix, Arizona."):
+                     "Must live in or near Phoenix, Arizona.", "Candidates will be local to the Houston area.",
+                     "Applicants are expected to reside within a reasonable commuting distance of the office."):
             self.assertEqual(labels(text), [jd.LOCAL], text)
         for text in ("You must reside or relocate within commuting distance.", "Must be local or willing to relocate.",
                      "Candidates must currently reside within the continental United States.",
                      "Local candidates preferred.", "Must be located in Austin during the summer.",
-                     "You need to know: the team is located in Reno."):
+                     "You need to know: the team is located in Reno.",
+                     "For roles in Los Angeles only: If you live in Los Angeles County, please visit this page."):
             self.assertEqual(labels(text), [], text)
+        self.assertEqual(labels("Must permanently reside and work in the U.S."), [jd.RESIDENT])
+
+    def test_a_better_fit_for_graduate_students(self):
+        for text in ("Bachelor's degree. Master or PhD preferred.", "A bachelor's degree or equivalent graduate research.",
+                     "Suited to someone whose graduate research is similar. Undergraduates may apply."):
+            self.assertEqual(labels(text), [jd.GRADUATE_FIRST], text)
 
     def test_a_car_or_a_license(self):
         for text in ("A valid Texas driver's license is required.", "Must have reliable transportation to work.",

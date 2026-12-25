@@ -195,6 +195,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
 | `graduate students preferred` | "PhD students preferred"; undergraduates can still apply<br>优先研究生，本科生也可以投 |
 | `must already live nearby` | "local candidates only", "must live within commuting distance". Not flagged if they let you move there<br>只收住在当地的人。允许你搬过去的不算 |
+| `must live in the U.S. permanently` | "must permanently reside and work in the U.S.". It may only mean that the job isn't done from abroad; ask before you apply<br>要求长期住在美国。也可能只是说不能在国外远程做，投之前先问清楚 |
 | `needs a car or a driver's license` | "valid driver's license", "reliable transportation"<br>要驾照或者自己有车 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |
 | graduation years | Years mentioned near "graduating" / "class of". With `--grad-window`, a ⚠ means the posting's range leaves you out, for example "graduating by June 2028" when you graduate in December 2028<br>毕业年份："graduating" / "class of" 附近出现的年份。设置了 `--grad-window` 时，⚠ 表示岗位要求的毕业时间不包括你，比如岗位写 "graduating by June 2028"，而你 2028 年 12 月毕业 |
@@ -379,7 +380,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −4 to −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
 | Not in summer, or six months and longer / a list gives another season / season not stated<br>不在暑期，或者长达六个月以上 / 列表写的是别的学期 / 没写学期 | −30 / −8 / −6 |
-| Only for people who already live nearby / needs a car or a driver's license<br>只收住在当地的人 / 要车或驾照 | −15 / −4 |
+| Only for people who already live nearby, or who live in the U.S. permanently / needs a car or a driver's license<br>只收住在当地的人，或者要求长期住在美国 / 要车或驾照 | −15 / −4 |
 | Unpaid / part-time or during the school year / location unclear<br>无薪 / 兼职或学期中 / 地点不明 | −20 / −5 / −4 |
 | Pay per hour: $40 or more / $28 or more / below $20<br>时薪：$40 以上 / $28 以上 / 不到 $20 | +6 / +3 / −4 |
 | Posted today, one point less every two days<br>今天发布，之后每两天少 1 分 | +6 to 0 |
