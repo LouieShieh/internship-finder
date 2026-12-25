@@ -1,13 +1,26 @@
-"""The shortlist as one web page: what the job is, why it ranks where it does, and what the form asks.
+"""The shortlist as one web page: a chart of the best roles, and for each of them what the job is, what you have to look
+out for, and where to apply.
 
-The page is a single file without any outside resources, so it opens offline and on a phone.
+The page is a single file without any outside resources, so it opens offline and on a phone. How it looks and what its
+buttons do is in data/page.css and data/page.js, its words are in words.py.
 """
 
 import re
 from html import escape
+from pathlib import Path
 
+from . import jd
+from .links import apply_link
 from .places import shown
-from .readers import OK
+from .readers import CLOSED, OK
+from .words import Words
+
+PACKAGE_DATA = Path(__file__).resolve().parent / "data"
+SOON = 14  # days
+LEAD = 3   # the first roles get a card each
+CROSS = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>'
+FILTERS = ("all", "fresh", "soon", "clear", "off")
+ROW = ("{company}", "{title}", "{url}", "{today}")  # the cells that "Copy as a row" copies
 
 _YOU_WILL = r"(?:[Yy]ou|YOU)(?:['’]ll| [Ww]ill|['’]LL| WILL)"
 # Where a posting starts to say what the job is, best first. The text has no line breaks any more, so headings are
@@ -46,57 +59,6 @@ def shorten(text, length):
     return cut[:end + 1] if end > length / 2 else cut.rsplit(" ", 1)[0] + " …"
 
 
-STYLE = """
-:root{color-scheme:light dark;--bg:#fafaf8;--card:#fff;--ink:#1d1d1b;--soft:#66655f;--line:#e4e2da;--mark:#2f6f4f;
---warn:#a23b22;--tint:#eef4f0}
-@media (prefers-color-scheme:dark){:root{--bg:#191917;--card:#232321;--ink:#ecebe5;--soft:#a5a39a;--line:#3a3934;
---mark:#8cc7a6;--warn:#eb9a83;--tint:#26332c}}
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:880px;padding:24px 16px 80px;background:var(--bg);color:var(--ink);
-font:15px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:0;line-height:1.35}
-p{margin:8px 0 0}.soft{color:var(--soft)}a{color:var(--mark)}
-nav{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 0;margin-bottom:8px;background:var(--bg);
-border-bottom:1px solid var(--line)}
-article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:12px}
-header{display:flex;gap:12px;align-items:baseline}header h2{flex:1;min-width:0;overflow-wrap:anywhere}
-.score{font-weight:600;font-variant-numeric:tabular-nums;min-width:2em;text-align:right}
-.tag{display:inline-block;padding:0 7px;border-radius:4px;background:var(--tint);color:var(--mark);font-size:12.5px}
-.acts{display:flex;gap:8px;margin-top:12px}button{font:inherit;font-size:13.5px;padding:3px 12px;border-radius:6px;
-border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}button:hover{background:var(--tint)}
-.off h2,.off p{opacity:.5}.facts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px}.warn{color:var(--warn)}
-section{margin-top:40px}li{margin-top:6px}
-details{margin-top:8px;font-size:13.5px}summary{cursor:pointer;color:var(--soft)}[hidden]{display:none}
-"""
-SCRIPT = r"""
-const boxes=[...document.querySelectorAll('nav input')],cards=[...document.querySelectorAll('article')];
-const KEY='internship-finder-hidden';let off=new Set();
-try{off=new Set(JSON.parse(localStorage.getItem(KEY))||[])}catch(e){}
-function show(){let n=0;for(const card of cards){const out=off.has(card.dataset.id);card.classList.toggle('off',out);
-card.querySelector('.hide').textContent=out?'Bring back 放回来':'Not for me 不要了';
-card.hidden=boxes.some(b=>b.checked&&(b.value=='off'?!out:!card.dataset[b.value]))
-||out&&!boxes.some(b=>b.value=='off'&&b.checked);n+=!card.hidden}
-document.getElementById('count').textContent=n}
-function day(add){const d=new Date();d.setDate(d.getDate()+add);
-return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('/')}
-async function copy(button){const text=button.dataset.row.replace(/\{today(?:\+(\d+))?\}/g,(_,n)=>day(+n||0));
-let done=true;try{await navigator.clipboard.writeText(text)}catch(e){const area=document.createElement('textarea');
-area.value=text;document.body.append(area);area.select();done=document.execCommand('copy');area.remove()}
-const label=button.textContent;button.textContent=done?'Copied 已复制':"Couldn't copy 没复制成";
-setTimeout(()=>button.textContent=label,1500)}
-document.addEventListener('click',e=>{if(e.target.matches('.copy'))copy(e.target);
-if(e.target.matches('.hide')){const id=e.target.closest('article').dataset.id;off.has(id)?off.delete(id):off.add(id);
-try{localStorage.setItem(KEY,JSON.stringify([...off]))}catch(e){}show()}});
-boxes.forEach(b=>b.addEventListener('change',show));show();
-"""
-SOON = 14  # days
-FILTERS = (("fresh", "New to my lists 以前没出现过的"), ("soon", "Closes within two weeks 两周内截止"),
-           ("clear", "No ⚠ 没有警告的"), ("read", "Posting was read 读到正文的"),
-           ("unnoted", "Not in my notes 笔记里没有的"),
-           ("off", "Only the ones I put away 只看不要的"))
-ROW = ("{company}", "{title}", "{url}", "{today}")  # the cells that "Copy row" copies
-
-
 def _link(role):
     return role.url if role.url.lower().startswith(("http://", "https://")) else ""
 
@@ -116,79 +78,177 @@ def row(role, cells):
     return "\t".join(re.sub(r"\{(" + "|".join(known) + r")(?:\|([^{}]*))?\}", fill, cell) for cell in cells)
 
 
-def _facts(role):
-    yield shown(role.locations)
-    yield role.salary
-    if role.posted:
-        yield f"posted 发布 {role.posted:%m-%d}"
-    if role.closes:
-        yield f"closes 截止 {role.closes:%m-%d}"
+def _tag(name, text, **attributes):
+    """An element around text that is not trusted. Attribute names that Python reserves end in "_"."""
+    marks = "".join(f' {key.rstrip("_").replace("_", "-")}="{escape(str(value))}"' for key, value in attributes.items())
+    return f"<{name}{marks}>{escape(str(text))}</{name}>"
+
+
+def _items(lines):
+    return "<ul>" + "".join(_tag("li", line) for line in lines) + "</ul>"
+
+
+def _warnings(role, check, words):
+    """[(what to look out for, the words of the posting)], for the box at the top of a role."""
+    if not check:
+        return []
+    if check.status == CLOSED:
+        return [(words.status(CLOSED), "")]
+    found = [(words.label(label), (words("found_by_ai") + ": " if label in check.by_ai else "") + words.quote(text)
+              + (f" ({words('disputed')})" if label in check.disputed else "")) for label, text in check.flags]
+    if check.grad_mismatch and jd.GRADUATION not in check.labels:
+        found.append((words("no_grad"), ", ".join(map(str, check.grad_years))))
+    if check.elsewhere:
+        rule, count, read = check.elsewhere
+        found.append((words("elsewhere", count=count, read=read, rule=words.label(rule)), ""))
+    return found
+
+
+def _facts(role, brief, today, words):
+    """[(name, value)]: what you want to know before reading on."""
+    yield words("pay"), words.pay(role.salary or (brief.pay if brief else "")) or words("unknown")
+    yield words("place"), words.places(shown(role.locations), 4) or words("unknown")
+    yield words("dates"), (brief.dates if brief else "") or words("unknown")
+    yield words("posted"), words.day(role.posted) if role.posted else words("unknown")
+    left = (role.closes - today).days if role.closes else 0
+    yield words("closes"), (f"{words.day(role.closes)}" + (f" ({words('days_left', n=left)})" if 0 <= left <= 30 else "")
+                            if role.closes else words("unknown"))
+    if role.ai_fit is not None:
+        yield words("fit"), f"{role.ai_fit}/10"
     if role.h1b:
-        yield f"H-1B {role.h1b}"
+        yield words("h1b"), f"{role.h1b:,}"
     if role.applied_at_company:
-        yield f"applied there 投过这家 {role.applied_at_company}"
-    if role.seen:
-        yield f"on your list since 上榜 {role.seen:%m-%d}"
+        yield words("there"), role.applied_at_company
     if role.noted:
-        yield f"in your notes 笔记 {role.noted:%m-%d}"
+        yield words("noted"), words.day(role.noted)
 
 
-def _card(number, role, posting, check, today, memory, cells):
+def _why(role, words):
+    """The parts of the score as table rows. role.why names only the biggest; the last row makes the sum come out."""
+    parts = [(int(points), reason) for points, reason in re.findall(r"([+-]\d+) (.*?)(?=; [+-]\d+ |$)", role.why)]
+    if rest := role.score - sum(points for points, _ in parts):
+        parts.append((rest, words("rest")))
+    return '<table class="sums">' + "".join(
+        f"<tr><td>{points:+d}</td>{_tag('td', words.phrase(reason))}</tr>".replace("<td>-", "<td>−")
+        for points, reason in parts) + "</table>"
+
+
+def _sheet(number, last, role, posting, check, brief, today, words, cells, warnings):
+    """Everything about one role."""
+    link, sections = _link(role), []
+    if warnings:
+        sections.append(f'<section class="care"><h3>{words("care")}</h3><ul>' + "".join(
+            f"<li>{_tag('b', what)}{_tag('q', quote) if quote else ''}</li>" for what, quote in warnings)
+            + "</ul></section>")
+    if brief:
+        sections.append(f"<section><h3>{words('about')}</h3>{_tag('p', brief.intro)}</section>")
+        for name in ("tasks", "needs", "wishes"):
+            if lines := getattr(brief, name):
+                sections.append(f"<section><h3>{words(name)}</h3>{_items(lines)}</section>")
+        pair = [f"<section><h3>{words(name)}</h3>{_items(lines)}</section>" for name in ("strengths", "gaps")
+                if (lines := getattr(brief, name))]
+        sections.append(f'<div class="{"pair" if len(pair) == 2 else ""}">{"".join(pair)}</div>')
+    elif posting and posting.status == OK:
+        if role.ai_note:
+            sections.append(f"<section><h3>{words('about')}</h3>{_tag('p', role.ai_note)}</section>")
+        if duties := work(posting.text, 900):
+            sections.append(f"<section><h3>{words('from_posting')}</h3>{_tag('p', duties)}</section>")
+    elif posting and posting.status != CLOSED:
+        sections.append(f"<section><h3>{words('about')}</h3>{_tag('p', words.status(posting.status))}</section>")
+    if check and check.form and check.form.notes:
+        sections.append(f"<section><h3>{words('form')}</h3>{_items(map(words.phrase, check.form.notes))}</section>")
+
+    acts = ""
+    if link:
+        form = apply_link(link)
+        acts = _tag("a", words("apply_long"), class_="pill main", href=form, target="_blank", rel="noopener")
+        if form != link:
+            acts += _tag("a", words("original"), class_="pill", href=link, target="_blank", rel="noopener")
+    acts += _tag("button", words("copy"), class_="pill copy", data_row=row(role, cells), data_done=words("copied"),
+                 data_failed=words("not_copied"))
+    acts += _tag("button", words("remove"), class_="pill remove", data_away=words("remove"), data_back=words("restore"))
+    facts = "".join(f"<div>{_tag('dt', name)}{_tag('dd', value)}</div>"
+                    for name, value in _facts(role, brief, today, words))
+    turns = [_tag("button", words("previous"), class_="pill back") if number > 1 else "<span></span>",
+             _tag("button", words("next"), class_="pill on") if number < last else ""]
+    return (f'<dialog aria-labelledby="name{number}"><button class="close" aria-label="{words("close")}">{CROSS}</button>'
+            f'<div class="sheet"><p class="place">{words("rank", n=number)} · {words("points", n=role.score)}</p>'
+            f'{_tag("h2", role.title, id=f"name{number}")}{_tag("p", role.company, class_="firm")}'
+            f'<div class="acts">{acts}</div><dl class="facts">{facts}</dl>{"".join(sections)}'
+            f"<details><summary>{words('why')}</summary>{_why(role, words)}</details>"
+            + (f'<p class="fine">{words("by_claude")}</p>' if brief else "")
+            + f'<div class="turn">{"".join(turns)}</div></div></dialog>')
+
+
+def _move(number, role, memory, words):
+    """New on the chart, or how far it moved since the last one."""
+    if memory and not role.seen:
+        return f'<span class="move new">{words("new")}</span>'
+    change = role.place_before - number if role.place_before else 0
+    if not change:
+        return ""
+    name = "up" if change > 0 else "down"
+    return f'<span class="move" title="{words(name, n=abs(change))}">{"↑" if change > 0 else "↓"}{abs(change)}</span>'
+
+
+def _item(number, last, role, posting, check, brief, today, memory, words, cells):
+    """One place on the chart."""
+    warnings, link = _warnings(role, check, words), _link(role)
     readable = bool(posting and posting.status == OK)
-    warnings = [part for part in role.jd.split(" | ") if "⚠" in part or (check and not check.readable)]
-    notes = [part for part in role.jd.split(" | ") if part not in warnings and not part.startswith("no restriction")]
-    soon = role.closes and 0 <= (role.closes - today).days <= SOON
-    data = {"fresh": not role.seen, "soon": soon, "clear": not warnings, "read": readable, "unnoted": not role.noted}
-    marks = " ".join(f'data-{name}="1"' for name, on in data.items() if on)
-    tags = "".join(f' <span class="tag">{tag}</span>' for tag, on in (
-        ("new 新", memory and not role.seen), ("first/second-years 低年级", role.underclass)) if on)
-    link, title = _link(role), escape(role.title)
-    parts = [f'<article data-id="{escape(link or role.title)}" {marks}><header><span class="soft">{number}</span><h2>'
-             + (f'<a href="{escape(link)}" target="_blank" rel="noopener">{title}</a>' if link else title)
-             + f'<br><span class="soft">{escape(role.company)}</span>{tags}</h2>'
-             f'<span class="score">{role.score}</span></header>',
-             '<p class="facts soft">' + "".join(f"<span>{escape(fact)}</span>" for fact in _facts(role) if fact)
-             + "</p>"]
-    if role.ai_note:
-        parts.append(f"<p>AI {role.ai_fit}/10: {escape(role.ai_note)}</p>")
-    if readable and (duties := work(posting.text)):
-        parts.append(f"<p>{escape(duties)}</p>")
-    parts += [f'<p class="warn">{escape(shorten(text, 260))}</p>' for text in warnings]
-    if role.form:
-        parts.append(f'<p class="soft">Form 申请表: {escape(role.form)}</p>')
-    parts.append(f'<div class="acts"><button class="copy" data-row="{escape(row(role, cells))}">Copy row 复制到表格'
-                 '</button><button class="hide">Not for me 不要了</button></div>')
-    parts.append("<details><summary>Why this score 分数怎么来的</summary><p>"
-                 + "<br>".join(escape(part) for part in [*role.why.split("; "), *notes]) + "</p></details></article>")
-    return "".join(parts)
+    marks = {"fresh": memory and not role.seen, "soon": role.closes and 0 <= (role.closes - today).days <= SOON,
+             "clear": readable and not warnings}
+    firm = [role.company, words.places(shown(role.locations)), words.pay(role.salary or (brief.pay if brief else ""))]
+    if role.underclass:
+        firm.append(words("young"))
+    if marks["soon"]:
+        firm.append(words("days_left", n=(role.closes - today).days))
+    apply = _tag("a", words("apply"), class_="pill main", href=apply_link(link), target="_blank", rel="noopener",
+                 aria_label=f"{words('apply')}: {role.title}") if link else ""
+    return (f'<li id="no{number}" data-id="{escape(link or role.title)}"'
+            + "".join(f" data-{name}" for name, on in marks.items() if on)
+            + f'><div class="rank">{number}{_move(number, role, memory, words)}</div><div>'
+            f'<h2 class="title"><button class="open">{escape(role.title)}</button></h2>'
+            + '<p class="firm">' + "".join(_tag("span", part) for part in firm if part) + "</p>"
+            + (_tag("p", brief.pitch, class_="pitch") if brief and brief.pitch else "")
+            + (_tag("p", " · ".join(what for what, _ in warnings[:2]), class_="warn") if warnings else "")
+            + f'</div><div class="go"><button class="pill open">{words("details")}</button>{apply}</div>'
+            + _sheet(number, last, role, posting, check, brief, today, words, cells, warnings) + "</li>")
 
 
-def _limited(roles):
+def _limited(roles, words):
     """The best roles at companies where you already have as many applications as you allow."""
     if not roles:
         return ""
     lines = "".join(
-        f'<li>{role.score} · ' + (f'<a href="{escape(link)}" target="_blank" rel="noopener">' if (link := _link(role))
-                                  else "<a>")
-        + f'{escape(role.title)}</a> · {escape(role.company)} <span class="soft">(applied there 投过这家 '
-        f'{role.applied_at_company})</span></li>' for role in roles)
-    return ('<section><h2>Hidden by a company limit 因为这家投满了而没显示的</h2><p class="soft">'
-            'Raise the limit in [company_limits] to see them in the list. These postings weren\'t read. '
-            f'在 [company_limits] 里放宽就会进清单。这些还没读过正文。</p><ul>{lines}</ul></section>')
+        "<li>" + (_tag("a", role.title, href=link, target="_blank", rel="noopener") if (link := _link(role))
+                  else escape(role.title))
+        + _tag("span", f" {role.company} · {words('limited_count', n=role.applied_at_company)}", class_="soft") + "</li>"
+        for role in roles)
+    return f'<details class="limited"><summary>{words("limited")}</summary><ul>{lines}</ul></details>'
 
 
-def page(roles, postings, checks, today, limit=100, memory=True, notes=True, cells=ROW, limited=()):
-    """The first `limit` roles as an HTML page. memory: there were earlier runs to compare with; notes: and notes.
-    limited: roles to name at the end, which a company limit kept off the list."""
-    cards = [_card(number, role, postings.get(role.url), checks.get(role.url), today, memory, cells)
-             for number, role in enumerate(roles[:limit], 1)]
-    soon = any(' data-soon="1"' in card for card in cards)
-    unused = {name for name, on in (("fresh", memory), ("unnoted", notes), ("soon", soon)) if not on}
-    boxes = "".join(f'<label><input type="checkbox" value="{value}"> {label}</label>'
-                    for value, label in FILTERS if value not in unused)
-    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Shortlist {today}</title>'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><style>{STYLE}</style></head><body>'
-            f'<h1>Shortlist 实习清单 {today}</h1><p class="soft">The best {len(cards)} of {len(roles)} roles; the rest '
-            f'is in the CSV. 前 {len(cards)} 个，共 {len(roles)} 个，其余在 CSV 里。</p>'
-            f'<nav>{boxes}<span class="soft"><span id="count">{len(cards)}</span> shown 个</span></nav>'
-            f'{"".join(cards)}{_limited(limited)}<script>{SCRIPT}</script></body></html>')
+def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, limited=(), briefs=None, language="en"):
+    """The first `limit` roles as an HTML page. now: when the list was made. memory: there were earlier runs to compare
+    with. limited: roles to name at the end, which a company limit kept off the list. briefs: {url: brief.Brief}, or None
+    if Claude wasn't asked for any."""
+    words, today, chart = Words(language), now.date(), roles[:limit]
+    items = [_item(number, len(chart), role, postings.get(role.url), checks.get(role.url), (briefs or {}).get(role.url),
+                   today, memory, words, cells) for number, role in enumerate(chart, 1)]
+    new = sum(not role.seen for role in chart) if memory else 0
+    short = 0 if briefs is None else sum(
+        role.url not in briefs and bool(posting := postings.get(role.url)) and posting.status == OK for role in chart)
+    on = [name for name in FILTERS if name in ("all", "off") or any(f" data-{name}" in item.split(">", 1)[0]
+                                                                     for item in items)]
+    filters = "".join(f'<button value="{name}" aria-pressed="{str(name == "all").lower()}">{words(name)}</button>'
+                      for name in on)
+    updated = words("updated", month=now.month, day=now.day, time=f"{now:%H:%M}")
+    return (f'<!DOCTYPE html><html lang="{words("lang")}"><head><meta charset="utf-8"><title>{words("name")}</title>'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<style>{(PACKAGE_DATA / "page.css").read_text(encoding="utf-8")}</style></head><body>'
+            f'<nav class="bar"><div><strong>{words("name")}</strong><div class="filters">{filters}</div></div></nav>'
+            f'<header class="top"><h1>{words("headline", n=len(chart))}</h1>'
+            f'<p>{words("lead", all=len(roles))}{words("lead_new", new=new) if new else ""}</p>'
+            f'<p class="when">{updated}{" · " + words("short", n=short) if short else ""}</p></header>'
+            f'<main><ol class="lead">{"".join(items[:LEAD])}</ol><ol class="rest" start="{LEAD + 1}">'
+            f'{"".join(items[LEAD:])}</ol><p class="none" hidden>{words("none")}</p>{_limited(limited, words)}</main>'
+            f'<script>{(PACKAGE_DATA / "page.js").read_text(encoding="utf-8")}</script></body></html>')

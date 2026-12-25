@@ -103,16 +103,13 @@ International students applying for internships run into the same problems again
 7. **Ranks** the list with a score that explains itself (see [Ranking](#ranking--排序)).
 
    **排序**：给每个岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
-8. **Writes** a web page and two files that open directly in Excel, and prints the top rows:
-   - `output/shortlist_<date>.html`: the best 100 as a web page, with what you would do, the warnings and what the form
-     asks. It opens offline and on a phone, and can show only the new roles, those without warnings or those that close within two weeks. One button
-     copies a role as a row for your spreadsheet (`copy_row` in the config sets the cells), another puts it away for good.
-     At the end it names the best roles that a company limit kept off the list;
+8. **Writes** a [web page](#the-web-page--网页) and two files that open directly in Excel, and prints the top rows:
+   - `output/index.html`: the best 100 as a chart, always the latest (each day's is kept as `shortlist_<date>.html`);
    - `output/shortlist_<date>.csv`: the whole shortlist;
    - `output/dropped_<date>.csv`: every recent role that was left out, and why, so you can catch a wrong drop.
 
-   **输出**一个网页和两个可以直接用 Excel 打开的文件，同时在终端打印排在最前的几行：
-   - `output/shortlist_<日期>.html`：前 100 个岗位的网页，写着工作内容、警告和申请表要填什么。离线和手机上都能打开，可以只看新出现的、没有警告的，或者两周内截止的。有按钮可以把岗位复制成表格里的一行（每格放什么在配置的 `copy_row` 里定），也可以把不想要的岗位收起来，以后不再显示。最后还列出因为某家公司投满了而没进清单的好岗位；
+   **输出**一个[网页](#the-web-page--网页)和两个可以直接用 Excel 打开的文件，同时在终端打印排在最前的几行：
+   - `output/index.html`：前 100 名的榜单，永远是最新的一份（每天的另存为 `shortlist_<日期>.html`）；
    - `output/shortlist_<日期>.csv`：完整的候选清单；
    - `output/dropped_<日期>.csv`：最近发布但被去掉的每个岗位和原因，方便你发现误删。
 
@@ -153,6 +150,29 @@ first_data_row = 7
 The file is opened read-only and never modified.
 
 文件只会以只读方式打开，永远不会被修改。
+
+## The web page / 网页
+
+Bookmark `output/index.html`. It is a chart of the best 100 roles: what is new, and what went up or down since the last
+time. Every role has two buttons:
+
+把 `output/index.html` 存成书签。它是前 100 名的榜单，标着哪些是新上榜的，哪些比上次升了或降了。每个岗位有两个按钮：
+
+- **Details** opens a short page about the role: pay, place, dates, the rules to check before you apply, what the form asks,
+  and how the score adds up. With the [AI reading](#ai-reading-optional--ai-读-jd可选) on, Claude also introduces the job:
+  what you would do, what they ask for, what of that you have and what you lack.
+
+  **详情**：薪资、地点、时间、投之前要确认的限制、申请表会问什么，还有分数怎么来的。开了 [AI 读 JD](#ai-reading-optional--ai-读-jd可选)的话，Claude 还会写一份介绍：你会做什么，他们要什么，你已经有哪些，还缺哪些。
+- **Apply** goes straight to the form on Workday, Lever, Ashby and Workable. Elsewhere it opens the posting, which has the
+  form (Greenhouse, for example) or a button that leads there.
+
+  **申请**：Workday、Lever、Ashby、Workable 直接到申请页。其他网站打开岗位页，表格就在页面下方（比如 Greenhouse），或者页面上有申请按钮。
+
+You can also copy a role as a row for your spreadsheet (`copy_row` sets the cells) or remove it from the chart for good. The
+page is one file, so it opens offline and on a phone. `language = "zh"` under `[output]` turns it, and what Claude writes
+there, into Chinese.
+
+还可以把岗位复制成表格里的一行（每格放什么由 `copy_row` 定），或者从榜上移走，以后不再显示。网页只有一个文件，离线和手机上都能打开。在 `[output]` 里写 `language = "zh"`，网页和 Claude 写的介绍就都是中文。
 
 ## Output columns / 输出列
 
@@ -304,9 +324,9 @@ through = "claude-code"
 
 There is nothing to pay per posting, but the readings use up the plan's limits, which you share with your other work in
 Claude. That is why a run reads only the 100 best new postings (`max_postings`); the next run goes on from there. If the
-plan is used up, the reading stops. If you have turned on extra usage for your plan, going past its limits costs money.
+plan is used up, the reading stops. The [web page](#the-web-page--网页) takes up to 100 more, one introduction for each new role on it. If you have turned on extra usage for your plan, going past its limits costs money.
 
-这样不用按份付钱，但会占用套餐的额度，而这个额度和你平时用 Claude 是共用的。所以一次只读最有希望的 100 份新 JD（`max_postings`），下次接着读。额度用完就停。如果你给套餐开了额外用量，超出额度的部分会收费。
+这样不用按份付钱，但会占用套餐的额度，而这个额度和你平时用 Claude 是共用的。所以一次只读最有希望的 100 份新 JD（`max_postings`），下次接着读。额度用完就停。[网页](#the-web-page--网页)上每个新岗位还要再读一次，用来写介绍，最多 100 份。如果你给套餐开了额外用量，超出额度的部分会收费。
 
 **With an API account**, where every posting is paid for:
 
@@ -480,7 +500,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 250 tests / 离线运行，约 250 个测试
+python3 -m unittest discover -s tests -v    # offline; about 290 tests / 离线运行，约 290 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
@@ -497,11 +517,13 @@ python3 -m unittest discover -s tests -v    # offline; about 250 tests / 离线�
 | `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
 | `questions.py`, `forms.py` | Read the questions of an application form, and find the rules in them<br>读出申请表里的问题，再从中找出限制 |
 | `ai.py` | Decide what to ask the AI about a posting, and check its quotes<br>决定问 AI 什么，并核对它引用的原文 |
+| `brief.py` | Ask the AI to introduce a job, for the web page<br>让 AI 给网页写岗位介绍 |
 | `claude.py` | Have the AI read the postings: cost limit, saved answers, when to stop<br>让 AI 读 JD：费用上限、结果保存、什么时候停 |
 | `senders.py` | Send one request to Claude, over the API or through Claude Code<br>把一个请求发给 Claude，走 API 或者走 Claude Code |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
 | `careers.py` | Finds a posting on its employer's own Workday site<br>去雇主自己的 Workday 网站找原帖 |
-| `seen.py`, `report.py` | Remember earlier shortlists; write the web page<br>记住以前的清单；生成网页 |
+| `seen.py` | Remember earlier shortlists<br>记住以前的清单 |
+| `report.py`, `words.py`, `data/page.*` | Write the web page; its words in both languages; its style and script<br>生成网页；网页上的中英文；样式和脚本 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 
@@ -512,9 +534,9 @@ python3 -m unittest discover -s tests -v    # offline; about 250 tests / 离线�
 
   **关键词检查会漏。** 写法特别的限制可能抓不到，无害的句子也可能被误标。一定要读原文。
 - **The AI reading can be wrong too.** Checking its quotes catches rules it makes up, not rules it overlooks, and the fit
-  is an opinion.
+  is an opinion. In its introductions only the pay and the dates are checked against the posting.
 
-  **AI 也会读错。** 核对原文能挡住它编造的限制，挡不住它漏看的；契合度也只是一种看法。
+  **AI 也会读错。** 核对原文能挡住它编造的限制，挡不住它漏看的；契合度也只是一种看法。它写的介绍里，只有薪资和时间核对过原文。
 - **Company-name matching is heuristic.** That applies to both the exclusion list and the H-1B data.
 
   **公司名匹配是启发式的。** 排除表和 H-1B 数据都是这样。

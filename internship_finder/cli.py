@@ -5,10 +5,10 @@ import csv
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from . import careers, claude, forms, jd, report, score
+from . import brief, careers, claude, forms, jd, report, score
 from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
@@ -197,7 +197,7 @@ def main(argv=None):
     args = parse_args(argv)
     settings = settings_from(args)
     today = date.today()
-    reader = None
+    reader = briefs = None
     if settings.ai:  # find out now, not after ten minutes of reading postings
         try:
             reader = claude.Reader(settings)
@@ -294,8 +294,13 @@ def main(argv=None):
     limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED]
     out_page = folder / f"shortlist_{today.isoformat()}.html"
     if settings.report_rows:
-        out_page.write_text(report.page(shortlist, postings, checks, today, settings.report_rows, bool(memory.runs),
-                                        bool(memory.noted), settings.copy_row, limited[:15]), encoding="utf-8")
+        if reader:
+            writer = reader.then(brief.task(settings))
+            briefs = read_with_ai(writer, shortlist[:settings.report_rows], postings, checks)
+        text = report.page(shortlist, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
+                           settings.copy_row, limited[:15], briefs, settings.language)
+        for path in (out_page, folder / "index.html"):  # the second one always is the latest
+            path.write_text(text, encoding="utf-8")
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
     print(f"kept {len(kept)} rows -> {len(roles)} distinct roles -> {len(shortlist)} on the shortlist")
@@ -316,6 +321,8 @@ def main(argv=None):
         print(f"AI readings by {reader.model}: {reader.summary()}")
         if count := sum(bool(check.by_ai) for check in checks.values()):
             print(f"  in {count} postings it found a rule that the keyword check had missed")
+        if briefs is not None:
+            print(f"introductions for the page: {writer.summary()}")
     if memory.runs:
         print(f"new since your earlier runs: {sum(not role.seen for role in shortlist)} (marked with +)")
     if settings.report_rows:

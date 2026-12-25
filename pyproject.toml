@@ -21,4 +21,4 @@ internship-finder = "internship_finder.cli:main"
 packages = ["internship_finder"]
 
 [tool.setuptools.package-data]
-internship_finder = ["data/*.txt"]
+internship_finder = ["data/*.txt", "data/page.*"]

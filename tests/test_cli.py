@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from internship_finder import claude, cli, jd
+from internship_finder import brief, claude, cli, jd
 from internship_finder.ai import Reading
 from internship_finder.questions import Question
 from internship_finder.readers import BLOCKED, OK, Posting
@@ -72,6 +72,7 @@ class RunTest(unittest.TestCase):
             cli.main(["--config", str(folder / "config.toml"), *flags])
         tables = {}
         self.page = next((folder / "out").glob("shortlist_*.html")).read_text(encoding="utf-8")
+        self.assertEqual((folder / "out/index.html").read_text(encoding="utf-8"), self.page)
         for name in ("shortlist", "dropped"):
             with max((folder / "out").glob(f"{name}_*.csv")).open(encoding="utf-8-sig", newline="") as handle:
                 tables[name] = list(csv.DictReader(handle))
@@ -100,7 +101,8 @@ class RunTest(unittest.TestCase):
         tables, printed = self.run_cli(earlier=earlier)
         self.assertEqual([row["seen"] for row in tables["shortlist"]], ["2026-01-02", "", ""])
         self.assertIn("new since your earlier runs: 2", printed)
-        self.assertEqual(self.page.count("<article"), 3)
+        self.assertEqual(self.page.count("<dialog "), 3)
+        self.assertEqual(self.page.count(" data-fresh"), 2)
 
     def test_everything_left_out_is_written_down(self):
         tables, printed = self.run_cli()
@@ -123,13 +125,18 @@ class RunTest(unittest.TestCase):
                 super().__init__(settings, connect=lambda: None)
 
             def read(self, jobs, tell):
-                jobs_read.extend(role.company for role, _ in jobs)
+                jobs_read.append([role.company for role, _ in jobs])
+                if self.task.parse == brief.parse:
+                    return {BOARD + "1": brief.Brief(intro="Acme makes anvils.")}
                 self.asked, self.cost = 2, 0.01
                 return {BOARD + "1": Reading(9, "Writes Scala.", "Knows none."),
                         BOARD + "2": Reading(3, rules=[(jd.CITIZEN, "citizens only")])}
 
         tables, printed = self.run_cli("--ai", reader=Reader)
-        self.assertEqual(jobs_read, ["Beta", "Acme"])  # the best first, and only those that could be downloaded
+        # The best first, and only those that could be downloaded. Then the introductions, in the new order.
+        self.assertEqual(jobs_read, [["Beta", "Acme"], ["Acme", "Beta"]])
+        self.assertIn("Acme makes anvils.", self.page)
+        self.assertIn("1 roles have no introduction yet", self.page)
         rows = {row["company"]: row for row in tables["shortlist"]}
         self.assertEqual((rows["Acme"]["ai_fit"], rows["Acme"]["ai_note"]), ("9", "Writes Scala. Knows none."))
         self.assertEqual(rows["Tapped"]["ai_fit"], "")
@@ -147,6 +154,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(tables, plain)  # the run goes on as if the AI reading were off
         self.assertIn("no new AI readings in this run: you are not signed in", self.warned.getvalue())
         self.assertIn("2 left for the next run", printed)
+        self.assertIn("2 roles have no introduction yet", self.page)
 
     def test_ai_reading_that_stops_says_why(self):
         class Refused(Exception):

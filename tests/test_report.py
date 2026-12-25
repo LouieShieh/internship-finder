@@ -1,11 +1,15 @@
+import re
 import unittest
-from datetime import date
+from datetime import date, datetime
+from pathlib import Path
 
-from internship_finder import jd, report
+from internship_finder import ai, jd, report, words
+from internship_finder.brief import Brief
 from internship_finder.pipeline import Role
-from internship_finder.readers import OK, Posting
+from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
 
-TODAY = date(2026, 12, 24)
+NOW = datetime(2026, 12, 24, 8, 5)
+TODAY = NOW.date()
 DUTIES = ("Build internal tools in Python and React with a small team. Write tests for everything that you ship. "
           "Present your project to the whole company at the end of the summer.")
 
@@ -33,15 +37,14 @@ class WorkTest(unittest.TestCase):
 
 
 class PageTest(unittest.TestCase):
-    def page(self, *roles, **options):
-        posting = Posting(OK, f"Responsibilities {DUTIES}")
-        postings = {role.url: posting for role in roles}
-        checks = {role.url: jd.check(posting) for role in roles}
-        return report.page(list(roles), postings, checks, TODAY, **options)
+    def page(self, *roles, text=f"Responsibilities {DUTIES}", status=OK, **options):
+        posting = Posting(status, text)
+        checks = {role.url: jd.check(posting, ((2028, 12), (2030, 5))) for role in roles}
+        return report.page(list(roles), {role.url: posting for role in roles}, checks, NOW, **options)
 
     def role(self, **fields):
         return Role(**{"company": "Acme", "title": "Data Intern", "urls": ["https://acme.com/1"], "score": 50,
-                       "jd": "no restriction wording found", "why": "+30 software job; +6 new", **fields})
+                       "why": "+30 software job; +6 new", **fields})
 
     def test_a_row_for_your_spreadsheet(self):
         role = self.role(title="=Data\tIntern {today}", salary="$30/hr", posted=date(2026, 12, 20))
@@ -51,49 +54,124 @@ class PageTest(unittest.TestCase):
         self.assertIn('data-row="Acme\tData Intern\thttps://acme.com/1\t{today}"', self.page(self.role()))
         self.assertIn('data-row="&lt;&quot;Acme"', self.page(self.role(), cells=['<"{company}']))
 
-    def test_a_card(self):
-        page = self.page(self.role(form="no sponsorship question", closes=date(2027, 1, 5), h1b=12))
-        for text in ('<a href="https://acme.com/1"', "Data Intern", DUTIES, "no sponsorship question",
-                     "closes 截止 01-05", "H-1B 12",
-                     "+30 software job<br>+6 new", 'data-fresh="1"', 'data-clear="1"', "new 新"):
+    def test_a_role(self):
+        page = self.page(self.role(closes=date(2027, 1, 5), h1b=1200, salary="$87360/annual", ai_fit=8))
+        for text in ("Data Intern</button>", DUTIES, "<dd>1/5 (12 days left)</dd>", "<dd>1,200</dd>", "<dd>8/10</dd>",
+                     "<span>Acme</span><span>$87,360/year</span><span>12 days left</span>",
+                     "<td>+30</td><td>software job</td>",
+                     "<td>+14</td><td>smaller parts</td>", " data-fresh", " data-clear", " data-soon", "No. 1 · 50 points"):
             self.assertIn(text, page)
-        self.assertNotIn('class="warn"', page)
+        self.assertNotIn('class="care"', page)
 
-    def test_warnings_and_marks(self):
-        page = self.page(self.role(jd="⚠ no sponsorship: unable to sponsor", seen=date(2026, 12, 10)))
-        self.assertIn('<p class="warn">⚠ no sponsorship: unable to sponsor</p>', page)
-        self.assertNotIn("data-clear", page)
-        self.assertNotIn("data-fresh", page)
-        self.assertIn("on your list since 上榜 12-10", page)
+    def test_the_button_leads_to_the_form(self):
+        url = "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666"
+        page = self.page(self.role(urls=[url]))
+        self.assertEqual(page.count(f'href="{url}/application"'), 2)  # on the chart and in the details
+        self.assertEqual(page.count(f'href="{url}"'), 1)
+        self.assertNotIn("Read the posting", self.page(self.role()))  # it is the same page
+
+    def test_an_introduction(self):
+        text = Brief("Tools for smiths", "Acme makes anvils.", ["Build tools"], ["Python"], [], ["Python"], ["Go"],
+                     "$30 per hour", "June to August")
+        page = self.page(self.role(), briefs={"https://acme.com/1": text})
+        for part in ("Tools for smiths", "Acme makes anvils.", "<h3>What you lack</h3><ul><li>Go</li></ul>", "$30/hr",
+                     "<dd>June to August</dd>", "Claude wrote this introduction"):
+            self.assertIn(part, page)
+        self.assertNotIn("Nice to have", page)
+        self.assertNotIn("no introduction yet", page)
+        self.assertNotIn(DUTIES, page)
+
+    def test_when_there_is_no_introduction(self):
+        self.assertIn("1 roles have no introduction yet", self.page(self.role(), briefs={}))
+        self.assertNotIn("no introduction yet", self.page(self.role()))  # nobody asked Claude
+        blocked = self.page(self.role(), status=BLOCKED, briefs={})
+        self.assertIn("only opens in a browser", blocked)
+        self.assertNotIn("no introduction yet", blocked)
+        self.assertNotIn(" data-clear", blocked)
+
+    def test_warnings(self):
+        text = f"We are unable to sponsor visas. {DUTIES} You will graduate by May 2027."
+        page = self.page(self.role(seen=date(2026, 12, 10)), text=text)
+        self.assertIn("<b>No sponsorship</b><q>unable to sponsor</q>", page)
+        self.assertIn("<b>The graduation date doesn’t fit</b><q>2027</q>", page)
+        self.assertNotIn(" data-clear", page)
+        self.assertNotIn(" data-fresh", page)
+        self.assertIn("gone", self.page(self.role(), status=CLOSED))
+
+    def test_how_far_it_moved(self):
+        roles = [self.role(urls=[f"https://acme.com/{place}"], seen=TODAY, place_before=place) for place in (3, 1, None)]
+        page = self.page(*roles)
+        self.assertIn('title="Up 2 since last time">↑2<', page)
+        self.assertIn('title="Down 1 since last time">↓1<', page)
+        self.assertEqual(page.count('class="move'), 2)
 
     def test_text_from_the_web_stays_text(self):
-        page = self.page(self.role(title="<script>alert(1)</script>", company='"><img src=x>', urls=["javascript:alert(1)"],
-                                   form="<b>"))
-        for text in ("<script>alert", "<img", "javascript:alert", "<b>"):
-            self.assertNotIn(text, page)
+        role = self.role(title="<script>alert(1)</script>", company='"><img src=x>', urls=["javascript:alert(1)"])
+        text = Brief("<i>", "<b>x", ["<u>"], [], [], ["<s>"], [], "<a>", "<p>")
+        page = self.page(role, briefs={"javascript:alert(1)": text})
+        for text in ("<script>alert", "<img", "javascript:alert", "<i>", "<b>", "<u>", "<s>", "<a>"):
+            self.assertNotIn(text, page.replace('data-id="javascript', ""))
 
     def test_length_and_filters(self):
-        roles = [self.role(urls=[f"https://acme.com/{i}"]) for i in range(3)]
-        self.assertEqual(self.page(*roles, limit=2).count("<article"), 2)
-        self.assertIn('value="fresh"', self.page(*roles))
-        first = self.page(*roles, memory=False, notes=False)  # nothing to compare with yet
+        roles = [self.role(urls=[f"https://acme.com/{i}"]) for i in range(5)]
+        page = self.page(*roles, limit=4)
+        self.assertEqual((page.count("<dialog "), page.count("5 open roles")), (4, 1))
+        self.assertIn('<ol class="rest" start="4"><li id="no4"', page)
+        self.assertIn('value="fresh"', page)
+        self.assertNotIn('value="soon"', page)
+        first = self.page(*roles, memory=False)  # nothing to compare with yet
         self.assertNotIn('value="fresh"', first)
-        self.assertNotIn('value="unnoted"', first)
-        self.assertNotIn("new 新", first)
-
-    def test_deadlines_in_two_weeks_can_be_picked_out(self):
-        near, far, past = (self.role(closes=day) for day in (date(2027, 1, 5), date(2027, 1, 20), date(2026, 12, 1)))
-        self.assertIn('data-soon="1"', self.page(near))
-        self.assertIn('value="soon"', self.page(near))
-        self.assertNotIn("soon", self.page(far, past, self.role()))
+        self.assertNotIn("new today", first)
 
     def test_roles_that_a_company_limit_kept_off_the_list(self):
         hidden = self.role(title="Web <Intern>", company="Beta", urls=["https://beta.com/2"], applied_at_company=4)
         page = self.page(self.role(), limited=[hidden])
-        self.assertIn('<a href="https://beta.com/2" target="_blank" rel="noopener">Web &lt;Intern&gt;</a> · Beta', page)
-        self.assertIn("投过这家 4", page)
-        self.assertEqual(page.count("<article"), 1)
-        self.assertNotIn("company limit", self.page(self.role()))
+        self.assertIn('<a href="https://beta.com/2" target="_blank" rel="noopener">Web &lt;Intern&gt;</a>'
+                      '<span class="soft"> Beta · 4 sent</span>', page)
+        self.assertNotIn("enough applications", self.page(self.role()))
+
+
+class WordsTest(unittest.TestCase):
+    def test_both_languages_have_the_same_words(self):
+        english, chinese = words.TEXT["en"], words.TEXT["zh"]
+        self.assertEqual(english.keys(), chinese.keys())
+        for name in english:
+            self.assertEqual(*(set(re.findall(r"{(\w+)}", text[name])) for text in (english, chinese)), name)
+
+    def test_every_flag_has_a_chinese_name(self):
+        flags = {check[0] for check in jd.CHECKS} | {rule.label for rule in ai.RULES.values()} | jd.HARD
+        self.assertLessEqual(flags | set(jd.IMPLIED_BY), words.LABELS.keys())
+
+    def test_every_reason_for_a_score_has_a_chinese_wording(self):
+        chinese = words.Words("zh")
+        source = (Path(report.__file__).parent / "score.py").read_text(encoding="utf-8")
+        reasons = {"other roles there rank higher", "same posting as Acme", "class year: junior",
+                   f"the form {jd.ASKS_STATUS}",
+                   f"other postings there: {jd.VISA}", f"{jd.NO_SPONSOR}, but takes CPT/OPT", "not summer: fall 2027",
+                   f"{jd.LONG}: 6 months", "H-1B approvals 12", "AI: fit 8/10", "skills 1/2: python", "skills 0/2: none"}
+        reasons |= {text for text in re.findall(r'add\([^"\n]*?, "([^"]+)"', source) if text != "skills"}
+        self.assertGreater(len(reasons), 25)
+        for reason in reasons:
+            with self.subTest(reason=reason):
+                self.assertNotEqual(chinese.phrase(reason), reason)
+        for note in ("asks about sponsorship", "2 answers to write", "needs a transcript", "asks: Are you a sophomore?"):
+            self.assertNotEqual(chinese.phrase(note), note)
+
+    def test_pay_and_places(self):
+        english, chinese = words.Words(), words.Words("zh")
+        for text, expected in (("$18–\u2060$35/hr", "$18–35/小时"), ("22 USD/hr", "$22/小时"), ("$87360/annual", "$87,360/年"),
+                               ("$2,000–$2,500/wk", "$2,000–2,500/周"), ("$22.50 p/h", "$22.50/小时"),
+                               ("$30.00 per hour", "$30.00/小时"), ("Paid", "Paid")):
+            self.assertEqual(chinese.pay(text), expected)
+        self.assertEqual(english.pay("$18-$35 per hour"), "$18–35/hr")
+        self.assertEqual(chinese.places("Austin, TX; Remote; Reno, NV; +3 more"), "Austin, TX、Remote 等 6 处")
+        self.assertEqual(english.places("Austin, TX; Remote; Reno, NV"), "Austin, TX; Remote and 1 more")
+
+    def test_a_chinese_page(self):
+        role = Role(company="Acme", title="Data Intern", urls=["https://acme.com/1"], score=30, why="+30 software job")
+        page = report.page([role], {}, {}, NOW, language="zh")
+        for text in ('lang="zh-CN"', "今天最值得投的 1 个实习", "12 月 24 日 08:05 更新", "软件岗", "去申请"):
+            self.assertIn(text, page)
 
 
 if __name__ == "__main__":
