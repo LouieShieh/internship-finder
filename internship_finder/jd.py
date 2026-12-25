@@ -280,8 +280,10 @@ _PAST_JUNIOR = re.compile(r"complet\w+ [^.;]{0,30}\b(junior|third|three|3rd)\b|e
 _FROM_JUNIOR = re.compile(r"\bjuniors?\b|\bsophomore year\b|\b(two|2) (full )?(academic )?years?\b|\bthird[- ]year\b", re.I)
 
 
-# "We may not be able to employ candidates in certain visa categories": ask, or apply and see.
-NOT_CERTAIN = re.compile(r"\bmay not be able to\b", re.I)
+# "We may not be able to employ candidates in certain visa categories"; "without the need for current sponsorship",
+# which a student on CPT doesn't need; "proof of citizenship or permanent residency", which any passport gives.
+NOT_CERTAIN = re.compile(r"\bmay not be able to\b|\bneed for current (visa )?sponsor(?!ship,? (and|or|nor)\b)|"
+                         r"\bproof of their (country of )?citizenship\b", re.I)
 
 
 def seniors_only(words):
@@ -489,8 +491,10 @@ def with_reading(check, reading, window=None, year=None):
     for label, quote in reading.rules:
         if label == NOT_YOUR_YEAR and junior and takes_juniors(quote):
             label = CLASS_YEAR  # the AI took "junior or senior" for a rule against you
-        if label == VISA and check.takes_opt:
+        if label == VISA and (check.takes_opt or NOT_CERTAIN.search(quote)):
             label = NO_SPONSOR  # "we accept CPT, but can't sponsor now or in the future"
+        if label == US_PERSON and NOT_CERTAIN.search(quote):
+            label = EXPORT
         if label == SEASON and any(season.startswith("summer") for season in check.seasons):
             continue  # it names the summer too
         if label in merged.labels or merged.labels & IMPLIED_BY.get(label, set()):

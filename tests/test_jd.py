@@ -362,6 +362,7 @@ class BarredTest(unittest.TestCase):
         text = "We do not sponsor visas for interns."
         self.assertIsNone(self.barred(text))
         self.assertEqual(self.barred(text, sponsorship=True), jd.NO_SPONSOR)
+        self.assertIsNone(self.barred("Authorized to work without the need for current sponsorship.", sponsorship=True))
         self.assertIsNone(self.barred("We accept students on CPT. " + text, sponsorship=True))
 
     def test_a_rule_that_the_ai_reading_did_not_find(self):
@@ -383,6 +384,16 @@ class BarredTest(unittest.TestCase):
         reading = Reading(5, rules=[(jd.NOT_YOUR_YEAR, "Juniors only")])
         early = jd.with_reading(JDCheck(), reading, ((2028, 5), (2028, 6)), 2027)
         self.assertEqual(early.barred()[0], jd.NOT_YOUR_YEAR)
+
+    def test_rules_that_the_ai_reading_took_too_strictly(self):
+        for rule, text, label in (
+                (jd.VISA, "Authorized to work without the need for current sponsorship by the company.", jd.NO_SPONSOR),
+                (jd.VISA, "We may not be able to employ candidates in certain visa categories.", jd.NO_SPONSOR),
+                (jd.US_PERSON, "Provide either proof of their country of citizenship or of residency.", jd.EXPORT)):
+            check = jd.with_reading(JDCheck(), Reading(5, rules=[(rule, text)]))
+            self.assertEqual((check.labels, check.barred(True)), ({label}, None), text)
+        text = "Authorized to work without the need for current sponsorship, or future sponsorship."
+        self.assertEqual(jd.with_reading(JDCheck(), Reading(5, rules=[(jd.VISA, text)])).barred()[0], jd.VISA)
 
     def test_graduation_dates_that_the_ai_reading_got_wrong(self):
         text = "Completing their degree between December 2027 and May 2029."
