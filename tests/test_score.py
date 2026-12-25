@@ -1,10 +1,11 @@
 import unittest
 from datetime import date
 
-from internship_finder import jd
+from internship_finder import forms, jd
 from internship_finder.ai import RULES, Reading
 from internship_finder.filters import LIKELY, POSSIBLE, STRONG
 from internship_finder.pipeline import Role
+from internship_finder.questions import YES_NO, Question
 from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
 from internship_finder.score import Profile, explain, hourly_pay, rank, score, skill_names, skills_in
 
@@ -112,6 +113,21 @@ class ScoreTest(unittest.TestCase):
         refusal, welcome = "We are unable to sponsor new visas. ", "However, we can support OPT."
         self.assertLess(points(role(), STACK + refusal), points(role(), STACK + refusal + welcome))
         self.assertGreater(points(role(), STACK + "OPT/CPT candidates welcome."), points(role(), STACK))
+
+    def test_what_the_application_form_asks(self):
+        def with_form(*questions):
+            posting = Posting(OK, STACK)
+            check = jd.with_form(jd.check(posting, WINDOW, 2027), forms.check(questions, WINDOW, 2027))
+            return score(role(), TODAY, PROFILE, posting, check)[0]
+
+        usual = with_form(Question("Will you now or in the future require sponsorship?", True, YES_NO))
+        self.assertEqual(usual, points(role(), STACK))
+        self.assertGreater(with_form(Question("Why us?")), usual)  # it doesn't ask about sponsorship at all
+        counts_opt = with_form(Question("Do you need sponsorship (e.g. H-1B, OPT)?", True, YES_NO))
+        citizens = with_form(Question("Are you a US person?", True, YES_NO))
+        self.assertGreater(usual, counts_opt)
+        self.assertGreater(counts_opt, citizens)
+        self.assertGreater(citizens, with_form(Question("You must be a US person. Are you one?", True, YES_NO)))
 
     def test_a_preferred_class_year_is_not_a_rule(self):
         clean, wanted, required = (points(role(), STACK + text) for text in (

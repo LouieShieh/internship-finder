@@ -11,6 +11,7 @@ from unittest import mock
 
 from internship_finder import claude, cli, jd
 from internship_finder.ai import Reading
+from internship_finder.questions import Question
 from internship_finder.readers import BLOCKED, OK, Posting
 from internship_finder.senders import API
 from internship_finder.sources import Listing
@@ -41,7 +42,8 @@ class RunTest(unittest.TestCase):
     POSTINGS = {
         BOARD + "1": Posting(OK, "You will write Scala. You must not require sponsorship now or in the future."),
         BOARD + "2": Posting(OK, "You will write Python and React. First published: 2026-01-05. "
-                                 f"Application deadline: {SOON.isoformat()}."),
+                                 f"Application deadline: {SOON.isoformat()}.",
+                             form=[Question("Why do you want to work here?", True, (), "essay")]),
         BOARD + "6": Posting(BLOCKED),
     }
 
@@ -78,6 +80,8 @@ class RunTest(unittest.TestCase):
         self.assertIn("no visa holders", tables["shortlist"][-1]["jd_check"])
         self.assertIn("skills 2/2: python, react", tables["shortlist"][0]["why"])
         self.assertEqual(tables["shortlist"][0]["first_listed"], "2026-01-05")
+        self.assertEqual([row["form"] for row in tables["shortlist"]],
+                         ["no sponsorship question; 1 answer to write", "", ""])
         self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 refused with a browser check", printed)
 
     def test_everything_left_out_is_written_down(self):

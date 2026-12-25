@@ -166,6 +166,10 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
                 add(-3 if check.takes_opt else -12, label + (", but takes CPT/OPT" if check.takes_opt else ""))
             elif label == jd.EXPORT:
                 add(-10, label)
+            elif label == jd.ASKS_STATUS:
+                add(-25, f"the form {label}")
+            elif label == jd.COUNTS_OPT:
+                add(-12, f"the form {label}")
             elif label == jd.CLASS_YEAR:
                 must = SENIOR_ONLY.search(words) and not JUNIOR.search(words) and not PREFERENCE.search(words)
                 add(-15 if must else -3, f"class year: {words}")
@@ -183,6 +187,8 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
                 add(-30, f"{label}: {words}")
         if check.takes_opt and jd.NO_SPONSOR not in check.labels:
             add(4, "takes CPT/OPT")
+        if check.form and not check.form.asks_sponsorship and not check.labels & {*jd.HARD, jd.ASKS_STATUS}:
+            add(4, "form doesn't ask about sponsorship")
         if check.grad_mismatch:
             add(-25, "graduation year doesn't fit")
         elif check.grad_fit:

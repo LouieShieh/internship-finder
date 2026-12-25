@@ -162,7 +162,8 @@ The file is opened read-only and never modified.
 | `h1b_employer` | The legal name that matched, so you can check it ("+N more" when several entities were summed)<br>匹配到的法定公司名，方便核对（多个实体加总时显示 "+N more"） |
 | `list_sponsorship` | `offers` if a list marks the role as offering sponsorship<br>列表标了"提供担保"的显示 `offers` |
 | `applied_at_company` | How many of your applications are at this company<br>你在这家公司已经投了几个 |
-| `jd_check` | Result of the job description check<br>JD 检查结果 |
+| `jd_check` | Result of the job description check, including the rules found on the application form<br>JD 检查结果，包括在申请表里查到的限制 |
+| `form` | What the [application form](#application-form--申请表) asks for: sponsorship, answers to write, GPA and so on. Empty if the job site doesn't show its form to programs<br>[申请表](#application-form--申请表)里要填什么：问不问担保、要写几篇回答、要不要 GPA 等。招聘网站不公开申请表的，这一列是空的 |
 | `sources` | Which lists carry the role<br>哪些列表收录了这个岗位 |
 | `url` | The application link (a direct job-site link when any list has one)<br>投递链接（只要有列表给了招聘系统的直链，就优先用直链） |
 
@@ -239,6 +240,32 @@ accepts F-1 students. Read the posting, and ask your school's international stud
 before you accept an offer.
 
 **这只是关键词搜索，不是结论。** "no restriction wording found" 不代表公司接受 F-1 学生。投之前请读原文，接 offer 之前请向学校的国际学生办公室确认 CPT。
+
+### Application form / 申请表
+
+Some employers state a rule only on the form: the posting welcomes everyone, and the form then offers no graduation date
+after June 2028. Greenhouse, Ashby, Lever, Workable and BambooHR show the form without a sign-in, so for postings there
+the tool reads its questions too. It never fills in or sends anything.
+
+有些公司只在申请表里写限制：正文谁都欢迎，申请表里的毕业时间却最晚只能选 2028 年 6 月。Greenhouse、Ashby、Lever、Workable 和 BambooHR 不用登录就能看到申请表，所以这几家的岗位会连申请表的问题一起读。程序只看，不会填写，也不会提交任何东西。
+
+A question isn't a rule, so only these count, and `jd_check` marks them with "the form says":
+
+问题本身不算限制，所以只有下面几种会算，`jd_check` 里会标上 "the form says"：
+
+| On the form 申请表里 | Flag 标记 |
+|---|---|
+| None of the graduation dates to choose from is yours, or "Will you graduate by August 2028?"<br>可选的毕业时间里没有你的，或者直接问"你会在 2028 年 8 月前毕业吗？" | graduation date |
+| "Are you a rising senior?"<br>问你是不是升大四 | `class year` |
+| "You must be a U.S. person. Are you?"<br>写明必须是 U.S. person | `U.S. person/export control`, `citizenship/clearance` |
+| "Are you a U.S. person?", with no rule next to it<br>只问你是不是 U.S. person，没写规定 | `asks if you are a U.S. person` |
+| "Do you need sponsorship (e.g. H-1B, OPT)?" You would have to say yes even for an internship<br>把 OPT/CPT 也算成担保：就算只是实习，你也得选"需要" | `counts CPT/OPT as sponsorship` |
+| "We are unable to sponsor visas", next to the question<br>问题旁边写了不担保 | `no sponsorship`, `no visa holders` |
+
+The `form` column notes the rest: whether you are asked about sponsorship at all, how many answers you have to write,
+whether a cover letter, a transcript, a video or your GPA is needed, and what the form says about using AI.
+
+其余的写在 `form` 列：到底问不问担保，要写几篇回答，要不要求职信、成绩单、视频或 GPA，以及对使用 AI 有什么要求。
 
 ## AI reading (optional) / AI 读 JD（可选）
 
@@ -332,6 +359,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Says it takes students on CPT/OPT / a list says it sponsors<br>写明接受 CPT/OPT / 列表标了会担保 | +4 / +5 |
 | H-1B approvals of the employer, on a log scale<br>这家公司的 H-1B 批准数（按对数算） | +1 to +6 |
 | May be export-controlled<br>可能涉及出口管制 | −10 |
+| The form asks if you are a U.S. person / counts CPT/OPT as sponsorship / doesn't ask about sponsorship<br>申请表问你是不是 U.S. person / 把 CPT/OPT 算成担保 / 完全不问担保 | −25 / −12 / +4 |
 | Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −4 to −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
 | Not in summer, or six months and longer / a list gives another season / season not stated<br>不在暑期，或者长达六个月以上 / 列表写的是别的学期 / 没写学期 | −30 / −8 / −6 |

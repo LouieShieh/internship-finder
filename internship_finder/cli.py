@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from . import claude, jd, score
+from . import claude, forms, jd, score
 from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
@@ -21,7 +21,7 @@ from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
 COLUMNS = ["score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted", "first_listed",
            "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check",
-           "sources", "url"]
+           "form", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
@@ -120,6 +120,7 @@ def shortlist_row(role):
         "list_sponsorship": ", ".join(sorted(role.sponsorship)),
         "applied_at_company": role.applied_at_company,
         "jd_check": role.jd,
+        "form": role.form,
         "sources": ",".join(sorted(role.sources)),
         "url": role.url,
     }
@@ -171,6 +172,7 @@ def score_roles(roles, today, profile, postings=None, checks=None, readings=None
         reading = (readings or {}).get(role.url)
         role.ai_fit, role.ai_note = (reading.fit, reading.note) if reading else (None, "")
         role.jd = check.summary() if check else ""
+        role.form = check.form.summary() if check and check.form else ""
         if check:
             role.closes = check.closes
             role.first_listed = min(filter(None, (role.first_listed, check.published)), default=None)
@@ -241,7 +243,10 @@ def main(argv=None):
     profile = score.Profile(settings.skills, settings.roles)
     shortlist = score_roles(shortlist, today, profile)
     postings = read_postings(shortlist, settings)
-    checks = {url: jd.check(posting, settings.grad_window, settings.year) for url, posting in postings.items()}
+    asked = {url: forms.check(posting.form, settings.grad_window, settings.year)
+             for url, posting in postings.items() if posting.form}
+    checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
+              for url, posting in postings.items()}
     shortlist = score_roles(second_look(shortlist, checks), today, profile, postings, checks)
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         readings = read_with_ai(reader, shortlist, postings, checks)
