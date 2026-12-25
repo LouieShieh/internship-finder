@@ -109,10 +109,15 @@ def skills_in(text, extra=()):
     return {name for name, pattern in patterns.items() if pattern.search(text)}
 
 
-class Profile:
-    """What you can do and want to do: [profile] in config.toml."""
+# What [weights] in config.toml can make count for more or less.
+WEIGHTS = ("skills", "wanted_role", "young_programs", "h1b", "pay", "new", "new_company")
 
-    def __init__(self, skills=(), roles=()):
+
+class Profile:
+    """What you can do and want to do, [profile] in config.toml, and what matters to you, [weights]."""
+
+    def __init__(self, skills=(), roles=(), weights=None):
+        self.weights = weights or {}
         self.skills = skill_names(skills)
         self.roles = [str(role) for role in roles]
         self.role_patterns = [re.compile(r"\b" + re.sub(r"[\s-]+", r"[\\s-]?", re.escape(role).replace("\\ ", " ")
@@ -122,7 +127,12 @@ class Profile:
 def score(role, today, profile=None, posting=None, check=None, reading=None):
     """Return (points, reasons). Pure function of the role, its posting text, your profile and the AI's reading."""
     parts = []
-    add = lambda points, why: parts.append((points, why)) if points else None  # noqa: E731
+
+    def add(points, why, weight=None):
+        points = round(points * (profile.weights.get(weight, 1) if profile else 1))
+        if points:
+            parts.append((points, why))
+
     text = posting.text if posting and check and check.readable else ""
 
     # What the job is. A vague title ("Summer Engineering Internship") counts for less than what the posting asks for.
@@ -136,22 +146,22 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
     if role.grade == STRONG and OTHER_ENGINEERING.search(role.title):
         add(-6, "hardware side")
     if role.underclass:
-        add(20, "program for first/second-years")
+        add(20, "program for first/second-years", "young_programs")
     elif YOUNG.search(text) and not check.labels & {jd.CLASS_YEAR, jd.NOT_YOUR_YEAR}:  # "completed your sophomore year"
-        add(8, "open to first/second-years")
+        add(8, "open to first/second-years", "young_programs")
     if profile:
         wanted = next((name for name, p in zip(profile.roles, profile.role_patterns) if p.search(role.title)), None)
         if wanted:
-            add(6, f"wanted role: {wanted}")
+            add(6, f"wanted role: {wanted}", "wanted_role")
         asked = skills_in(text, profile.skills) if text else skill_names(role.skills)
         if profile.skills and asked:
             have = asked & profile.skills
             # Both the share and the number count: 10 of 16 and 5 of 5 are good matches, 1 of 1 says little.
             share = (len(have) + 1.5) / (len(asked) + 3)
             add(round(16 * share + min(6, len(have))), f"skills {len(have)}/{len(asked)}: "
-                + (", ".join(sorted(have)[:6]) or "none"))
+                + (", ".join(sorted(have)[:6]) or "none"), "skills")
         elif profile.skills:
-            add(11, "skills not known")
+            add(11, "skills not known", "skills")
     if reading:  # 5 is neutral, so a posting the AI hasn't read is treated as average
         add(4 * (reading.fit - 5), f"AI: fit {reading.fit}/10")
 
@@ -209,7 +219,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
         # The company may ask on its application form instead. A posting that welcomes CPT/OPT settles it.
         add(0 if check and check.takes_opt else -8, "list says no sponsorship")
     if role.h1b:
-        add(min(6, 1 + round(2 * math.log10(role.h1b))), f"H-1B approvals {role.h1b}")
+        add(min(9, 1 + 2 * math.log10(role.h1b)), f"H-1B approvals {role.h1b}", "h1b")
     if role.other_season:
         add(-8, f"a list says {role.other_season}")
     elif not role.season_known and not (check and check.summer):
@@ -219,18 +229,18 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
 
     pay = hourly_pay(role.salary) or hourly_pay(text)
     if pay:
-        add(6 if pay >= 40 else 3 if pay >= 28 else 0 if pay >= 20 else -4, f"${pay}/hr")
+        add(6 if pay >= 40 else 3 if pay >= 28 else 0 if pay >= 20 else -4, f"${pay}/hr", "pay")
 
     # When it was posted, and where you have already been
     dates = [day for day in (role.posted, role.first_listed) if day]
     if dates:
-        add(max(0, 6 - (today - min(dates)).days // 2), "new")
+        add(max(0, 6 - (today - min(dates)).days // 2), "new", "new")
     if role.closes:
         left = (role.closes - today).days
         add(-50 if left < 0 else 3 if left <= 10 else 0,
             f"closed on {role.closes}" if left < 0 else f"closes in {left} days")
     if not role.applied_at_company:
-        add(4, "new company")
+        add(4, "new company", "new_company")
     elif not role.limit_raised:
         add(-3 * min(role.applied_at_company, 3), f"{role.applied_at_company} applied there")
     return sum(points for points, _ in parts), sorted(parts, key=lambda part: -abs(part[0]))

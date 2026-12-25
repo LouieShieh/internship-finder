@@ -18,6 +18,17 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # skills = ["Python", "Java", "React", "PostgreSQL", "Docker"]
 # roles = ["full stack", "machine learning", "security"]     # words you like to see in a title / 你希望职位名里出现的词
 
+[weights]
+# Makes a part of the score count for more or less: 2 is double, 0 leaves it out. The rest of the ranking stays the same.
+# 让某一项分数更重或更轻：2 是两倍，0 是不算。其他规则不变。
+# skills = 1
+# wanted_role = 1        # a word from `roles` in the title / 职位名里有 roles 里的词
+# young_programs = 1.5   # programs for first- and second-year students / 面向大一、大二的项目
+# h1b = 2                # employers with many H-1B approvals / H-1B 批准数多的公司
+# pay = 1
+# new = 0.5              # posted in the last days / 最近几天发布的
+# new_company = 1        # no application there yet / 还没投过的公司
+
 [company_limits]
 # Overrides max_per_company for single companies. With a higher limit, earlier applications there also stop
 # lowering a role's score. / 给个别公司单独设上限，覆盖 max_per_company。调高之后，之前投过这家也不再扣分。

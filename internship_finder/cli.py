@@ -240,7 +240,7 @@ def main(argv=None):
         hidden[f"fewer than {settings.min_h1b} H-1B approvals"] = before - len(shortlist)
 
     # Rank once on what the lists say, read the postings in that order, then rank again on what they say.
-    profile = score.Profile(settings.skills, settings.roles)
+    profile = score.Profile(settings.skills, settings.roles, settings.weights)
     shortlist = score_roles(shortlist, today, profile)
     postings = read_postings(shortlist, settings)
     asked = {url: forms.check(posting.form, settings.grad_window, settings.year)

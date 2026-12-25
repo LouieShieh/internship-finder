@@ -357,7 +357,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
 | Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
 | Says it takes students on CPT/OPT / a list says it sponsors<br>写明接受 CPT/OPT / 列表标了会担保 | +4 / +5 |
-| H-1B approvals of the employer, on a log scale<br>这家公司的 H-1B 批准数（按对数算） | +1 to +6 |
+| H-1B approvals of the employer, on a log scale<br>这家公司的 H-1B 批准数（按对数算） | +1 to +9 |
 | May be export-controlled<br>可能涉及出口管制 | −10 |
 | The form asks if you are a U.S. person / counts CPT/OPT as sponsorship / doesn't ask about sponsorship<br>申请表问你是不是 U.S. person / 把 CPT/OPT 算成担保 / 完全不问担保 | −25 / −12 / +4 |
 | Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −4 to −20 |
@@ -371,9 +371,16 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
 
 The weights are judgment calls, not a trained model. They live in one function, `score()` in
-`internship_finder/score.py`, so they are easy to change.
+`internship_finder/score.py`. To make a part count for more or less, use `[weights]` in `config.toml`; for example,
+`h1b = 2` doubles the points for H-1B approvals.
 
-这些分值是凭经验定的，不是训练出来的模型。它们都在 `internship_finder/score.py` 的 `score()` 函数里，很容易改。
+这些分值是凭经验定的，不是训练出来的模型。它们都在 `internship_finder/score.py` 的 `score()` 函数里。想让某一项更重或更轻，在 `config.toml` 的 `[weights]` 里设，比如 `h1b = 2` 就是把 H-1B 批准数这一项的分数翻倍。
+
+**A good source for your own weights is your own record.** Once you have a hundred applications, compare which kinds of
+postings answered: programs for your class year or regular ones, large employers or small ones, early applications or
+late ones.
+
+**定权重最好的依据是你自己的投递记录。** 投到一百个左右，就可以比较哪类岗位给了回音：面向你这个年级的项目还是普通岗位，大公司还是小公司，投得早的还是投得晚的。
 
 ## H-1B data / H-1B 数据
 

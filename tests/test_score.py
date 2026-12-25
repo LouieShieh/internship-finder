@@ -178,6 +178,17 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(points(role("Software Engineer Intern - National Security")), points(role()) - 15)
         self.assertEqual(points(role(company="Navy Federal Credit Union")), points(role()))
 
+    def test_your_own_weights(self):
+        def parts(**weights):
+            profile = Profile(["Python"], ["AI"], weights)
+            return {why: points for points, why in score(role(h1b=1000, h1b_employer="ACME"), TODAY, profile)[1]}
+
+        usual, mine = parts(), parts(h1b=2, new=0)
+        self.assertEqual((usual["H-1B approvals 1000"], mine["H-1B approvals 1000"]), (7, 14))
+        self.assertIn("new", usual)
+        self.assertNotIn("new", mine)
+        self.assertEqual(usual["software job"], mine["software job"])
+
     def test_works_without_a_profile(self):
         self.assertGreater(points(role(), STACK, profile=None), 0)
 

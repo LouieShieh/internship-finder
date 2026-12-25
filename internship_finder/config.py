@@ -4,6 +4,7 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
+from .score import WEIGHTS
 from .sources import SOURCE_URLS
 
 ALL = 1_000_000
@@ -21,6 +22,7 @@ class Settings:
     # What you can do and want: used for the ranking
     skills: list = field(default_factory=list)
     roles: list = field(default_factory=list)
+    weights: dict = field(default_factory=dict)  # {"h1b": 2}: that part of the score counts double
     sources: list = field(default_factory=lambda: list(SOURCE_URLS))
     source_urls: dict = field(default_factory=dict)  # override a list's URL, e.g. for another cycle
     # Your applications file (CSV or XLSX). Read-only.
@@ -98,10 +100,17 @@ def load_config(path):
     base = path.resolve().parent
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     known = {f.name for f in fields(Settings)}
-    values = {"company_limits": data["company_limits"]} if "company_limits" in data else {}
-    unknown = set(data) - set(CONFIG_KEYS) - {"company_limits"}
+    values = {section: data[section] for section in ("company_limits", "weights") if section in data}
+    unknown = set(data) - set(CONFIG_KEYS) - {"company_limits", "weights"}
     if unknown:
         raise ValueError(f"{path}: unknown section(s): {', '.join(sorted(unknown))}")
+    unknown = set(values.get("weights", ())) - set(WEIGHTS)
+    if unknown:
+        raise ValueError(f"{path}: unknown key(s) in [weights]: {', '.join(sorted(unknown))}; it can have "
+                         f"{', '.join(WEIGHTS)}")
+    if wrong := [key for key, value in values.get("weights", {}).items()
+                 if not isinstance(value, (int, float)) or not 0 <= value <= 10]:
+        raise ValueError(f"{path}: [weights] needs numbers from 0 to 10: {', '.join(wrong)}")
     for section, keys in CONFIG_KEYS.items():
         table = data.get(section, {})
         unknown = set(table) - set(keys)
