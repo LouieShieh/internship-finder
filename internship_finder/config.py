@@ -4,6 +4,7 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
+from .brief import LANGUAGES
 from .report import ROW
 from .score import WEIGHTS
 from .sources import SOURCE_URLS
@@ -55,6 +56,7 @@ class Settings:
     console_rows: int = 25
     notes: str | None = None          # files in the output folder with links you have already looked at, "picks_*.md"
     report_rows: int = 100            # roles on the web page; 0 for no page
+    language: str = "en"              # of the web page and of what Claude writes there: "en" or "zh"
     copy_row: tuple = ROW             # what the page's "Copy row" button copies, one text per spreadsheet cell
 
     def exclusion_paths(self):
@@ -93,7 +95,7 @@ CONFIG_KEYS = {
     "ai": {"enabled": "ai", "through": "ai_through", "model": "ai_model", "effort": "ai_effort",
            "max_cost": "ai_max_cost", "max_postings": "ai_max_postings", "about": "ai_about"},
     "output": {"dir": "output_dir", "cache_dir": "cache_dir", "console_rows": "console_rows",
-               "notes": "notes", "report_rows": "report_rows", "copy_row": "copy_row"},
+               "notes": "notes", "report_rows": "report_rows", "language": "language", "copy_row": "copy_row"},
 }
 PATH_FIELDS = {"applied", "output_dir", "cache_dir"}
 PATH_LIST_FIELDS = {"exclude_files", "h1b_csv"}
@@ -130,6 +132,8 @@ def load_config(path):
         values[name] = [base / Path(p).expanduser() for p in values[name]]
     if not all(isinstance(cell, str) for cell in values.get("copy_row", ())):
         raise ValueError(f"{path}: copy_row needs a list of texts, one per cell")
+    if values.get("language", "en") not in LANGUAGES:
+        raise ValueError(f"{path}: language: {values['language']!r} is not one of {', '.join(LANGUAGES)}")
     if "check_jd" in values:
         values["check_jd"] = parse_count(values["check_jd"])
     if "grad_window" in values:

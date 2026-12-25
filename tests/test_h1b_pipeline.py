@@ -217,7 +217,8 @@ class ConfigTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.toml"
             for text in ("[search]\ndayz = 7\n", "[serach]\ndays = 7\n", "[weights]\nfresh = 2\n",
-                         "[weights]\nh1b = -1\n", '[weights]\nh1b = "high"\n'):
+                         "[weights]\nh1b = -1\n", '[weights]\nh1b = "high"\n',
+                         '[output]\nlanguage = "fr"\n'):
                 path.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     load_config(path)
@@ -226,8 +227,10 @@ class ConfigTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.toml"
             path.write_text('[search]\ncheck_jd = "all"\n[company_limits]\nLucid = 6\n'
-                            '[profile]\nskills = ["Python"]\nroles = ["AI"]\n[weights]\nnew = 0.5\n', encoding="utf-8")
+                            '[profile]\nskills = ["Python"]\nroles = ["AI"]\n[weights]\nnew = 0.5\n'
+                            '[output]\nlanguage = "zh"\n', encoding="utf-8")
             settings = build_settings(path)
+            self.assertEqual(settings.language, "zh")
             self.assertEqual((settings.check_jd, settings.company_limits, settings.skills, settings.roles),
                              (ALL, {"Lucid": 6}, ["Python"], ["AI"]))
             self.assertEqual(settings.weights, {"new": 0.5})
