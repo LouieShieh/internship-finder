@@ -178,7 +178,8 @@ def page(roles, postings, checks, today, limit=100, memory=True, notes=True, cel
     limited: roles to name at the end, which a company limit kept off the list."""
     cards = [_card(number, role, postings.get(role.url), checks.get(role.url), today, memory, cells)
              for number, role in enumerate(roles[:limit], 1)]
-    unused = {name for name, on in (("fresh", memory), ("unnoted", notes)) if not on}
+    soon = any(' data-soon="1"' in card for card in cards)
+    unused = {name for name, on in (("fresh", memory), ("unnoted", notes), ("soon", soon)) if not on}
     boxes = "".join(f'<label><input type="checkbox" value="{value}"> {label}</label>'
                     for value, label in FILTERS if value not in unused)
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Shortlist {today}</title>'
