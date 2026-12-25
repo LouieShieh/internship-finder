@@ -7,6 +7,7 @@ from unittest import mock
 
 from internship_finder import readers
 from internship_finder.net import Blocked
+from internship_finder.questions import YES_NO, Question
 from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, Posting, PostingCache, plain_text, read_all
 
 LONG = "You will build internal tools for the data team and learn from senior engineers every week. " * 4
@@ -49,8 +50,6 @@ class ReaderTest(unittest.TestCase):
              {"jobPostingInfo": {"jobDescription": html}}),
             ("https://job-boards.greenhouse.io/acme/jobs/1", "https://boards-api.greenhouse.io/v1/boards/acme/jobs/1",
              {"content": html.replace("<", "&lt;").replace(">", "&gt;")}),
-            ("https://apply.workable.com/acme/j/164E81E772/apply",
-             "https://apply.workable.com/api/v2/accounts/acme/jobs/164E81E772", {"description": html}),
             (f"https://ats.rippling.com/acme/jobs/{uuid}",
              f"https://api.rippling.com/platform/api/ats/v1/board/acme/jobs/{uuid}", {"description": {"role": html}}),
             ("https://jobs.smartrecruiters.com/Acme/744000166268159-firmware-intern?oga=true",
@@ -71,6 +70,24 @@ class ReaderTest(unittest.TestCase):
             posting = self.read(url, {endpoint: json.dumps(body)})
             self.assertEqual((posting.status, posting.text, posting.from_api), (OK, LONG.strip(), True), url)
             self.assertEqual(len(self.requests), 1, url)
+
+    def test_the_application_form_comes_with_the_posting(self):
+        asked = {"label": "Are you a rising senior?", "required": True}
+        question = Question("Are you a rising senior?", True, YES_NO)
+        url, endpoint = "https://boards.greenhouse.io/acme/jobs/1", "https://boards-api.greenhouse.io/v1/boards/acme/jobs/1"
+        body = {"content": LONG, "questions": [{**asked, "fields": [
+            {"type": "multi_value_single_select", "values": [{"label": "Yes"}, {"label": "No"}]}]}]}
+        self.assertEqual(self.read(url, {endpoint: json.dumps(body)}).form, [question])
+        self.assertEqual(len(self.requests), 1)
+
+        url = "https://apply.workable.com/acme/j/164E81E772/apply"
+        posting = {"https://apply.workable.com/api/v2/accounts/acme/jobs/164E81E772": json.dumps({"description": LONG})}
+        form = {"https://apply.workable.com/api/v1/jobs/164E81E772/form": json.dumps(
+            [{"name": "Details", "fields": [{**asked, "type": "boolean"}]}])}
+        self.assertEqual(self.read(url, {**posting, **form}).form, [question])
+        without = self.read(url, posting)  # the posting counts even if its form can't be loaded
+        self.assertEqual((without.status, without.text, without.form), (OK, LONG.strip(), []))
+        self.assertIsNone(self.read("https://careers.example.com/1", {"https://careers": f"<p>{LONG}</p>"}).form)
 
     def test_dates_that_job_sites_give_next_to_the_text(self):
         url, endpoint = "https://boards.greenhouse.io/acme/jobs/1", "https://boards-api.greenhouse.io/v1/boards/acme/jobs/1"

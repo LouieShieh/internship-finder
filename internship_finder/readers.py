@@ -20,8 +20,9 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
+from . import questions
 from .links import SHORT_LINK, posting_keys
 from .net import GAPS, PACER, Blocked, NotAsked, final_url, request, site_of
 
@@ -51,6 +52,7 @@ class Posting:
     text: str = ""
     from_api: bool = False  # the text is the posting itself, not a whole web page
     read_on: str = ""       # ISO date the text was downloaded
+    form: list | None = None  # the questions.Question list of its application form; None if there was no way to look
 
 
 class Gone(Exception):
@@ -75,12 +77,26 @@ def _json(url):
     return json.loads(_page(url))
 
 
+def _post(url, data):
+    body = request(url, TIMEOUT, 1, json.dumps(data).encode(), {"Content-Type": "application/json"}, False)[1]
+    return json.loads(body)
+
+
+def _form(parse, load):
+    """The questions of an application form, or [] if it can't be read: a posting without its form is still useful."""
+    try:
+        return parse(load())
+    except Exception:
+        return []
+
+
 def _join(*parts):
     # Some sites escape the HTML once more inside the JSON, hence the unescape before the tags are removed.
     return plain_text(" ".join(html.unescape(str(part)) for part in parts if part))
 
 
 # --- One reader per job site ---------------------------------------------------------------------------------
+# A reader returns the text of the posting, or (text, questions of the application form) where the form is public.
 
 def _dated(text, opened=None, closes=None):
     """Add the dates a job site gives next to the text, in fixed words that jd.py looks for."""
@@ -125,23 +141,34 @@ def _workday_site(match):
     return _workday_posting(*match.groups())
 
 
+ASHBY_FORM = ("query ApiJobPosting($company: String!, $job: String!) { jobPosting(organizationHostedJobsPageName: "
+              "$company, jobPostingId: $job) { applicationForm { sections { descriptionHtml fieldEntries { field "
+              "isRequired descriptionHtml } } } } }")
+
+
 def _ashby(match):
     board = _json(f"https://api.ashbyhq.com/posting-api/job-board/{match.group(1)}")
     job = next((j for j in board.get("jobs", []) if j.get("id") == match.group(2)), None)
     if job is None:
         raise Gone
-    return _dated(_join(job.get("descriptionPlain") or job.get("descriptionHtml")), job.get("publishedAt"))
+    text = _dated(_join(job.get("descriptionPlain") or job.get("descriptionHtml")), job.get("publishedAt"))
+    asked = {"operationName": "ApiJobPosting", "query": ASHBY_FORM,
+             "variables": {"company": unquote(match.group(1)), "job": match.group(2)}}
+    return text, _form(questions.ashby, lambda: _post(
+        "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting", asked))
 
 
 def _lever(match):
     data = _json(f"https://api.lever.co/v0/postings/{match.group(1)}/{match.group(2)}")
     lists = [f"{item.get('text', '')} {item.get('content', '')}" for item in data.get("lists", [])]
-    return _join(data.get("descriptionPlain"), *lists, data.get("additionalPlain"))
+    text = _join(data.get("descriptionPlain"), *lists, data.get("additionalPlain"))
+    return text, _form(questions.lever, lambda: _page(match.group(0) + "/apply"))
 
 
 def _greenhouse_posting(board, job_id):
-    data = _json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}")
-    return _dated(_join(data.get("content")), data.get("first_published"), data.get("application_deadline"))
+    data = _json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}?questions=true")
+    text = _dated(_join(data.get("content")), data.get("first_published"), data.get("application_deadline"))
+    return text, _form(questions.greenhouse, lambda: data)
 
 
 def _greenhouse(match):
@@ -185,7 +212,9 @@ def _ukg(match):
 
 def _bamboohr(match):
     data = _json(f"https://{match.group(1)}.bamboohr.com/careers/{match.group(2)}/detail")
-    return _join(data.get("result", {}).get("jobOpening", {}).get("description"))
+    result = data.get("result", {})
+    return (_join(result.get("jobOpening", {}).get("description")),
+            _form(questions.bamboohr, lambda: result.get("formFields")))
 
 
 def _icims(match):
@@ -195,7 +224,8 @@ def _icims(match):
 
 def _workable(match):
     data = _json(f"https://apply.workable.com/api/v2/accounts/{match.group(1)}/jobs/{match.group(2)}")
-    return _join(data.get("description"), data.get("requirements"), data.get("benefits"))
+    return (_join(data.get("description"), data.get("requirements"), data.get("benefits")),
+            _form(questions.workable, lambda: _json(f"https://apply.workable.com/api/v1/jobs/{match.group(2)}/form")))
 
 
 def _rippling(match):
@@ -298,6 +328,8 @@ READERS = [(re.compile(pattern, re.I), reader) for pattern, reader in (
     (r"https://jobs\.apple\.com/[a-z-]+/details/\d+[^?#]*", _apple),
     (r"https://([^/]+)/[^/]+/[^/]+/([0-9A-F]{32})/job\b", _dejobs),
 )]
+WITH_FORM = re.compile(r"greenhouse\.io/([^/]+/jobs|embed/job_app)|jobs\.ashbyhq\.com/|jobs\.lever\.co/|"
+                       r"apply\.workable\.com/|\.bamboohr\.com/careers/", re.I)
 GREENHOUSE_ID = re.compile(r"[?&]gh_jid=(\d+)")
 GREENHOUSE_BOARD = re.compile(r"greenhouse\.io/(?:embed/[^\"'\s]*[?&;]for=|v1/boards/)([a-z0-9_-]+)", re.I)
 LD_JSON = re.compile(r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>")
@@ -361,7 +393,7 @@ def _read_with(url):
     if match is None:
         return None
     try:
-        text = reader(match)
+        found = reader(match)
     except Gone:
         return Posting(CLOSED)
     except urllib.error.HTTPError as error:
@@ -370,8 +402,9 @@ def _read_with(url):
         raise
     except Exception:  # the endpoint changed shape or failed; the page itself may still work
         return None
+    text, form = found if isinstance(found, tuple) else (found, None)
     # A reader that returns a whole page (iCIMS) can still get an empty shell.
-    return Posting(OK, text, True) if len(text) >= 200 else None
+    return Posting(OK, text, True, form=form) if len(text) >= 200 else None
 
 
 def _greenhouse_by_name(url):
@@ -386,11 +419,11 @@ def _greenhouse_by_name(url):
     name = (urlsplit(url).hostname or "").split(".")[-2:][0]
     for board in dict.fromkeys((name, re.sub(r"^weare|(careers|jobs)$", "", name))):
         try:
-            text = _greenhouse_posting(board, job.group(1))
+            text, form = _greenhouse_posting(board, job.group(1))
         except Exception:
             continue
         if text:
-            return Posting(OK, text, True)
+            return Posting(OK, text, True, form=form)
     return None
 
 
@@ -448,7 +481,11 @@ class PostingCache:
     def get(self, url):
         try:
             data = json.loads(self._path(url).read_text(encoding="utf-8"))
-            return Posting(**data["posting"])
+            posting = Posting(**data["posting"])
+            if posting.form:
+                posting.form = [questions.Question(text, required, tuple(options), kind)
+                                for text, required, options, kind in posting.form]
+            return posting
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
@@ -466,7 +503,8 @@ class PostingCache:
 def read_cached(url, cache=None, reader=read_posting):
     """The cached text while it is fresh, else download it. If the site refuses, older text beats none."""
     known = cache.get(url) if cache else None
-    if known and cache.is_fresh(known, PACED_FRESH_DAYS if site_of(url) in GAPS else None):
+    if known and cache.is_fresh(known, PACED_FRESH_DAYS if site_of(url) in GAPS else None) \
+            and not (known.form is None and WITH_FORM.search(url)):  # kept by a version that didn't look at forms
         return known
     posting = reader(url)
     if posting.status == OK:
