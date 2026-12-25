@@ -161,8 +161,14 @@ class WordsTest(unittest.TestCase):
         english, chinese = words.Words(), words.Words("zh")
         for text, expected in (("$18–\u2060$35/hr", "$18–35/小时"), ("22 USD/hr", "$22/小时"), ("$87360/annual", "$87,360/年"),
                                ("$2,000–$2,500/wk", "$2,000–2,500/周"), ("$22.50 p/h", "$22.50/小时"),
-                               ("$30.00 per hour", "$30.00/小时"), ("Paid", "Paid")):
-            self.assertEqual(chinese.pay(text), expected)
+                               ("$30.00 per hour", "$30/小时"), ("Paid", "Paid"), ("$18.00 - $18.00", "$18"),
+                               ("The range is $18.00 per hour - $35.50 per hour.", "$18–35.50/小时"),
+                               ("$32-$37 hourly", "$32–37/小时"), ("$25 - $40 USD / Hour", "$25–40/小时"),
+                               ("Hourly Rate: $24.00 to $28.00", "$24–28/小时"), ("$80k - $95k a year", "$80k–95k/年"),
+                               ("$41,600 - $65,000 Annual", "$41,600–65,000/年"),
+                               ("IT: $22/hour Legal: $25/hour", "IT: $22/hour Legal: $25/hour")):
+            with self.subTest(text=text):
+                self.assertEqual(chinese.pay(text), expected)
         self.assertEqual(english.pay("$18-$35 per hour"), "$18–35/hr")
         self.assertEqual(chinese.places("Austin, TX; Remote; Reno, NV; +3 more"), "Austin, TX、Remote 等 6 处")
         self.assertEqual(english.places("Austin, TX; Remote; Reno, NV"), "Austin, TX; Remote and 1 more")

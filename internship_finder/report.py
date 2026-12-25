@@ -197,7 +197,8 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
     readable = bool(posting and posting.status == OK)
     marks = {"fresh": memory and not role.seen, "soon": role.closes and 0 <= (role.closes - today).days <= SOON,
              "clear": readable and not warnings}
-    firm = [role.company, words.places(shown(role.locations)), words.pay(role.salary or (brief.pay if brief else ""))]
+    pay = words.pay(role.salary or (brief.pay if brief else ""))
+    firm = [role.company, words.places(shown(role.locations)), pay if len(pay) <= 30 else ""]
     if role.underclass:
         firm.append(words("young"))
     if marks["soon"]:

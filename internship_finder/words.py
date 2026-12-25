@@ -108,6 +108,17 @@ PHRASES = [(re.compile(pattern), chinese) for pattern, chinese in (
 )]
 _UNITS = {"en": {"hr": "/hr", "wk": "/week", "mo": "/month", "yr": "/year"},
           "zh": {"hr": "/小时", "wk": "/周", "mo": "/月", "yr": "/年"}}
+_PER = r"(?:p?/ ?|per |an? )(?:hour|hr|h|week|wk|month|mo|year|yr|annual|annum)\b\.?"
+_PAY = re.compile(rf"\$ ?(?P<low>\d[\d,.]*k?)(?: ?USD)?(?: ?{_PER})?"
+                  rf"(?: ?(?:-|–|—|\bto\b) ?\$? ?(?P<high>\d[\d,.]*k?))?", re.I)
+_UNIT = re.compile(r"(?:p?/ ?|per |an? )(hour|hr|h|week|wk|month|mo|year|yr|annual|annum)\b"
+                   r"|\b(hourly|weekly|monthly|yearly|annual(?:ly)?)\b", re.I)
+
+
+def _amount(text):
+    """ "87360" -> "87,360", "18.00" -> "18" """
+    text = re.sub(r"[.,]+$|\.0+(?=k?$)", "", text or "")
+    return re.sub(r"(?<=\d)(?=(\d{3})+(?!\d))", ",", text) if re.fullmatch(r"\d+", text) else text
 
 
 class Words:
@@ -149,14 +160,19 @@ class Words:
         return self("date", month=day.month, day=day.day)
 
     def pay(self, text):
-        """The lists write pay in many ways: "$18–⁠$35/hr", "$87360/annual", "22 USD/hr"."""
+        """The lists and the postings write pay in many ways: "$18–\u2060$35/hr", "$87360/annual", "22 USD/hr", "The hourly
+        range is $18.00 - $35.00." If the text has a single amount or range, only that is left."""
         text = re.sub(r"[\u2060\u200b]", "", text).strip()
         text = re.sub(r"^(\d[\d.,]*) ?USD\b", r"$\1", text)
-        text = re.sub(r"(?<=\d)(?=(\d{3})+(?!\d))", ",", text) if not re.search(r"\d,\d|\.\d", text) else text
-        text = re.sub(r"(\$[\d,.]+[kK]?) ?[-–—] ?\$?(?=\d)", r"\1–", text)
-        units = _UNITS[self.language]
-        return re.sub(r" ?(?:p?/|per |an? )(hour|hr|h|week|wk|month|mo|year|yr|annual|annum)\b\.?",
-                      lambda match: units[{"h": "hr", "w": "wk", "m": "mo"}.get(match[1][0], "yr")], text)
+        found = list(_PAY.finditer(text))
+        if len(found) != 1:
+            return text
+        low, high = (_amount(found[0][name]) for name in ("low", "high"))
+        per = ""
+        if unit := _UNIT.search(text):
+            letter = (unit[1] or unit[2])[0].lower()
+            per = _UNITS[self.language][{"h": "hr", "w": "wk", "m": "mo"}.get(letter, "yr")]
+        return f"${low}" + (f"–{high}" if high and high != low else "") + per
 
     def places(self, text, limit=2):
         """places.shown() gives "Austin, TX; Remote; +3 more"."""
