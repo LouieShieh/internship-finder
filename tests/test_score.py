@@ -199,11 +199,10 @@ class RankTest(unittest.TestCase):
     def scored(self, company, title, value, url=""):
         return Role(company=company, title=title, score=value, urls={url})
 
-    def test_one_company_does_not_fill_the_top(self):
+    def test_roles_at_one_company_do_not_push_each_other_down(self):
         roles = [self.scored("Acme", f"Role {i}", 60 - i) for i in range(5)] + [self.scored("Beta", "Role", 57)]
-        ordered = rank(roles)
-        self.assertEqual([r.company for r in ordered[:3]], ["Acme", "Beta", "Acme"])
-        self.assertEqual(ordered[-1].score, 60 - 4 - 18)  # the penalty stops growing
+        self.assertEqual([(r.company, r.score) for r in rank(roles)],
+                         [("Acme", 60), ("Acme", 59), ("Acme", 58), ("Acme", 57), ("Beta", 57), ("Acme", 56)])
 
     def test_copies_of_one_posting(self):
         text = " ".join(f"word{i}" for i in range(200))

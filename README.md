@@ -419,7 +419,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Pay per hour: $40 or more / $28 or more / below $20<br>时薪：$40 以上 / $28 以上 / 不到 $20 | +6 / +3 / −4 |
 | Posted today, one point less every two days<br>今天发布，之后每两天少 1 分 | +6 to 0 |
 | Applications close within ten days / closed already<br>十天内截止 / 已经过了截止日 | +3 / −50 |
-| Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
+| A copy of a posting already listed<br>和前面某个岗位重复 | −25 |
 
 The weights are judgment calls, not a trained model. They live in one function, `score()` in
 `internship_finder/score.py`. To make a part count for more or less, use `[weights]` in `config.toml`; for example,

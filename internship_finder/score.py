@@ -7,11 +7,10 @@ parts that need its text: missing text is not evidence against a role.
 
 import math
 import re
-from collections import Counter
 
 from . import jd
 from .filters import LIKELY, OTHER_ENGINEERING, STRONG
-from .normalize import company_key, job_words, similarity
+from .normalize import job_words, similarity
 from .readers import CLOSED
 from .sources import NO_SPONSORSHIP
 
@@ -254,12 +253,10 @@ def explain(parts, limit=7):
 
 
 def rank(roles, postings=None):
-    """Best first. Each further role at one company loses 6 points (18 at most), so one employer can't fill the
-    top. A copy of a posting already in the list (nearly the same text and title, under another company name or
-    city) loses 25."""
-    seen, texts, ordered = Counter(), {}, []  # texts: title words -> [(role, words of its posting)]
+    """Best first. A copy of a posting already in the list (nearly the same text and title, under another company name
+    or city) loses 25 points. Different roles at one company don't push each other down."""
+    texts = {}  # title words -> [(role, words of its posting)]
     for role in sorted(roles, key=lambda r: (-r.score, r.company.lower(), r.title)):
-        key = company_key(role.company)
         posting = (postings or {}).get(role.url)
         if posting and len(posting.text) >= 500:
             words = set(posting.text.lower().split())
@@ -270,10 +267,4 @@ def rank(roles, postings=None):
                 role.why += f"; -25 same posting as {first.company}"
             else:
                 same_title.append((role, words))
-        fewer = min(6 * seen[key], 18)
-        role.score -= fewer
-        if seen[key]:
-            role.why += f"; -{fewer} other roles there rank higher"
-        seen[key] += 1
-        ordered.append(role)
-    return sorted(ordered, key=lambda r: (-r.score, r.company.lower(), r.title))
+    return sorted(roles, key=lambda r: (-r.score, r.company.lower(), r.title))
