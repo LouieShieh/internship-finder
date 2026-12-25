@@ -52,6 +52,7 @@ class Settings:
     output_dir: Path = Path("output")
     cache_dir: Path = Path(".cache")
     console_rows: int = 25
+    notes: str | None = None          # files in the output folder with links you have already looked at, "picks_*.md"
 
     def exclusion_paths(self):
         built_in = [PACKAGE_DATA / "excluded_companies.txt"] if self.default_exclusions else []
@@ -88,7 +89,8 @@ CONFIG_KEYS = {
     "h1b": {"enabled": "h1b", "csv": "h1b_csv", "archive_years": "h1b_archive_years"},
     "ai": {"enabled": "ai", "through": "ai_through", "model": "ai_model", "effort": "ai_effort",
            "max_cost": "ai_max_cost", "max_postings": "ai_max_postings", "about": "ai_about"},
-    "output": {"dir": "output_dir", "cache_dir": "cache_dir", "console_rows": "console_rows"},
+    "output": {"dir": "output_dir", "cache_dir": "cache_dir", "console_rows": "console_rows",
+               "notes": "notes"},
 }
 PATH_FIELDS = {"applied", "output_dir", "cache_dir"}
 PATH_LIST_FIELDS = {"exclude_files", "h1b_csv"}

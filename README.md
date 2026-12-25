@@ -164,6 +164,8 @@ The file is opened read-only and never modified.
 | `applied_at_company` | How many of your applications are at this company<br>你在这家公司已经投了几个 |
 | `jd_check` | Result of the job description check, including the rules found on the application form<br>JD 检查结果，包括在申请表里查到的限制 |
 | `form` | What the [application form](#application-form--申请表) asks for: sponsorship, answers to write, GPA and so on. Empty if the job site doesn't show its form to programs<br>[申请表](#application-form--申请表)里要填什么：问不问担保、要写几篇回答、要不要 GPA 等。招聘网站不公开申请表的，这一列是空的 |
+| `seen` | The first day the role was on one of your earlier shortlists in the output folder. Empty means new<br>这个岗位第一次出现在你以前清单里的日期（看输出文件夹里的旧文件）。空着就是新的 |
+| `noted` | The last day its link appeared in your own notes, if you set `notes` under `[output]`<br>你自己的笔记里最近一次出现这个链接的日期，要先在 `[output]` 里设 `notes` |
 | `sources` | Which lists carry the role<br>哪些列表收录了这个岗位 |
 | `url` | The application link (a direct job-site link when any list has one)<br>投递链接（只要有列表给了招聘系统的直链，就优先用直链） |
 
@@ -462,7 +464,7 @@ consider F-1 students, with the date each was checked. Policies change and can d
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 200 tests / 离线运行，约 200 个测试
+python3 -m unittest discover -s tests -v    # offline; about 250 tests / 离线运行，约 250 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
@@ -477,10 +479,12 @@ python3 -m unittest discover -s tests -v    # offline; about 200 tests / 离线�
 | `pipeline.py` | Filter → merge → compare with applications → H-1B (pure functions)<br>过滤 → 合并 → 对比已投 → H-1B（都是纯函数） |
 | `readers.py` | Read posting text from each job site, with a cache<br>从各个招聘系统读 JD 正文，带缓存 |
 | `jd.py` | Flag restrictions in a posting, check its graduation years and season<br>标出正文里的限制，检查毕业年份和季节 |
+| `questions.py`, `forms.py` | Read the questions of an application form, and find the rules in them<br>读出申请表里的问题，再从中找出限制 |
 | `ai.py` | Decide what to ask the AI about a posting, and check its quotes<br>决定问 AI 什么，并核对它引用的原文 |
 | `claude.py` | Have the AI read the postings: cost limit, saved answers, when to stop<br>让 AI 读 JD：费用上限、结果保存、什么时候停 |
 | `senders.py` | Send one request to Claude, over the API or through Claude Code<br>把一个请求发给 Claude，走 API 或者走 Claude Code |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
+| `seen.py` | Remember earlier shortlists<br>记住以前的清单 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 

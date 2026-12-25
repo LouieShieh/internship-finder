@@ -47,7 +47,7 @@ class RunTest(unittest.TestCase):
         BOARD + "6": Posting(BLOCKED),
     }
 
-    def run_cli(self, *flags, reader=None):
+    def run_cli(self, *flags, reader=None, earlier=None):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         folder = Path(folder.name)
@@ -55,6 +55,9 @@ class RunTest(unittest.TestCase):
         (folder / "config.toml").write_text(
             '[applied]\npath = "applied.csv"\n[output]\ndir = "out"\ncache_dir = "cache"\n'
             '[h1b]\nenabled = false\n[profile]\nskills = ["Python", "React"]\n', encoding="utf-8")
+        if earlier:
+            (folder / "out").mkdir()
+            (folder / "out" / "shortlist_2026-01-02.csv").write_text(earlier, encoding="utf-8-sig")
         self.asked = []
 
         def read_all(urls, cache, progress=None, minutes=None):
@@ -69,7 +72,7 @@ class RunTest(unittest.TestCase):
             cli.main(["--config", str(folder / "config.toml"), *flags])
         tables = {}
         for name in ("shortlist", "dropped"):
-            with next((folder / "out").glob(f"{name}_*.csv")).open(encoding="utf-8-sig", newline="") as handle:
+            with max((folder / "out").glob(f"{name}_*.csv")).open(encoding="utf-8-sig", newline="") as handle:
                 tables[name] = list(csv.DictReader(handle))
         return tables, printed.getvalue()
 
@@ -83,6 +86,13 @@ class RunTest(unittest.TestCase):
         self.assertEqual([row["form"] for row in tables["shortlist"]],
                          ["no sponsorship question; 1 answer to write", "", ""])
         self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 refused with a browser check", printed)
+        self.assertNotIn("new since your earlier runs", printed)
+
+    def test_roles_from_an_earlier_run_are_marked(self):
+        earlier = f"company,title,url\nBeta,Software Engineer Intern,{BOARD}2\n"
+        tables, printed = self.run_cli(earlier=earlier)
+        self.assertEqual([row["seen"] for row in tables["shortlist"]], ["2026-01-02", "", ""])
+        self.assertIn("new since your earlier runs: 2", printed)
 
     def test_everything_left_out_is_written_down(self):
         tables, printed = self.run_cli()

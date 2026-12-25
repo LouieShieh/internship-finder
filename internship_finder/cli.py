@@ -17,11 +17,12 @@ from .normalize import company_key
 from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied,
                        first_dates, keep, merge, refusal_history, second_look)
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
+from .seen import Seen
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
 COLUMNS = ["score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted", "first_listed",
            "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check",
-           "form", "sources", "url"]
+           "form", "seen", "noted", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
@@ -121,6 +122,8 @@ def shortlist_row(role):
         "applied_at_company": role.applied_at_company,
         "jd_check": role.jd,
         "form": role.form,
+        "seen": role.seen.isoformat() if role.seen else "",
+        "noted": role.noted.isoformat() if role.noted else "",
         "sources": ",".join(sorted(role.sources)),
         "url": role.url,
     }
@@ -260,6 +263,8 @@ def main(argv=None):
     hidden_roles = score_roles(hidden_roles, today, profile)
 
     folder = Path(settings.output_dir)
+    memory = Seen(folder, settings.notes, today)
+    memory.mark(shortlist)
     out = folder / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
@@ -284,9 +289,11 @@ def main(argv=None):
         print(f"AI readings by {reader.model}: {reader.summary()}")
         if count := sum(bool(check.by_ai) for check in checks.values()):
             print(f"  in {count} postings it found a rule that the keyword check had missed")
+    if memory.runs:
+        print(f"new since your earlier runs: {sum(not role.seen for role in shortlist)} (marked with +)")
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
     for role in shortlist[: settings.console_rows]:
-        star = "★" if role.underclass else " "
+        star = ("+" if memory.runs and not role.seen else " ") + ("★" if role.underclass else " ")
         posted = role.posted.isoformat()[5:] if role.posted else "     "
         print(f"{role.score:4} {star} {posted} | {role.company[:22]:22} | {role.title[:56]:56} | {role.why}")
     closing = sorted((role for role in shortlist[: 5 * settings.console_rows]
