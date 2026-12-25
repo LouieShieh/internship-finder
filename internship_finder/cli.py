@@ -17,6 +17,7 @@ from .links import posting_keys, resolve_short_links
 from .normalize import company_key
 from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied,
                        first_dates, keep, merge, refusal_history, second_look)
+from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
@@ -118,7 +119,7 @@ def shortlist_row(role):
         "underclass": "yes" if role.underclass else "",
         "company": role.company,
         "title": role.title,
-        "locations": "; ".join(sorted(role.locations))[:80],
+        "locations": shown(role.locations),
         "posted": role.posted.isoformat() if role.posted else "",
         "first_listed": role.first_listed.isoformat() if older(role) else "",
         "closes": role.closes.isoformat() if role.closes else "",
@@ -139,11 +140,11 @@ def shortlist_row(role):
 def dropped_rows(dropped, hidden):
     """What the filters removed and why, so a wrong drop can be found. Old postings are left out."""
     rows = [{"reason": role.hidden, "score": role.score, "company": role.company, "title": role.title,
-             "locations": "; ".join(sorted(role.locations))[:80], "applied_at_company": role.applied_at_company,
+             "locations": shown(role.locations), "applied_at_company": role.applied_at_company,
              "posted": role.posted.isoformat() if role.posted else "", "sources": ",".join(sorted(role.sources)),
              "url": role.url} for role in sorted(hidden, key=lambda r: (r.hidden, -r.score))]
     rows += [{"reason": reason, "company": item.company, "title": item.title,
-              "locations": "; ".join(item.locations)[:80],
+              "locations": shown(item.locations),
               "posted": item.posted.isoformat() if item.posted else "", "sources": item.source, "url": item.url}
              for reason, item in sorted(dropped, key=lambda pair: (pair[0], pair[1].company.lower()))]
     return rows

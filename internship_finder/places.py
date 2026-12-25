@@ -177,3 +177,25 @@ def where(locations):
     if "us" in answers:
         return "us"
     return "abroad" if answers == {"abroad"} else "unknown"
+
+
+SAME_CITY = {"nyc": "New York, NY", "new york city": "New York, NY", "new york city, ny": "New York, NY",
+             "new york": "New York, NY", "sf": "San Francisco, CA",
+             "san francisco": "San Francisco, CA", "dc": "Washington, DC", "washington dc": "Washington, DC"}
+
+
+def shown(locations, limit=4):
+    """The places as text, each one once: "Austin, Texas, United States" and "Austin, TX" are the same."""
+    cities = {}
+    for place in locations:
+        place = re.sub(r"\s+", " ", place).strip()
+        name = re.sub(r",\s*(United States( of America)?|U\.S\.A?\.?|USA?)$|\s*\+\s*\d+$", "", place)
+        name = re.sub(r",?\s+\d{5}(-\d{4})?$", "", name)
+        head, comma, state = name.rpartition(", ")
+        code = next((code for code, full in STATES.items() if full == state.lower()), state)
+        name = SAME_CITY.get(name.lower(), f"{head}, {code}" if comma else name)
+        cities.setdefault(name.lower(), name)
+    # "Seattle" next to "Seattle, WA", and "United States" next to any other place, say nothing new.
+    names = sorted(name for key, name in cities.items() if not any(other.startswith(key + ", ") for other in cities)
+                   and not (key in ("united states", "usa", "us") and len(cities) > 1))
+    return "; ".join(names[:limit]) + (f"; +{len(names) - limit} more" if len(names) > limit else "")

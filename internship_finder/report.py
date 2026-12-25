@@ -6,6 +6,7 @@ The page is a single file without any outside resources, so it opens offline and
 import re
 from html import escape
 
+from .places import shown
 from .readers import OK
 
 _YOU_WILL = r"(?:[Yy]ou|YOU)(?:['’]ll| [Ww]ill|['’]LL| WILL)"
@@ -83,7 +84,7 @@ if(e.target.matches('.hide')){const id=e.target.closest('article').dataset.id;of
 try{localStorage.setItem(KEY,JSON.stringify([...off]))}catch(e){}show()}});
 boxes.forEach(b=>b.addEventListener('change',show));show();
 """
-FILTERS = (("fresh", "New since the last run 上次没有的"), ("clear", "No ⚠ 没有警告的"),
+FILTERS = (("fresh", "New to my lists 以前没出现过的"), ("clear", "No ⚠ 没有警告的"),
            ("read", "Posting was read 读到正文的"), ("unnoted", "Not in my notes 笔记里没有的"),
            ("off", "Only the ones I put away 只看不要的"))
 ROW = ("{company}", "{title}", "{url}", "{today}")  # the cells that "Copy row" copies
@@ -97,7 +98,7 @@ def row(role, cells):
     """One line for a spreadsheet, cells separated by tabs. {pay|-} puts "-" where the pay isn't known.
     {today} and {today+14} stay as they are: the page fills them in on the day you press the button."""
     known = {"company": role.company, "title": role.title, "url": _link(role), "pay": role.salary,
-             "location": "; ".join(sorted(role.locations)), "posted": f"{role.posted:%Y/%m/%d}" if role.posted else "",
+             "location": shown(role.locations), "posted": f"{role.posted:%Y/%m/%d}" if role.posted else "",
              "closes": f"{role.closes:%Y/%m/%d}" if role.closes else ""}
 
     def fill(match):
@@ -109,7 +110,7 @@ def row(role, cells):
 
 
 def _facts(role):
-    yield "; ".join(sorted(role.locations))[:90]
+    yield shown(role.locations)
     yield role.salary
     if role.posted:
         yield f"posted 发布 {role.posted:%m-%d}"

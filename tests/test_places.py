@@ -1,6 +1,6 @@
 import unittest
 
-from internship_finder.places import where
+from internship_finder.places import shown, where
 
 
 class WhereTest(unittest.TestCase):
@@ -26,6 +26,20 @@ class WhereTest(unittest.TestCase):
     def test_unknown_is_not_abroad(self):
         self.check("unknown", "Remote", "Toronto, Canada +2", "")
         self.assertEqual(where([]), "unknown")
+
+
+class ShownTest(unittest.TestCase):
+    def test_each_place_once(self):
+        for places, text in (
+                (["Waltham, MA", "Waltham, Massachusetts, United States"], "Waltham, MA"),
+                (["Wilmington, OH", "Wilmington, Ohio, 45177, United States"], "Wilmington, OH"),
+                (["NYC", "New York", "New York, NY", "Toronto, ON, Canada"], "New York, NY; Toronto, ON, Canada"),
+                (["Scottsdale, AZ +2", "Scottsdale, AZ, US"], "Scottsdale, AZ"),
+                (["Remote", "United States"], "Remote"), (["United States"], "United States"),
+                (["Seattle", "Seattle, WA"], "Seattle, WA"), (["Remote in USA"], "Remote in USA"),
+                (["E, TX", "B, TX", "D, TX", "A, TX", "C, TX", "F, TX"], "A, TX; B, TX; C, TX; D, TX; +2 more"),
+                ([], ""), ([""], "")):
+            self.assertEqual(shown(places), text)
 
 
 if __name__ == "__main__":
