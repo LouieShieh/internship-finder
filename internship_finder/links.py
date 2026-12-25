@@ -58,6 +58,25 @@ def posting_keys(url):
     return (cleaned if re.search(r"\d{4,}|[0-9a-f]{8}-[0-9a-f]{4}", cleaned) else None), None
 
 
+# Sites where the form has an address of its own, one step behind the posting. Everywhere else the form is on the posting
+# itself, or only a button there leads to it.
+APPLY_PAGES = [
+    (re.compile(r"^(https://[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com/[^?#]*/job/[^?#]*_[a-z0-9-]+)/?(?:apply/?)?(?:[?#].*)?$",
+                re.I), "/apply"),
+    (re.compile(r"^(https://jobs\.lever\.co/[^/?#]+/[0-9a-f-]{36})(?:/.*|[?#].*)?$", re.I), "/apply"),
+    (re.compile(r"^(https://jobs\.ashbyhq\.com/[^/?#]+/[0-9a-f-]{36})(?:/.*|[?#].*)?$", re.I), "/application"),
+    (re.compile(r"^(https://apply\.workable\.com/[^/?#]+/j/[0-9a-f]+)(?:/.*|[?#].*)?$", re.I), "/apply/"),
+]
+
+
+def apply_link(url):
+    """The address of the application form, or the posting itself where the form has none of its own."""
+    for pattern, ending in APPLY_PAGES:
+        if match := pattern.match(url):
+            return match[1] + ending
+    return url
+
+
 def resolve_short_links(urls, cache_path, workers=16, resolver=final_url):
     """Map list short links to the real posting URL. Answers are cached in a JSON file between runs."""
     cache_path = Path(cache_path)

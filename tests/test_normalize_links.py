@@ -4,7 +4,7 @@ from pathlib import Path
 
 from internship_finder.filters import (LIKELY, NO, POSSIBLE, STRONG, grade_title, is_tech, is_underclass_program,
                                        load_exclusions)
-from internship_finder.links import posting_keys, resolve_short_links
+from internship_finder.links import apply_link, posting_keys, resolve_short_links
 from internship_finder.normalize import company_key, is_us, job_words, similarity, title_tokens
 
 
@@ -94,6 +94,25 @@ class FilterTest(unittest.TestCase):
             path = Path(tmp) / "excluded.txt"
             path.write_text("# comment\nAcme Inc   # no sponsorship\n\nBeta LLC\n", encoding="utf-8")
             self.assertEqual(load_exclusions([path, Path(tmp) / "missing.txt"]), {"acme", "beta"})
+
+
+class ApplyLinkTest(unittest.TestCase):
+    def test_straight_to_the_form(self):
+        job = "0a1b2c3d-1111-2222-3333-444455556666"
+        workday = "https://acme.wd1.myworkdayjobs.com/en-US/Jobs/job/Austin-TX/Data-Intern_R-123-1"
+        for url, form in (
+                (f"https://jobs.lever.co/acme/{job}?source=list", f"https://jobs.lever.co/acme/{job}/apply"),
+                (f"https://jobs.lever.co/acme/{job}/apply", f"https://jobs.lever.co/acme/{job}/apply"),
+                (f"https://jobs.ashbyhq.com/acme/{job}", f"https://jobs.ashbyhq.com/acme/{job}/application"),
+                ("https://apply.workable.com/acme/j/46D1F60503", "https://apply.workable.com/acme/j/46D1F60503/apply/"),
+                (workday, workday + "/apply"), (workday + "/apply?source=x", workday + "/apply")):
+            with self.subTest(url=url):
+                self.assertEqual(apply_link(url), form)
+
+    def test_elsewhere_the_posting_has_the_form_or_the_button(self):
+        for url in ("https://boards.greenhouse.io/acme/jobs/123", "https://acme.com/careers?gh_jid=5",
+                    "https://acme.wd1.myworkdayjobs.com/Jobs", ""):
+            self.assertEqual(apply_link(url), url)
 
 
 class PostingKeysTest(unittest.TestCase):
