@@ -147,6 +147,13 @@ class PostingKeysTest(unittest.TestCase):
         self.assertEqual(posting_keys("https://www.amazon.jobs/en/jobs/10553907/data-engineer-intern"),
                          ("amazon:amazon:10553907", "amazon:amazon"))
 
+    def test_bytedance_jobs_have_several_addresses(self):
+        for url in ("https://joinbytedance.com/search/7721601232116353333?spread=1",
+                    "https://jobs.bytedance.com/en/position/7721601232116353333/detail"):
+            self.assertEqual(posting_keys(url), ("bytedance:7721601232116353333", "bytedance:bytedance"))
+        self.assertEqual(posting_keys("https://lifeattiktok.com/search/7716921021072296245"),
+                         posting_keys("https://careers.tiktok.com/position/7716921021072296245/detail"))
+
     def test_unknown_sites(self):
         self.assertEqual(posting_keys("https://example.com/careers/job/123456?utm_source=x"),
                          ("example.com/careers/job/123456", None))
