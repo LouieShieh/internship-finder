@@ -17,6 +17,7 @@ VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance"
 NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
                                                      "part-time/term-time", "season")
 GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
+LOCAL, CAR = "must already live nearby", "needs a car or a driver's license"
 # Found only on application forms (forms.py).
 COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.S. person"
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
@@ -125,6 +126,16 @@ CHECKS = [
         + r"[- ]months?\b(?! (of|until|after|before|prior|from|following))", re.I),
      re.compile(r"\b(within|graduat\w*|completed|experience)\b[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.
+    (LOCAL, re.compile(
+        r"\b(must|only|need to(?! know))\b[^.;]{0,45}\b(be local|live locally|(live|living|reside|residing|located) "
+        r"(with)?in|(live|living|reside|residing|located) (or \w+ )?near)\b[^.;]{0,90}|"
+        r"\blocal (candidates|applicants|students) only\b", re.I),
+     re.compile(r"relocat|\b(during|for) the (summer|duration|internship)|continental|\b(in|within) (the )?(US\b|U\.S|USA|"
+                r"United States|one of|a state)|time ?zone|eligible|approved", re.I)),
+    (CAR, re.compile(r"\bvalid\b[^.;]{0,30}\bdriver['’]?s? licen[sc]e|\breliable transportation\b|"
+                     r"\b(access to|have) (a|an|your own|a personal|a reliable) (car|vehicle|automobile)\b", re.I),
+     re.compile(r"\b(passport|identification|identity|if)\b[^.;]{0,50}\blicen[sc]e|"
+                r"\blicen[sc]e\b[^.;]{0,30}(passport|vehicle code)", re.I)),
     (PART_TIME, re.compile(
         r"part[- ]time|year[- ]round|during the (academic|school) (year|semester)|\b[12]\d\s*hours (per|a|each) week",
         re.I),

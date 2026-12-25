@@ -191,6 +191,10 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
                 add(-10, label)
             elif label == jd.PART_TIME:
                 add(-5, label)
+            elif label == jd.LOCAL:
+                add(-15, label)
+            elif label == jd.CAR:
+                add(-4, label)
             elif label == jd.SEASON:
                 add(-30, f"not summer: {words}")
             elif label == jd.LONG and jd.SEASON not in check.labels:

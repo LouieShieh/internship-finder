@@ -147,6 +147,23 @@ class ScanTest(unittest.TestCase):
                      "Employees working fewer than 20 hours per week are not eligible for vacation."):
             self.assertEqual(labels(text), [], text)
 
+    def test_people_who_live_there_already(self):
+        for text in ("Students must be local to Dallas/Fort Worth, TX.", "Must be living within commuting distance.",
+                     "Only candidates currently residing in the Omaha area will be considered.", "Local candidates only.",
+                     "Must live in or near Phoenix, Arizona."):
+            self.assertEqual(labels(text), [jd.LOCAL], text)
+        for text in ("You must reside or relocate within commuting distance.", "Must be local or willing to relocate.",
+                     "Candidates must currently reside within the continental United States.",
+                     "Local candidates preferred.", "Must be located in Austin during the summer.",
+                     "You need to know: the team is located in Reno."):
+            self.assertEqual(labels(text), [], text)
+
+    def test_a_car_or_a_license(self):
+        for text in ("A valid Texas driver's license is required.", "Must have reliable transportation to work.",
+                     "You are expected to have access to an automobile."):
+            self.assertEqual(labels(text), [jd.CAR], text)
+        self.assertEqual(labels("Bring a passport or a valid state driver's license on your first day."), [])
+
     def test_graduate_students_only(self):
         self.assertEqual(labels("Currently pursuing a Master's or PhD in Computer Science."), [jd.GRADUATE])
         for text in ("Pursuing a Bachelor's or Master's degree.", "Nice to have: pursuing a PhD in physics.",
