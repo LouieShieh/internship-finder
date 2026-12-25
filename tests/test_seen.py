@@ -34,6 +34,14 @@ class SeenTest(unittest.TestCase):
         self.assertEqual([r.seen for r in roles], [date(2026, 12, 1), date(2026, 12, 10), None])
         self.assertEqual(seen.runs, 2)
 
+    def test_the_place_on_the_last_shortlist(self):
+        self.shortlist("shortlist_2026-12-01.csv", ("Acme", "Data Intern", 1), ("Beta", "AI Intern", 2))
+        self.shortlist("shortlist_2026-12-10.csv", ("Old", "Web Intern", 5))
+        self.shortlist("shortlist_2026-12-10_v2.csv", ("Gamma", "Web Intern", 3), ("Acme", "Data Intern", 1))
+        roles = [role("Acme", "Data Intern", 1), role("Beta", "AI Intern", 2), role("Old", "Web Intern", 5)]
+        Seen(self.folder, today=date(2026, 12, 20)).mark(roles)
+        self.assertEqual([r.place_before for r in roles], [2, None, None])
+
     def test_links_in_your_notes(self):
         (self.folder / "picks_2026-12-04.md").write_text(f"1. [Acme]({BOARD}1), closes soon\n2. {BOARD}2.\n",
                                                          encoding="utf-8")

@@ -41,6 +41,7 @@ class Role:
     form: str = ""             # what the application form asks for
     seen: object = None        # the day it was first on a shortlist of yours (seen.py)
     noted: object = None       # the last day its link was in your notes
+    place_before: int | None = None  # its place on your last shortlist before today
     ai_fit: int | None = None  # 0-10, from the AI reading (ai.py)
     ai_note: str = ""          # what the job is and how it matches you, in the AI's words
     score: int = 0
