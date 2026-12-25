@@ -441,7 +441,7 @@ H-1B 数量来自 USCIS 的 [H-1B Employer Data Hub](https://www.uscis.gov/tools
 | [speedyapply/2027-SWE-College-Jobs](https://github.com/speedyapply/2027-SWE-College-Jobs) | Includes salaries for many roles<br>很多岗位带薪资 |
 | [zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships](https://github.com/zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships) | Reads employer job boards directly, so it finds roles the curated lists haven't added (in November 2026, about 290 US tech internships for Summer 2027 that none of the other three listed)<br>直接读公司自己的招聘系统，能找到人工列表还没收录的岗位（2026 年 11 月，约有 290 个美国 2027 暑期技术实习是另外三个列表都没有的） |
 | [Boardsweep/summer-2027-internships](https://github.com/Boardsweep/summer-2027-internships) | Reads thousands of employer job boards and marks postings that offer no sponsorship, need citizenship or want a graduate degree<br>读几千家公司的招聘系统，并标出不担保、仅限公民、要求研究生的岗位 |
-| [dreamworkhq/Tech-Internships-2027](https://github.com/dreamworkhq/Tech-Internships-2027) | Finds roles on smaller career sites. Its links lead to DreamWork's own job pages, whose terms don't allow programs to read them, so the tool leaves those to you<br>能找到小公司自己网站上的岗位。它的链接指向 DreamWork 自己的职位页，条款不允许程序读取，所以这些要你自己打开看 |
+| [dreamworkhq/Tech-Internships-2027](https://github.com/dreamworkhq/Tech-Internships-2027) | Finds roles on smaller career sites. Its links lead to DreamWork's own job pages, whose terms don't allow programs to read them. If the employer uses Workday, the tool looks for the posting on the employer's own site instead; the rest it leaves to you<br>能找到小公司自己网站上的岗位。它的链接指向 DreamWork 自己的职位页，条款不允许程序读取。雇主用 Workday 的，会改去雇主自己的网站找原帖；其余的要你自己打开看 |
 
 The lists are downloaded when the tool runs and are not redistributed; each belongs to its maintainers.
 For another year, pass `--year 2028`. All lists but the automated one follow a yearly naming pattern. The automated
@@ -498,6 +498,7 @@ python3 -m unittest discover -s tests -v    # offline; about 250 tests / 离线�
 | `claude.py` | Have the AI read the postings: cost limit, saved answers, when to stop<br>让 AI 读 JD：费用上限、结果保存、什么时候停 |
 | `senders.py` | Send one request to Claude, over the API or through Claude Code<br>把一个请求发给 Claude，走 API 或者走 Claude Code |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
+| `careers.py` | Finds a posting on its employer's own Workday site<br>去雇主自己的 Workday 网站找原帖 |
 | `seen.py`, `report.py` | Remember earlier shortlists; write the web page<br>记住以前的清单；生成网页 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |

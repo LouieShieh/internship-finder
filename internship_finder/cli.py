@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from . import claude, forms, jd, report, score
+from . import careers, claude, forms, jd, report, score
 from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
@@ -231,13 +231,25 @@ def main(argv=None):
 
     links = resolve_short_links([url for _, _, url in applied_rows] + [item.url for item in kept],
                                 settings.cache_dir / "url_cache.json")
-    roles = merge(kept, links)
-    history, first = refusal_history(listings), first_dates(listings, links)
-    for role in roles:
-        role.refusals = history.get(company_key(role.company), (0, 0))
-        role.first_listed = min((first[key] for key, _ in map(posting_keys, role.urls) if key in first), default=None)
-    shortlist, hidden = compare_with_applied(roles, AppliedIndex(applied_rows, links), settings.max_per_company,
-                                             settings.company_limits)
+    finder = careers.Finder(settings.cache_dir / "own_sites.json", today)
+    links.update(finder.links)
+    history, applied = refusal_history(listings), AppliedIndex(applied_rows, links)
+
+    def put_together():
+        roles, first = merge(kept, links), first_dates(listings, links)
+        for role in roles:
+            role.refusals = history.get(company_key(role.company), (0, 0))
+            role.first_listed = min((first[key] for key, _ in map(posting_keys, role.urls) if key in first),
+                                    default=None)
+        return roles, *compare_with_applied(roles, applied, settings.max_per_company, settings.company_limits)
+
+    profile = score.Profile(settings.skills, settings.roles, settings.weights)
+    roles, shortlist, hidden = put_together()
+    if settings.check_jd:
+        sites = careers.sites_by_company((item.company, links.get(item.url, item.url)) for item in listings)
+        if finder.look_up(score_roles(shortlist, today, profile), sites, settings.read_minutes / 5):
+            links.update(finder.links)  # the employer's link can show that it is a role we already have
+            roles, shortlist, hidden = put_together()
 
     h1b_index = None
     if settings.h1b:
@@ -251,7 +263,6 @@ def main(argv=None):
         hidden[f"fewer than {settings.min_h1b} H-1B approvals"] = before - len(shortlist)
 
     # Rank once on what the lists say, read the postings in that order, then rank again on what they say.
-    profile = score.Profile(settings.skills, settings.roles, settings.weights)
     shortlist = score_roles(shortlist, today, profile)
     postings = read_postings(shortlist, settings)
     asked = {url: forms.check(posting.form, settings.grad_window, settings.year)
