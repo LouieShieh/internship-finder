@@ -239,7 +239,7 @@ class JDCheck:
         if self.status != OK:
             return {CLOSED: "⚠ the posting is gone (closed, or open to employees only)",
                     BLOCKED: "the site asked for a browser check; open it yourself",
-                    SKIPPED: "not read yet: the site was refusing requests; run again later or open it yourself",
+                    SKIPPED: "not read yet: the site didn't answer or was refusing requests; run again later",
                     UNREADABLE: "could not read the posting; open it yourself"}[self.status]
         parts = [f"⚠ {label}{' (found by AI)' if label in self.by_ai else ''}: {words}"
                  for label, words in self.flags] or ["no restriction wording found"]

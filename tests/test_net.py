@@ -87,9 +87,13 @@ class RequestTest(unittest.TestCase):
     def test_a_dead_site_is_skipped_after_a_few_failures(self):
         with mock.patch.object(net, "_open", side_effect=urllib.error.URLError("no such host")) as opened:
             for _ in range(5):
-                with self.assertRaises(urllib.error.URLError):
+                with self.assertRaises((urllib.error.URLError, net.NotAsked)):
                     net.request("https://dead.example/1", retries=0)
-        self.assertEqual(opened.call_count, net.FAILURES_BEFORE_SKIPPING)
+            self.assertEqual(opened.call_count, net.FAILURES_BEFORE_SKIPPING)
+            net.PACER.come_back("dead.example", 0)
+            with self.assertRaises(urllib.error.URLError):
+                net.request("https://dead.example/1", retries=0)
+        self.assertEqual(opened.call_count, net.FAILURES_BEFORE_SKIPPING + 1)
 
     def test_short_links_are_followed_without_visiting_the_target(self):
         self.assertEqual(net.final_url(self.base + "/short"), "http://jobs.invalid/123")

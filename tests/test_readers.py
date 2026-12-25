@@ -162,7 +162,7 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(self.read(url, {url[:20]: Blocked("browser check")}).status, BLOCKED)
         self.assertEqual(len(self.requests), 1)  # not worked around by loading the page instead
         self.assertEqual(self.read("https://careers.example.com/1", {"https://careers": http_error(403)}).status, BLOCKED)
-        self.assertEqual(self.read("https://careers.example.com/1", {}).status, UNREADABLE)
+        self.assertEqual(self.read("https://careers.example.com/1", {}).status, SKIPPED)  # no answer
 
     def test_sites_whose_terms_forbid_programs_are_never_asked(self):
         page = {"https://www": "An internship. " * 50}
@@ -244,6 +244,19 @@ class CacheTest(unittest.TestCase):
             results = read_all(links, reader=reader)
         self.assertEqual(asked, [links[0], links[2], links[0], links[1]])
         self.assertEqual({posting.status for posting in results.values()}, {OK})
+
+    def test_links_without_an_answer_are_tried_again_at_the_end(self):
+        links, asked = [f"https://careers.example.com/{i}" for i in range(3)], []
+
+        def reader(url):
+            asked.append(url)
+            return Posting(OK if url == links[0] or len(asked) > 3 and url == links[1] else SKIPPED, "text")
+
+        with mock.patch.object(readers.PACER, "come_back") as pause:
+            results = read_all(links, reader=reader)
+        self.assertEqual([results[url].status for url in links], [OK, OK, SKIPPED])
+        self.assertEqual((sorted(asked[:3]), sorted(asked[3:])), (links, links[1:]))
+        pause.assert_called_once()
 
     def test_the_slow_part_stops_when_the_time_is_up(self):
         links = [f"https://a{i}.wd1.myworkdayjobs.com/x" for i in range(3)]

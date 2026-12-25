@@ -48,7 +48,7 @@ class Blocked(Exception):
 
 
 class NotAsked(Blocked):
-    """The site has just refused several requests in a row, so this one was not sent."""
+    """The site has just refused or left unanswered several requests in a row, so this one was not sent."""
 
 
 def _context():
@@ -98,7 +98,7 @@ class Pacer:
             if self.blocks.get(site, 0) >= BLOCKS_BEFORE_SKIPPING:
                 raise NotAsked(f"{site} keeps asking for a browser check")
             if self.failures.get(site, 0) >= FAILURES_BEFORE_SKIPPING:
-                raise urllib.error.URLError(f"{site} isn't answering; skipped for this run")
+                raise NotAsked(f"{site} isn't answering")
             now = self.clock()
             start = max(now, self.next_time.get(site, 0))
             self.next_time[site] = start + self.gap(site)
@@ -120,7 +120,7 @@ class Pacer:
     def come_back(self, site, seconds):
         """Ask a site again that was being left alone, after a pause."""
         with self.lock:
-            self.blocks[site] = 0
+            self.blocks[site] = self.failures[site] = 0
             self.next_time[site] = max(self.next_time.get(site, 0), self.clock() + seconds)
 
 

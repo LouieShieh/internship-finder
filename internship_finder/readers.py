@@ -30,7 +30,7 @@ TIMEOUT = 8
 # Job pages of sites whose terms don't allow programs to read them. Open these yourself.
 OFF_LIMITS = re.compile(r"^https?://(www\.)?dreamworkhq\.com/", re.I)
 OK, CLOSED, BLOCKED, UNREADABLE = "ok", "closed", "blocked", "unreadable"
-SKIPPED = "skipped"  # not asked in this run: the site was refusing requests, or the time was up
+SKIPPED = "skipped"  # nothing heard in this run: the site was refusing requests or not answering, or the time was up
 PAUSE = 20           # seconds to leave a refusing site alone before its second round
 PACED_FRESH_DAYS = 7  # text from sites that have to be read slowly is kept longer
 
@@ -463,6 +463,8 @@ def read_posting(url):
     except urllib.error.HTTPError as error:
         # 403 usually means the site refuses programs; 404 and 410 mean the page is gone.
         return Posting({404: CLOSED, 410: CLOSED, 403: BLOCKED}.get(error.code, UNREADABLE))
+    except (urllib.error.URLError, TimeoutError, ConnectionError):  # no answer today says nothing about tomorrow
+        return Posting(SKIPPED)
     except Exception:
         return Posting(UNREADABLE)
 
@@ -522,7 +524,8 @@ def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting, m
     order given, so waiting for them never holds up the others and the most promising links are tried first. Links
     such a site refused get a second round after a pause. Refusals often depend on the employer, so once one of its
     links is refused, its other links wait for the second round too. minutes limits this slow part; what is left is
-    SKIPPED, and since text is cached, the next run starts where this one stopped.
+    SKIPPED, and since text is cached, the next run starts where this one stopped. On the other sites, links without an
+    answer are tried once more at the end, so a connection that drops for a moment doesn't cost a whole site.
     """
     end = time.monotonic() + minutes * 60 if minutes else math.inf
     results, queues, quick = {}, {}, []
@@ -563,6 +566,12 @@ def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting, m
 
     with ThreadPoolExecutor(max_workers=workers + len(queues)) as pool:
         jobs = [pool.submit(run_slowly, site, batch) for site, batch in queues.items()]
-        for job in [*jobs, *(pool.submit(run, [url]) for url in quick)]:
+        for job in [pool.submit(run, [url]) for url in quick]:
+            job.result()
+        if silent := [url for url in quick if results[url].status == SKIPPED]:
+            for site in {site_of(url) for url in silent}:
+                PACER.come_back(site, PAUSE / 4)
+            jobs += [pool.submit(run, [url]) for url in silent]
+        for job in jobs:
             job.result()
     return results
