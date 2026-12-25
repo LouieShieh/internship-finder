@@ -48,7 +48,11 @@ NOT_A_REFUSAL = re.compile(
 # The posting says students on CPT/OPT can apply. A "no" earlier in the sentence turns it around.
 TAKES_OPT = re.compile(
     r"\b(support|welcom|accept|consider|includ|eligible|open to)\w*[^.;]{0,60}" + STATUS + r"|"
-    + STATUS + r"[^.;]{0,40}\b(welcome|accepted|eligible|supported|(support|sponsorship) (is )?available)\b", re.I)
+    + STATUS + r"[^.;]{0,40}\b(welcome|accepted|eligible|supported|(support|sponsorship) (is )?available)\b|"
+    # The student gets it from the school, so the employer takes it.
+    r"\bF-?1\b[^.;]{0,30}students must have[^.;]{0,40}\b(CPT|OPT|curricular|optional)\b|"
+    r"\bthrough (their|your) (university|school|college),? such as (CPT|OPT)\b|"
+    r"\b(requir\w+|need\w*) (a )?(visa |work )?sponsorship (are|is) (welcome|encouraged)\b", re.I)
 NEGATED = re.compile(r"\b(no|not|nor|never|unable|cannot|can't|won't|without|ineligible)\b[^;]{0,240}", re.I)
 
 # "a U.S. security clearance": these dots don't end the sentence either.
@@ -78,7 +82,9 @@ CHECKS = [
         r"without (the )?(need for |requiring |company |employer |any )?[^.]{0,30}sponsorship|"
         r"sponsorship[^.]{0,40}(not (be )?(available|provided|offered|considered|supported)|unavailable)|"
         r"(ineligible|not eligible) for[^.]{0,30}sponsorship|"
-        r"\bsponsor(ship|ed job)\s*:\s*no\b",
+        r"\bsponsor(ship|ed job)( available)?\s*:\s*no\b|"
+        r"\bmay not be able to employ\b[^.;]{0,120}\bvisa categor|"
+        r"\bauthoriz(ed|ation) to work\b[^.;]{0,60}\bfor any employer\b",
         re.I), NOT_A_REFUSAL),
     (CITIZEN, re.compile(
         r"u\.?s\.? citizen(ship)? (is |status )?(required|only)|must (be|have|hold|possess)[^.]{0,20}u\.?s\.? citizen|"

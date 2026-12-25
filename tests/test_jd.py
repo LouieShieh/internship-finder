@@ -147,6 +147,19 @@ class ScanTest(unittest.TestCase):
                      "Employees working fewer than 20 hours per week are not eligible for vacation."):
             self.assertEqual(labels(text), [], text)
 
+    def test_more_ways_to_say_no_sponsorship(self):
+        for text in ("Visa Sponsorship Available: No", "You must be authorized to work in the US for any employer.",
+                     "The Company may not be able to employ candidates who have work authorization related to certain "
+                     "U.S. visa categories."):
+            self.assertEqual(labels(text), [jd.NO_SPONSOR], text)
+
+    def test_the_school_gives_the_work_permit(self):
+        for text in ("F-1 visa students must have approved Curricular Practical Training (CPT) before they start.",
+                     "Applicants who need authorization through their university, such as CPT or OPT, secure it first.",
+                     "Candidates requiring visa sponsorship are welcome to apply."):
+            check = scan(text)
+            self.assertTrue(check.takes_opt and not check.flags, text)
+
     def test_more_ways_to_say_graduate_students_only(self):
         for text in ("Currently studying for a PhD or Master's in physics.", "We are looking for PhD level students.",
                      "Pursuing or recently finished a graduate-level degree in ML.", "Master's degree or above in NLP.",
