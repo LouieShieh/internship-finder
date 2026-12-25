@@ -36,6 +36,8 @@ TEXT = {
         "by_claude": "Claude wrote this introduction from the posting. The posting itself is what counts.",
         "from_posting": "From the posting", "takes_opt": "Takes students on CPT/OPT",
         "no_grad": "The graduation date doesn’t fit",
+        "left_out": "{n} roles left out because you can’t take them",
+        "left_out_note": "Each one says so in its own posting. If a reason looks wrong, open the posting.",
     },
     "zh": {
         "lang": "zh-CN", "name": "实习榜", "headline": "今天最值得投的 {n} 个实习",
@@ -58,6 +60,8 @@ TEXT = {
         "elsewhere": "这家另外 {read} 个岗位里有 {count} 个：{rule}",
         "by_claude": "介绍是 Claude 根据岗位原文写的，以原网页为准。", "from_posting": "原文摘录",
         "takes_opt": "收用 CPT/OPT 的学生", "no_grad": "毕业时间对不上",
+        "left_out": "投不了的 {n} 个，没有放进榜单",
+        "left_out_note": "每个都是它自己的原文里写明的。觉得理由不对，就点开原文看。",
     },
 }
 
@@ -68,6 +72,7 @@ LABELS = {
     jd.LOCAL: "要本来就住在附近", jd.CAR: "要有车或驾照", jd.RESIDENT: "要长期住在美国",
     jd.COUNTS_OPT: "把 CPT/OPT 也算作要 sponsor", jd.ASKS_STATUS: "会问你是不是公民或绿卡", jd.NOT_YOUR_YEAR: "不收你这个年级",
     jd.GRADUATION: "毕业时间对不上", jd.NO_PAY: "没有工资", jd.NOT_OPEN: "已经停止招人",
+    jd.GONE: "已经下架",
 }
 ENGLISH_LABELS = {jd.VISA: "Turns away visa holders", jd.CITIZEN: "Needs citizenship or a clearance",
                   jd.US_PERSON: "U.S. persons only (export control)"}

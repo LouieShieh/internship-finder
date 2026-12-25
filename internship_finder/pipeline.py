@@ -56,6 +56,7 @@ class Role:
 OTHER_SEASON = "list gives another season, and the posting doesn't say summer"
 UNREAD_REFUSAL = "list says no sponsorship, and the posting couldn't be read"
 TOO_OLD = "posted more than {days} days ago"
+BARRED = "its posting rules you out: "
 
 
 def keep(listing, today, days, excluded):
@@ -164,6 +165,19 @@ def second_look(roles, checks):
         else:
             kept.append(role)
     return kept
+
+
+def drop_barred(roles, checks, sponsorship=False):
+    """Split off the roles you can't take, going by their own postings: (roles left, [(role, (rule, its words))])."""
+    kept, barred = [], []
+    for role in roles:
+        rule = checks[role.url].barred(sponsorship) if role.url in checks else None
+        if rule:
+            role.hidden = BARRED + rule[0]
+            barred.append((role, rule))
+        else:
+            kept.append(role)
+    return kept, barred
 
 
 def compare_with_applied(roles, index):

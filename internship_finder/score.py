@@ -60,9 +60,6 @@ GOVERNMENT_NAME = re.compile(
 GOVERNMENT_WORK = re.compile(r"\bdod\b|department of (defense|war|energy|homeland)|war ?fighter|defense (industry|"
                              r"contractor|customer|program|sector|technology)|national security|\bclassified (work|"
                              r"program|information|environment)", re.I)
-SENIOR_ONLY = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b|3rd|4th|(one|1) .*or less", re.I)
-PREFERENCE = re.compile(r"prefer|priority|a plus", re.I)
-JUNIOR = re.compile(r"junior|sophomore|second|two|\b2\b", re.I)
 
 _MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s?(k\b)?"
 PAY = re.compile(_MONEY + r"(?:[^$\d.]{0,25}?" + _MONEY + r")?[^$.;]{0,40}?"
@@ -187,8 +184,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
             elif label == jd.COUNTS_OPT:
                 add(-12, f"the form {label}")
             elif label == jd.CLASS_YEAR:
-                must = SENIOR_ONLY.search(words) and not JUNIOR.search(words) and not PREFERENCE.search(words)
-                add(-15 if must else -3, f"class year: {words}")
+                add(-15 if jd.seniors_only(words) else -3, f"class year: {words}")
             elif label == jd.NOT_YOUR_YEAR:
                 add(-15, label)
             elif label == jd.NOT_OPEN:

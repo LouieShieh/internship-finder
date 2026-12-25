@@ -330,6 +330,34 @@ class GraduationTest(unittest.TestCase):
         self.assertEqual(summary, "no restriction wording found | ⚠ graduation years mentioned: 2027")
 
 
+class BarredTest(unittest.TestCase):
+    def barred(self, text, sponsorship=False):
+        rule = scan(text, WINDOW, 2027).barred(sponsorship)
+        return rule and rule[0]
+
+    def test_rules_that_leave_no_chance(self):
+        for text, rule in (("We cannot consider OPT or CPT.", jd.VISA), ("You must be a U.S. citizen.", jd.CITIZEN),
+                           ("You must be a rising senior.", jd.CLASS_YEAR), ("Class of 2027 only.", jd.GRADUATION)):
+            self.assertEqual(self.barred(text), rule, text)
+        self.assertEqual(JDCheck(CLOSED).barred(), (jd.GONE, ""))
+
+    def test_rules_that_leave_a_chance(self):
+        for text in ("Python.", "Rising juniors and seniors.", "You must be a rising junior.", "Seniors preferred."):
+            self.assertIsNone(self.barred(text), text)
+        self.assertIsNone(JDCheck(UNREADABLE).barred(True))
+
+    def test_a_plain_no_sponsorship(self):
+        text = "We do not sponsor visas for interns."
+        self.assertIsNone(self.barred(text))
+        self.assertEqual(self.barred(text, sponsorship=True), jd.NO_SPONSOR)
+        self.assertIsNone(self.barred("We accept students on CPT. " + text, sponsorship=True))
+
+    def test_a_rule_that_the_ai_reading_did_not_find(self):
+        check = scan("You must be a U.S. citizen.")
+        check.disputed = [jd.CITIZEN]
+        self.assertIsNone(check.barred(True))
+
+
 class CompanyRulesTest(unittest.TestCase):
     def test_an_unread_posting_gets_the_rules_of_its_company(self):
         roles = [Role(company=company, title="Data Intern", urls={str(number)}) for number, company in enumerate(

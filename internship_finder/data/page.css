@@ -93,6 +93,14 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .rest .go .main:hover, .rest .go .open:hover { background: var(--press); }
 .lead > li, .rest > li { transition: background .25s; }
 .none { padding: 64px 24px; text-align: center; color: var(--soft); }
+.out { margin: 40px 0 0; padding: 20px 24px; border-radius: 18px; background: var(--card); font-size: 14px; }
+.out summary { cursor: pointer; font-size: 17px; font-weight: 600; }
+.out p { margin: 8px 0 4px; color: var(--soft); }
+.out ul { margin: 0; padding: 0; list-style: none; }
+.out li { padding: 10px 0; border-top: 1px solid var(--line); }
+.out li > * { margin-right: 10px; }
+.out li b { font-weight: 500; color: var(--red); }
+.out li span, .out li q { color: var(--soft); }
 
 /* One role */
 dialog {

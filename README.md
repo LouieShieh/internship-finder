@@ -99,10 +99,16 @@ International students applying for internships run into the same problems again
    the same day only fetches what is new or failed before.
 
    **读 JD 正文**：从最有希望的岗位开始读，标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。读过的正文保存三天，同一天再跑一次，只会去取新的和上次没读到的。
-7. **Ranks** the list with a score that explains itself (see [Ranking](#ranking--排序)).
+7. **Takes out the roles you can't have**, going by each role's own posting: no visa holders, citizens or graduate
+   students only, seniors only, a graduation date that leaves yours out, not in summer, or no longer open. The page lists
+   them at the end with the sentence that says so. `[filters] hide_no_sponsorship = true` also takes out postings that only
+   say "we don't sponsor visas".
 
-   **排序**：给每个岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
-8. **Writes** a [web page](#the-web-page--网页) and two files that open directly in Excel, and prints the top rows:
+   **拿掉投不了的岗位**，只看每个岗位自己的正文：不收签证持有者、只要公民或研究生、只要大四、毕业时间对不上、不在暑期，或者已经关闭。网页最下面会列出它们，并附上原文里的那句话。设 `[filters] hide_no_sponsorship = true`，只写了"不担保签证"的也会拿掉。
+8. **Ranks** the rest with a score that explains itself (see [Ranking](#ranking--排序)).
+
+   **排序**：给剩下的岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
+9. **Writes** a [web page](#the-web-page--网页) and two files that open directly in Excel, and prints the top rows:
    - `output/index.html`: the best 100 as a chart, always the latest (each day's is kept as `shortlist_<date>.html`);
    - `output/shortlist_<date>.csv`: the whole shortlist;
    - `output/dropped_<date>.csv`: every recent role that was left out, and why, so you can catch a wrong drop.
@@ -387,6 +393,11 @@ the usual one.
 The score is a plain sum, and the `why` column lists its parts. All of them:
 
 分数就是几项相加，`why` 列会写出每一项。全部规则：
+
+Roles whose posting rules you out are taken out before this. The minus points for such a rule are for the cases in doubt:
+the keyword check found it and the AI reading didn't.
+
+正文写明你投不了的岗位，在打分之前就拿掉了。这些规则的扣分只用在拿不准的时候：关键词检查找到了，AI 读的时候没找到。
 
 | Signal 信号 | Points 分数 |
 |---|---|

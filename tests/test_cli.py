@@ -40,7 +40,7 @@ class RunTest(unittest.TestCase):
         listing("Tapped", "Machine Learning Intern", 6),
     ]
     POSTINGS = {
-        BOARD + "1": Posting(OK, "You will write Scala. You must not require sponsorship now or in the future."),
+        BOARD + "1": Posting(OK, "You will write Scala. We do not sponsor visas for interns."),
         BOARD + "2": Posting(OK, "You will write Python and React. First published: 2026-01-05. "
                                  f"Application deadline: {SOON.isoformat()}.",
                              form=[Question("Why do you want to work here?", True, (), "essay")]),
@@ -84,13 +84,25 @@ class RunTest(unittest.TestCase):
         self.assertEqual([row["company"] for row in tables["shortlist"]], ["Beta", "Tapped", "Acme"])
         self.assertEqual([row["applied_at_company"] for row in tables["shortlist"]], ["2", "0", "0"])
         self.assertEqual(len(self.asked), 3)
-        self.assertIn("no visa holders", tables["shortlist"][-1]["jd_check"])
+        self.assertIn("no sponsorship", tables["shortlist"][-1]["jd_check"])
         self.assertIn("skills 2/2: python, react", tables["shortlist"][0]["why"])
         self.assertEqual(tables["shortlist"][0]["first_listed"], "2026-01-05")
         self.assertEqual([row["form"] for row in tables["shortlist"]],
                          ["no sponsorship question; 1 answer to write", "", ""])
         self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 refused with a browser check", printed)
         self.assertNotIn("new since your earlier runs", printed)
+
+    def test_a_posting_that_rules_you_out(self):
+        text = "You will write Python and React. You must not require sponsorship now or in the future."
+        with mock.patch.dict(self.POSTINGS, {BOARD + "1": Posting(OK, text)}):
+            tables, printed = self.run_cli()
+        self.assertEqual([row["company"] for row in tables["shortlist"]], ["Beta", "Tapped"])
+        reasons = {row["company"]: row["reason"] for row in tables["dropped"]}
+        self.assertEqual(reasons["Acme"], "its posting rules you out: no visa holders")
+        self.assertRegex(printed, r"hidden +1: its posting rules you out: no visa holders")
+        chart, left_out = self.page.split('<details class="out">')
+        self.assertNotIn("Acme", chart)
+        self.assertIn("Acme", left_out)
 
     def test_titles_are_never_formulas(self):
         for text in ('=HYPERLINK("https://evil.com")', "@SUM(A1)", " =1+1", "-cmd", "+1+cmd|' /C calc'!A0"):
@@ -131,7 +143,7 @@ class RunTest(unittest.TestCase):
                     return {BOARD + "1": brief.Brief(intro="Acme makes anvils.")}
                 self.asked, self.cost = 2, 0.01
                 return {BOARD + "1": Reading(9, "Writes Scala.", "Knows none."),
-                        BOARD + "2": Reading(3, rules=[(jd.CITIZEN, "citizens only")])}
+                        BOARD + "2": Reading(3, rules=[(jd.EXPORT, "EAR applies")])}
 
         tables, printed = self.run_cli("--ai", reader=Reader)
         # The best first, and only those that could be downloaded. Then the introductions, in the new order.
@@ -141,9 +153,22 @@ class RunTest(unittest.TestCase):
         rows = {row["company"]: row for row in tables["shortlist"]}
         self.assertEqual((rows["Acme"]["ai_fit"], rows["Acme"]["ai_note"]), ("9", "Writes Scala. Knows none."))
         self.assertEqual(rows["Tapped"]["ai_fit"], "")
-        self.assertIn("citizenship/clearance (found by AI): citizens only", rows["Beta"]["jd_check"])
+        self.assertIn("may be export-controlled (found by AI): EAR applies", rows["Beta"]["jd_check"])
         self.assertIn("AI readings by claude-haiku-5-5: 2 new for $0.01, 0 from earlier runs", printed)
         self.assertIn("in 1 postings it found a rule that the keyword check had missed", printed)
+
+    def test_a_rule_that_the_ai_did_not_find(self):
+        class Reader(READER):
+            def __init__(self, settings):
+                super().__init__(settings, connect=lambda: None)
+
+            def read(self, jobs, tell):
+                return {} if self.task.parse == brief.parse else {BOARD + "1": Reading(9)}
+
+        text = "You will write Scala. You must not require sponsorship now or in the future."
+        with mock.patch.dict(self.POSTINGS, {BOARD + "1": Posting(OK, text)}):
+            tables, printed = self.run_cli("--ai", reader=Reader)
+        self.assertEqual([row["company"] for row in tables["shortlist"]], ["Beta", "Tapped", "Acme"])
         self.assertIn("the keyword check found a rule against these, but the AI didn't", printed)
 
     def test_ai_reading_without_an_account(self):

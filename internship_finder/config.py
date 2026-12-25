@@ -36,6 +36,7 @@ class Settings:
     default_exclusions: bool = False  # hides whole companies because of a posting or two
     grad_window: tuple | None = None  # ((year, month), (year, month))
     min_h1b: int = 0
+    need_sponsor: bool = False  # hide postings with a plain "we don't sponsor", too
     # H-1B data
     h1b: bool = True
     h1b_csv: list = field(default_factory=list)
@@ -88,7 +89,8 @@ CONFIG_KEYS = {
     "applied": {"path": "applied", "sheet": "applied_sheet", "header_row": "applied_header_row",
                 "first_data_row": "applied_first_data_row", "columns": "applied_columns"},
     "filters": {"exclude_files": "exclude_files", "default_exclusions": "default_exclusions",
-                "graduation_window": "grad_window", "min_h1b_approvals": "min_h1b"},
+                "graduation_window": "grad_window", "min_h1b_approvals": "min_h1b",
+                "hide_no_sponsorship": "need_sponsor"},
     "h1b": {"enabled": "h1b", "csv": "h1b_csv", "archive_years": "h1b_archive_years"},
     "ai": {"enabled": "ai", "through": "ai_through", "model": "ai_model", "effort": "ai_effort",
            "max_cost": "ai_max_cost", "max_postings": "ai_max_postings", "about": "ai_about"},

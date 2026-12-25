@@ -218,9 +218,21 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
             + _sheet(number, last, role, posting, check, brief, today, words, cells, warnings) + "</li>")
 
 
-def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs=None, language="en"):
+def _left_out(barred, words):
+    """The roles whose posting rules you out, with the sentence that does, so that you can catch a wrong one."""
+    lines = []
+    for role, (rule, quote) in sorted(barred, key=lambda pair: (pair[0].company.lower(), pair[0].title)):
+        title = _tag("a", role.title, href=link, target="_blank", rel="noopener") if (link := _link(role)) else \
+            _tag("span", role.title)
+        lines.append(f"<li>{title}{_tag('span', role.company)}{_tag('b', words.label(rule))}"
+                     f"{_tag('q', words.quote(quote)) if quote else ''}</li>")
+    return (f'<details class="out"><summary>{words("left_out", n=len(lines))}</summary><p>{words("left_out_note")}</p>'
+            f'<ul>{"".join(lines)}</ul></details>') if lines else ""
+
+
+def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs=None, language="en", barred=()):
     """The first `limit` roles as an HTML page. now: when the list was made. memory: there were earlier runs to compare
-    with. briefs: {url: brief.Brief}, or None if Claude wasn't asked for any."""
+    with. briefs: {url: brief.Brief}, or None if Claude wasn't asked for any. barred: from pipeline.drop_barred()."""
     words, today, chart = Words(language), now.date(), roles[:limit]
     items = [_item(number, len(chart), role, postings.get(role.url), checks.get(role.url), (briefs or {}).get(role.url),
                    today, memory, words, cells) for number, role in enumerate(chart, 1)]
@@ -240,5 +252,6 @@ def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs
             f'<p>{words("lead", all=len(roles))}{words("lead_new", new=new) if new else ""}</p>'
             f'<p class="when">{updated}{" · " + words("short", n=short) if short else ""}</p></header>'
             f'<main><ol class="lead">{"".join(items[:LEAD])}</ol><ol class="rest" start="{LEAD + 1}">'
-            f'{"".join(items[LEAD:])}</ol><p class="none" hidden>{words("none")}</p></main>'
+            f'{"".join(items[LEAD:])}</ol><p class="none" hidden>{words("none")}</p>'
+            f'{_left_out(barred, words)}</main>'
             f'<script>{(PACKAGE_DATA / "page.js").read_text(encoding="utf-8")}</script></body></html>')

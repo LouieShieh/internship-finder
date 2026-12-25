@@ -46,6 +46,11 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # Your earliest and latest possible graduation dates. Postings whose graduation range leaves you out get a ⚠.
 # 你最早和最晚可能的毕业时间。岗位要求的毕业时间不包括你时，会标 ⚠。
 # graduation_window = ["2028-12", "2030-05"]
+# Postings that rule you out (citizens only, no visa holders, seniors only, not in summer, ...) are never ranked. This
+# also leaves out those that only say "we don't sponsor visas", which some students on CPT can still take.
+# 正文写明你投不了的岗位（仅限公民、不收签证持有者、只要大四、不在暑期等）不会进榜。打开这一项，只写了"不担保签证"的也去掉，
+# 不过这类岗位有些 CPT 学生其实能去。
+# hide_no_sponsorship = false
 # min_h1b_approvals = 0          # hide companies with fewer H-1B approvals (unmatched names count as 0) / 隐藏 H-1B 批准数低于此值的公司（没匹配上的按 0 算）
 
 [ai]

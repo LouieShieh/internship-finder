@@ -37,6 +37,12 @@ class WorkTest(unittest.TestCase):
 
 
 class PageTest(unittest.TestCase):
+    def test_roles_that_are_left_out(self):
+        page = self.page(self.role(), barred=[(self.role(title="<Data> Intern"), (jd.VISA, "no OPT"))], language="zh")
+        self.assertIn("投不了的 1 个", page)
+        self.assertIn("&lt;Data&gt; Intern</a><span>Acme</span><b>不收需要签证的学生</b><q>no OPT</q>", page)
+        self.assertNotIn('class="out"', self.page(self.role()))
+
     def page(self, *roles, text=f"Responsibilities {DUTIES}", status=OK, **options):
         posting = Posting(status, text)
         checks = {role.url: jd.check(posting, ((2028, 12), (2030, 5))) for role in roles}

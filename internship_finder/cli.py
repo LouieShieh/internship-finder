@@ -4,6 +4,7 @@ import argparse
 import csv
 import re
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
@@ -15,8 +16,8 @@ from .filters import load_exclusions
 from .h1b import load_index
 from .links import posting_keys, resolve_short_links
 from .normalize import company_key
-from .pipeline import (OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, first_dates, keep, merge,
-                       refusal_history, second_look)
+from .pipeline import (BARRED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, drop_barred,
+                       first_dates, keep, merge, refusal_history, second_look)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
@@ -276,8 +277,9 @@ def main(argv=None):
         checks.update({url: jd.with_reading(checks[url], reading) for url, reading in readings.items()})
         jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
-    for reason in (OTHER_SEASON, UNREAD_REFUSAL):
-        if count := sum(role.hidden == reason for role in roles):
+    shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor)
+    for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
+        if reason in (OTHER_SEASON, UNREAD_REFUSAL) or reason.startswith(BARRED):
             hidden[reason] = count
     hidden_roles = [role for role in roles if role.hidden]
     add_h1b(hidden_roles, h1b_index)
@@ -296,7 +298,7 @@ def main(argv=None):
             writer = reader.then(brief.task(settings))
             briefs = read_with_ai(writer, shortlist[:settings.report_rows], postings, checks)
         text = report.page(shortlist, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
-                           settings.copy_row, briefs, settings.language)
+                           settings.copy_row, briefs, settings.language, barred)
         for path in (out_page, folder / "index.html"):  # the second one always is the latest
             path.write_text(text, encoding="utf-8")
 

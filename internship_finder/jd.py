@@ -25,7 +25,9 @@ COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
 NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "graduation date", "unpaid",
                                                "no longer open")
+GONE = "posting is gone"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
+CLOSED_TO_YOU = HARD | {RESIDENT, NOT_YOUR_YEAR, GRADUATION, SEASON, LONG, NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
               CLASS_YEAR: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
               ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
@@ -257,6 +259,15 @@ def find_deadline(text, year):
     return None
 
 
+_SENIORS = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b|3rd|4th|(one|1) .*or less", re.I)
+_OTHERS_TOO = re.compile(r"junior|sophomore|second|two|\b2\b|prefer|priority|a plus", re.I)
+
+
+def seniors_only(words):
+    """Whether the words of a class-year flag leave out everyone but students close to graduating."""
+    return bool(_SENIORS.search(words)) and not _OTHERS_TOO.search(words)
+
+
 @dataclass
 class JDCheck:
     status: str = OK                                # what readers.read_posting reported
@@ -281,6 +292,19 @@ class JDCheck:
     @property
     def labels(self):
         return {label for label, _ in self.flags}
+
+    def barred(self, sponsorship=False):
+        """(rule, the posting's words) if there is no point in applying, else None. sponsorship: a plain "we don't
+        sponsor" counts too. A rule that the AI reading didn't find doesn't count: that role only loses points."""
+        if self.status == CLOSED:
+            return GONE, ""
+        rules = CLOSED_TO_YOU | ({NO_SPONSOR} if sponsorship and not self.takes_opt else set())
+        for label, words in self.flags:
+            if label not in self.disputed and (label in rules or label == CLASS_YEAR and seniors_only(words)):
+                return label, words
+        if self.grad_mismatch and GRADUATION not in self.disputed:
+            return GRADUATION, ", ".join(map(str, self.grad_years))
+        return None
 
     def summary(self):
         if self.elsewhere:
