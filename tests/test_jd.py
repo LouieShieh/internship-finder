@@ -147,6 +147,16 @@ class ScanTest(unittest.TestCase):
                      "Employees working fewer than 20 hours per week are not eligible for vacation."):
             self.assertEqual(labels(text), [], text)
 
+    def test_more_ways_to_give_a_graduation_date(self):
+        for text, years in (
+                ("Completing their college degree between December 2027 and May 2029.", [2027, 2029]),
+                ("Current rising junior (grad dates between Dec 2027 - May 2029).", [2027, 2029]),
+                ("On track for a degree in Computer Science, Data Science, Information Systems, Business Analytics, "
+                 "Economics, or Engineering by Summer 2028 or Summer 2029.", [2028, 2029]),
+                ("Complete a Bachelor's degree in Computer Science by July 2027.", [2027]),
+                ("Complete a 12-week program between May and August 2027.", [])):
+            self.assertEqual(scan(text, WINDOW).grad_years, years, text)
+
     def test_more_ways_to_say_no_sponsorship(self):
         for text in ("Visa Sponsorship Available: No", "You must be authorized to work in the US for any employer.",
                      "The Company may not be able to employ candidates who have work authorization related to certain "

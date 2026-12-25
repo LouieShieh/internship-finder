@@ -185,7 +185,10 @@ GRAD_PREFERRED = re.compile(
 GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|between|by|during|from|in|no|on|with|within|"
                   r"spring|summer|fall|winter|dec|may|june?)\w*\b)|class of\b|degree completion|"
                   # "earning a Bachelor's degree in a technology field by Spring 2028"
-                  r"degree\b[^.;]{0,80}?\bby (?=(spring|summer|fall|winter|may|june|dec\w*) 20))[^.;]{0,120}", re.I)
+                  r"degree\b[^.;]{0,160}?\bby (?=(spring|summer|fall|winter|may|june?|july|aug\w*|dec\w*),? 20)|"
+                  r"\bgrad dates?\b|\bcomplet\w+ ((their|your)\b[^.;]{0,40}\b(degree|program)|"
+                  r"an?\b[^.;]{0,40}\bdegree)\b(?= between))"
+                  r"[^.;]{0,120}", re.I)
 GRAD_YEAR = re.compile(r"\b(20[2-3]\d)\b")
 MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
