@@ -279,7 +279,7 @@ def main(argv=None):
     out_page = folder / f"shortlist_{today.isoformat()}.html"
     if settings.report_rows:
         out_page.write_text(report.page(shortlist, postings, checks, today, settings.report_rows, bool(memory.runs),
-                                        bool(memory.noted)), encoding="utf-8")
+                                        bool(memory.noted), settings.copy_row), encoding="utf-8")
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
     print(f"kept {len(kept)} rows -> {len(roles)} distinct roles -> {len(shortlist)} on the shortlist")

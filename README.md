@@ -105,12 +105,13 @@ International students applying for internships run into the same problems again
    **排序**：给每个岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
 8. **Writes** a web page and two files that open directly in Excel, and prints the top rows:
    - `output/shortlist_<date>.html`: the best 100 as a web page, with what you would do, the warnings and what the form
-     asks. It opens offline and on a phone, and can show only the new roles or only those without warnings;
+     asks. It opens offline and on a phone, and can show only the new roles or only those without warnings. One button
+     copies a role as a row for your spreadsheet (`copy_row` in the config sets the cells), another puts it away for good;
    - `output/shortlist_<date>.csv`: the whole shortlist;
    - `output/dropped_<date>.csv`: every recent role that was left out, and why, so you can catch a wrong drop.
 
    **输出**一个网页和两个可以直接用 Excel 打开的文件，同时在终端打印排在最前的几行：
-   - `output/shortlist_<日期>.html`：前 100 个岗位的网页，写着工作内容、警告和申请表要填什么。离线和手机上都能打开，可以只看新出现的，或者只看没有警告的；
+   - `output/shortlist_<日期>.html`：前 100 个岗位的网页，写着工作内容、警告和申请表要填什么。离线和手机上都能打开，可以只看新出现的，或者只看没有警告的。有按钮可以把岗位复制成表格里的一行（每格放什么在配置的 `copy_row` 里定），也可以把不想要的岗位收起来，以后不再显示；
    - `output/shortlist_<日期>.csv`：完整的候选清单；
    - `output/dropped_<日期>.csv`：最近发布但被去掉的每个岗位和原因，方便你发现误删。
 

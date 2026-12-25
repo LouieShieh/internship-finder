@@ -38,6 +38,14 @@ class PageTest(unittest.TestCase):
         return Role(**{"company": "Acme", "title": "Data Intern", "urls": ["https://acme.com/1"], "score": 50,
                        "jd": "no restriction wording found", "why": "+30 software job; +6 new", **fields})
 
+    def test_a_row_for_your_spreadsheet(self):
+        role = self.role(title="=Data\tIntern {today}", salary="$30/hr", posted=date(2026, 12, 20))
+        cells = ["-", "{company}", "{title}", "{pay|?}", "{closes|?}", "{posted}", "{today+14}"]
+        self.assertEqual(report.row(role, cells),
+                         "-\tAcme\tData Intern today\t$30/hr\t?\t2026/12/20\t{today+14}")
+        self.assertIn('data-row="Acme\tData Intern\thttps://acme.com/1\t{today}"', self.page(self.role()))
+        self.assertIn('data-row="&lt;&quot;Acme"', self.page(self.role(), cells=['<"{company}']))
+
     def test_a_card(self):
         page = self.page(self.role(form="no sponsorship question", closes=date(2027, 1, 5), h1b=12))
         for text in ('<a href="https://acme.com/1"', "Data Intern", DUTIES, "no sponsorship question",

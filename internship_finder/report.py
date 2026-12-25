@@ -57,17 +57,55 @@ article{background:var(--card);border:1px solid var(--line);border-radius:8px;pa
 header{display:flex;gap:12px;align-items:baseline}header h2{flex:1;min-width:0;overflow-wrap:anywhere}
 .score{font-weight:600;font-variant-numeric:tabular-nums;min-width:2em;text-align:right}
 .tag{display:inline-block;padding:0 7px;border-radius:4px;background:var(--tint);color:var(--mark);font-size:12.5px}
-.facts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px}.warn{color:var(--warn)}
+.acts{display:flex;gap:8px;margin-top:12px}button{font:inherit;font-size:13.5px;padding:3px 12px;border-radius:6px;
+border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}button:hover{background:var(--tint)}
+.off h2,.off p{opacity:.5}.facts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px}.warn{color:var(--warn)}
 details{margin-top:8px;font-size:13.5px}summary{cursor:pointer;color:var(--soft)}[hidden]{display:none}
 """
-SCRIPT = """
+SCRIPT = r"""
 const boxes=[...document.querySelectorAll('nav input')],cards=[...document.querySelectorAll('article')];
-function show(){let n=0;for(const card of cards){card.hidden=boxes.some(b=>b.checked&&!card.dataset[b.value]);
-n+=!card.hidden}document.getElementById('count').textContent=n}
+const KEY='internship-finder-hidden';let off=new Set();
+try{off=new Set(JSON.parse(localStorage.getItem(KEY))||[])}catch(e){}
+function show(){let n=0;for(const card of cards){const out=off.has(card.dataset.id);card.classList.toggle('off',out);
+card.querySelector('.hide').textContent=out?'Bring back 放回来':'Not for me 不要了';
+card.hidden=boxes.some(b=>b.checked&&(b.value=='off'?!out:!card.dataset[b.value]))
+||out&&!boxes.some(b=>b.value=='off'&&b.checked);n+=!card.hidden}
+document.getElementById('count').textContent=n}
+function day(add){const d=new Date();d.setDate(d.getDate()+add);
+return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('/')}
+async function copy(button){const text=button.dataset.row.replace(/\{today(?:\+(\d+))?\}/g,(_,n)=>day(+n||0));
+let done=true;try{await navigator.clipboard.writeText(text)}catch(e){const area=document.createElement('textarea');
+area.value=text;document.body.append(area);area.select();done=document.execCommand('copy');area.remove()}
+const label=button.textContent;button.textContent=done?'Copied 已复制':"Couldn't copy 没复制成";
+setTimeout(()=>button.textContent=label,1500)}
+document.addEventListener('click',e=>{if(e.target.matches('.copy'))copy(e.target);
+if(e.target.matches('.hide')){const id=e.target.closest('article').dataset.id;off.has(id)?off.delete(id):off.add(id);
+try{localStorage.setItem(KEY,JSON.stringify([...off]))}catch(e){}show()}});
 boxes.forEach(b=>b.addEventListener('change',show));show();
 """
 FILTERS = (("fresh", "New since the last run 上次没有的"), ("clear", "No ⚠ 没有警告的"),
-           ("read", "Posting was read 读到正文的"), ("unnoted", "Not in my notes 笔记里没有的"))
+           ("read", "Posting was read 读到正文的"), ("unnoted", "Not in my notes 笔记里没有的"),
+           ("off", "Only the ones I put away 只看不要的"))
+ROW = ("{company}", "{title}", "{url}", "{today}")  # the cells that "Copy row" copies
+
+
+def _link(role):
+    return role.url if role.url.lower().startswith(("http://", "https://")) else ""
+
+
+def row(role, cells):
+    """One line for a spreadsheet, cells separated by tabs. {pay|-} puts "-" where the pay isn't known.
+    {today} and {today+14} stay as they are: the page fills them in on the day you press the button."""
+    known = {"company": role.company, "title": role.title, "url": _link(role), "pay": role.salary,
+             "location": "; ".join(sorted(role.locations)), "posted": f"{role.posted:%Y/%m/%d}" if role.posted else "",
+             "closes": f"{role.closes:%Y/%m/%d}" if role.closes else ""}
+
+    def fill(match):
+        # Braces in a title must not look like {today} later, and a tab would start a new cell.
+        text = re.sub(r"[\s{}]+", " ", known.get(match[1]) or "").strip().lstrip("=@+-")
+        return text or match[2] or ""
+
+    return "\t".join(re.sub(r"\{(" + "|".join(known) + r")(?:\|([^{}]*))?\}", fill, cell) for cell in cells)
 
 
 def _facts(role):
@@ -87,7 +125,7 @@ def _facts(role):
         yield f"in your notes 笔记 {role.noted:%m-%d}"
 
 
-def _card(number, role, posting, check, memory):
+def _card(number, role, posting, check, memory, cells):
     readable = bool(posting and posting.status == OK)
     warnings = [part for part in role.jd.split(" | ") if "⚠" in part or (check and not check.readable)]
     notes = [part for part in role.jd.split(" | ") if part not in warnings and not part.startswith("no restriction")]
@@ -95,9 +133,8 @@ def _card(number, role, posting, check, memory):
     marks = " ".join(f'data-{name}="1"' for name, on in data.items() if on)
     tags = "".join(f' <span class="tag">{tag}</span>' for tag, on in (
         ("new 新", memory and not role.seen), ("first/second-years 低年级", role.underclass)) if on)
-    link = role.url if role.url.lower().startswith(("http://", "https://")) else ""
-    title = escape(role.title)
-    parts = [f'<article {marks}><header><span class="soft">{number}</span><h2>'
+    link, title = _link(role), escape(role.title)
+    parts = [f'<article data-id="{escape(link or role.title)}" {marks}><header><span class="soft">{number}</span><h2>'
              + (f'<a href="{escape(link)}" target="_blank" rel="noopener">{title}</a>' if link else title)
              + f'<br><span class="soft">{escape(role.company)}</span>{tags}</h2>'
              f'<span class="score">{role.score}</span></header>',
@@ -110,14 +147,16 @@ def _card(number, role, posting, check, memory):
     parts += [f'<p class="warn">{escape(shorten(text, 260))}</p>' for text in warnings]
     if role.form:
         parts.append(f'<p class="soft">Form 申请表: {escape(role.form)}</p>')
+    parts.append(f'<div class="acts"><button class="copy" data-row="{escape(row(role, cells))}">Copy row 复制到表格'
+                 '</button><button class="hide">Not for me 不要了</button></div>')
     parts.append("<details><summary>Why this score 分数怎么来的</summary><p>"
                  + "<br>".join(escape(part) for part in [*role.why.split("; "), *notes]) + "</p></details></article>")
     return "".join(parts)
 
 
-def page(roles, postings, checks, today, limit=100, memory=True, notes=True):
+def page(roles, postings, checks, today, limit=100, memory=True, notes=True, cells=ROW):
     """The first `limit` roles as an HTML page. memory: there were earlier runs to compare with; notes: and notes."""
-    cards = [_card(number, role, postings.get(role.url), checks.get(role.url), memory)
+    cards = [_card(number, role, postings.get(role.url), checks.get(role.url), memory, cells)
              for number, role in enumerate(roles[:limit], 1)]
     unused = {name for name, on in (("fresh", memory), ("unnoted", notes)) if not on}
     boxes = "".join(f'<label><input type="checkbox" value="{value}"> {label}</label>'
