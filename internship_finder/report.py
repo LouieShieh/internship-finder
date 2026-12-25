@@ -209,7 +209,8 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
             + "".join(f" data-{name}" for name, on in marks.items() if on)
             + f'><div class="rank">{number}{_move(number, role, memory, words)}</div><div>'
             f'<h2 class="title"><button class="open">{escape(role.title)}</button></h2>'
-            + '<p class="firm">' + "".join(_tag("span", part) for part in firm if part) + "</p>"
+            + '<p class="firm">' + "".join(_tag("span", part) for part in firm if part)
+            + (_tag("span", words("sent", n=sent), class_="sent") if (sent := role.applied_at_company) else "") + "</p>"
             + (_tag("p", brief.pitch, class_="pitch") if brief and brief.pitch else "")
             + (_tag("p", words("guess"), class_="pitch soft") if posting and not readable else "")
             + (_tag("p", " · ".join(what for what, _ in warnings[:2]), class_="warn") if warnings else "")

@@ -74,6 +74,7 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .firm span::before { content: "·"; position: absolute; left: .4em; }
 .firm:has(span) { margin-left: -1em; clip-path: inset(0 0 0 .95em); }
 .lead .firm span:first-child { display: block; }
+.firm .sent { color: var(--ink); font-weight: 500; }
 .lead .firm { margin-top: 4px; }
 .pitch { margin-top: 4px; font-size: 15px; }
 .lead .pitch { margin: 14px 0 0; font-size: 17px; }

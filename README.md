@@ -153,9 +153,9 @@ The file is opened read-only and never modified.
 ## The web page / 网页
 
 Bookmark `output/index.html`. It is a chart of the best 100 roles: what is new, and what went up or down since the last
-time. Every role has two buttons:
+time, and how many applications you already sent to its company. Every role has two buttons:
 
-把 `output/index.html` 存成书签。它是前 100 名的榜单，标着哪些是新上榜的，哪些比上次升了或降了。每个岗位有两个按钮：
+把 `output/index.html` 存成书签。它是前 100 名的榜单，标着哪些是新上榜的，哪些比上次升了或降了，还有这家公司你已经投过几个。每个岗位有两个按钮：
 
 - **Details** opens a short page about the role: pay, place, dates, the rules to check before you apply, what the form asks,
   and how the score adds up. With the [AI reading](#ai-reading-optional--ai-读-jd可选) on, Claude also introduces the job:

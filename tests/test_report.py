@@ -125,6 +125,11 @@ class PageTest(unittest.TestCase):
         self.assertNotIn('value="fresh"', first)
         self.assertNotIn("new today", first)
 
+    def test_how_many_applications_you_sent_to_the_company(self):
+        self.assertIn('<span class="sent">4 sent there</span></p>', self.page(self.role(applied_at_company=4)))
+        self.assertNotIn('class="sent"', self.page(self.role()))
+
+
 
 class WordsTest(unittest.TestCase):
     def test_both_languages_have_the_same_words(self):
@@ -140,8 +145,7 @@ class WordsTest(unittest.TestCase):
     def test_every_reason_for_a_score_has_a_chinese_wording(self):
         chinese = words.Words("zh")
         source = (Path(report.__file__).parent / "score.py").read_text(encoding="utf-8")
-        reasons = { "same posting as Acme", "class year: junior",
-                   f"the form {jd.ASKS_STATUS}",
+        reasons = {"same posting as Acme", "class year: junior", f"the form {jd.ASKS_STATUS}",
                    f"other postings there: {jd.VISA}", f"{jd.NO_SPONSOR}, but takes CPT/OPT", "not summer: fall 2027",
                    f"{jd.LONG}: 6 months", "H-1B approvals 12", "AI: fit 8/10", "skills 1/2: python", "skills 0/2: none"}
         reasons |= {text for text in re.findall(r'add\([^"\n]*?, "([^"]+)"', source) if text != "skills"}
