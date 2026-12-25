@@ -53,6 +53,7 @@ class Settings:
     cache_dir: Path = Path(".cache")
     console_rows: int = 25
     notes: str | None = None          # files in the output folder with links you have already looked at, "picks_*.md"
+    report_rows: int = 100            # roles on the web page; 0 for no page
 
     def exclusion_paths(self):
         built_in = [PACKAGE_DATA / "excluded_companies.txt"] if self.default_exclusions else []
@@ -90,7 +91,7 @@ CONFIG_KEYS = {
     "ai": {"enabled": "ai", "through": "ai_through", "model": "ai_model", "effort": "ai_effort",
            "max_cost": "ai_max_cost", "max_postings": "ai_max_postings", "about": "ai_about"},
     "output": {"dir": "output_dir", "cache_dir": "cache_dir", "console_rows": "console_rows",
-               "notes": "notes"},
+               "notes": "notes", "report_rows": "report_rows"},
 }
 PATH_FIELDS = {"applied", "output_dir", "cache_dir"}
 PATH_LIST_FIELDS = {"exclude_files", "h1b_csv"}

@@ -1,0 +1,73 @@
+import unittest
+from datetime import date
+
+from internship_finder import jd, report
+from internship_finder.pipeline import Role
+from internship_finder.readers import OK, Posting
+
+TODAY = date(2026, 12, 24)
+DUTIES = ("Build internal tools in Python and React with a small team. Write tests for everything that you ship. "
+          "Present your project to the whole company at the end of the summer.")
+
+
+class WorkTest(unittest.TestCase):
+    def test_the_part_that_says_what_you_would_do(self):
+        about = "Acme makes anvils. We believe in the role of teams and your work matters to us, every single day of it. "
+        for heading in ("Key Responsibilities:", "What You'll Do", "WHAT YOU WILL DO:", "About the Role",
+                        "Job Description -"):
+            self.assertEqual(report.work(f"{about}{heading} {DUTIES}"), DUTIES, heading)
+        self.assertEqual(report.work(f"{about}As a Software Intern, you will {DUTIES}"),
+                         f"As a Software Intern, you will {DUTIES}")
+        self.assertEqual(report.work(f"About the Role {about} Responsibilities {DUTIES}"), DUTIES)  # the better heading
+        self.assertEqual(report.work(about), "")
+
+    def test_cut_at_the_end_of_a_sentence(self):
+        self.assertEqual(report.shorten(DUTIES, 110), "Build internal tools in Python and React with a small team. Write "
+                                                      "tests for everything that you ship.")
+        self.assertEqual(report.shorten("one two three four", 12), "one two …")
+
+
+class PageTest(unittest.TestCase):
+    def page(self, *roles, **options):
+        posting = Posting(OK, f"Responsibilities {DUTIES}")
+        postings = {role.url: posting for role in roles}
+        checks = {role.url: jd.check(posting) for role in roles}
+        return report.page(list(roles), postings, checks, TODAY, **options)
+
+    def role(self, **fields):
+        return Role(**{"company": "Acme", "title": "Data Intern", "urls": ["https://acme.com/1"], "score": 50,
+                       "jd": "no restriction wording found", "why": "+30 software job; +6 new", **fields})
+
+    def test_a_card(self):
+        page = self.page(self.role(form="no sponsorship question", closes=date(2027, 1, 5), h1b=12))
+        for text in ('<a href="https://acme.com/1"', "Data Intern", DUTIES, "no sponsorship question",
+                     "closes 截止 01-05", "H-1B 12",
+                     "+30 software job<br>+6 new", 'data-fresh="1"', 'data-clear="1"', "new 新"):
+            self.assertIn(text, page)
+        self.assertNotIn('class="warn"', page)
+
+    def test_warnings_and_marks(self):
+        page = self.page(self.role(jd="⚠ no sponsorship: unable to sponsor", seen=date(2026, 12, 10)))
+        self.assertIn('<p class="warn">⚠ no sponsorship: unable to sponsor</p>', page)
+        self.assertNotIn("data-clear", page)
+        self.assertNotIn("data-fresh", page)
+        self.assertIn("on your list since 上榜 12-10", page)
+
+    def test_text_from_the_web_stays_text(self):
+        page = self.page(self.role(title="<script>alert(1)</script>", company='"><img src=x>', urls=["javascript:alert(1)"],
+                                   form="<b>"))
+        for text in ("<script>alert", "<img", "javascript:alert", "<b>"):
+            self.assertNotIn(text, page)
+
+    def test_length_and_filters(self):
+        roles = [self.role(urls=[f"https://acme.com/{i}"]) for i in range(3)]
+        self.assertEqual(self.page(*roles, limit=2).count("<article"), 2)
+        self.assertIn('value="fresh"', self.page(*roles))
+        first = self.page(*roles, memory=False, notes=False)  # nothing to compare with yet
+        self.assertNotIn('value="fresh"', first)
+        self.assertNotIn('value="unnoted"', first)
+        self.assertNotIn("new 新", first)
+
+
+if __name__ == "__main__":
+    unittest.main()

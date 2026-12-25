@@ -71,6 +71,7 @@ class RunTest(unittest.TestCase):
                 contextlib.redirect_stdout(printed), contextlib.redirect_stderr(self.warned):
             cli.main(["--config", str(folder / "config.toml"), *flags])
         tables = {}
+        self.page = next((folder / "out").glob("shortlist_*.html")).read_text(encoding="utf-8")
         for name in ("shortlist", "dropped"):
             with max((folder / "out").glob(f"{name}_*.csv")).open(encoding="utf-8-sig", newline="") as handle:
                 tables[name] = list(csv.DictReader(handle))
@@ -93,6 +94,7 @@ class RunTest(unittest.TestCase):
         tables, printed = self.run_cli(earlier=earlier)
         self.assertEqual([row["seen"] for row in tables["shortlist"]], ["2026-01-02", "", ""])
         self.assertIn("new since your earlier runs: 2", printed)
+        self.assertEqual(self.page.count("<article"), 3)
 
     def test_everything_left_out_is_written_down(self):
         tables, printed = self.run_cli()

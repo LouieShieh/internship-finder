@@ -22,6 +22,7 @@ kept 1900 rows -> 953 distinct roles
   ...
 H-1B data: USCIS H-1B approvals FY2022-FY2023 (66432 employers)
 job descriptions: 474 of 824 read, 45 gone, 34 refused with a browser check, 181 unreadable, 90 left for the next run
+saved: output/shortlist_2026-12-23.html (open it in a browser)
 saved: output/shortlist_2026-12-23.csv
 saved: output/dropped_2026-12-23.csv (what was left out, and why)
   80 ★ 12-18 | Amazon                 | Junior Software Development Engineer Intern - Jr. Develo | +30 software job; +20 program for first/second-years; +11 skills 2/3: java, python; ...
@@ -102,12 +103,15 @@ International students applying for internships run into the same problems again
 7. **Ranks** the list with a score that explains itself (see [Ranking](#ranking--排序)).
 
    **排序**：给每个岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
-8. **Writes** two files that open directly in Excel, and prints the top rows:
-   - `output/shortlist_<date>.csv`: the shortlist;
+8. **Writes** a web page and two files that open directly in Excel, and prints the top rows:
+   - `output/shortlist_<date>.html`: the best 100 as a web page, with what you would do, the warnings and what the form
+     asks. It opens offline and on a phone, and can show only the new roles or only those without warnings;
+   - `output/shortlist_<date>.csv`: the whole shortlist;
    - `output/dropped_<date>.csv`: every recent role that was left out, and why, so you can catch a wrong drop.
 
-   **输出**两个可以直接用 Excel 打开的文件，同时在终端打印排在最前的几行：
-   - `output/shortlist_<日期>.csv`：候选清单；
+   **输出**一个网页和两个可以直接用 Excel 打开的文件，同时在终端打印排在最前的几行：
+   - `output/shortlist_<日期>.html`：前 100 个岗位的网页，写着工作内容、警告和申请表要填什么。离线和手机上都能打开，可以只看新出现的，或者只看没有警告的；
+   - `output/shortlist_<日期>.csv`：完整的候选清单；
    - `output/dropped_<日期>.csv`：最近发布但被去掉的每个岗位和原因，方便你发现误删。
 
 ## Quick start / 快速开始
@@ -484,7 +488,7 @@ python3 -m unittest discover -s tests -v    # offline; about 250 tests / 离线�
 | `claude.py` | Have the AI read the postings: cost limit, saved answers, when to stop<br>让 AI 读 JD：费用上限、结果保存、什么时候停 |
 | `senders.py` | Send one request to Claude, over the API or through Claude Code<br>把一个请求发给 Claude，走 API 或者走 Claude Code |
 | `score.py` | Score and rank roles, with reasons<br>给岗位打分、排序，并写明原因 |
-| `seen.py` | Remember earlier shortlists<br>记住以前的清单 |
+| `seen.py`, `report.py` | Remember earlier shortlists; write the web page<br>记住以前的清单；生成网页 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 

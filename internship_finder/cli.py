@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from . import claude, forms, jd, score
+from . import claude, forms, jd, report, score
 from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
@@ -269,6 +269,10 @@ def main(argv=None):
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
     write_csv(out_dropped, DROPPED_COLUMNS, dropped_rows(dropped, hidden_roles))
+    out_page = folder / f"shortlist_{today.isoformat()}.html"
+    if settings.report_rows:
+        out_page.write_text(report.page(shortlist, postings, checks, today, settings.report_rows, bool(memory.runs),
+                                        bool(memory.noted)), encoding="utf-8")
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
     print(f"kept {len(kept)} rows -> {len(roles)} distinct roles -> {len(shortlist)} on the shortlist")
@@ -291,6 +295,8 @@ def main(argv=None):
             print(f"  in {count} postings it found a rule that the keyword check had missed")
     if memory.runs:
         print(f"new since your earlier runs: {sum(not role.seen for role in shortlist)} (marked with +)")
+    if settings.report_rows:
+        print(f"saved: {out_page} (open it in a browser)")
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
     for role in shortlist[: settings.console_rows]:
         star = ("+" if memory.runs and not role.seen else " ") + ("★" if role.underclass else " ")

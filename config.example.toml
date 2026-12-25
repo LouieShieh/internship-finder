@@ -76,4 +76,5 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # dir = "output"
 # cache_dir = ".cache"
 # console_rows = 25                            # rows printed in the terminal / 终端里打印的行数
+# report_rows = 100                            # roles on the web page, 0 for no page / 网页报告里放多少个，0 是不生成
 # notes = "picks_*.md"                         # notes in the output folder; roles whose links are in them get marked / 输出文件夹里的笔记，里面出现过链接的岗位会标出来
