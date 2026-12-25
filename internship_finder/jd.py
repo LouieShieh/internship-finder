@@ -17,12 +17,15 @@ VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance"
 NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
                                                      "part-time/term-time", "season")
 GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
+# Found only on application forms (forms.py).
+COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.S. person"
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
 NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "graduation date", "unpaid",
                                                "no longer open")
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
-              CLASS_YEAR: {NOT_YOUR_YEAR}}  # the stronger flag is enough
+              CLASS_YEAR: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
+              ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 # Rules that are easily taken for one another. Naming any of a group means the reader saw that something is there.
 ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT},
          {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
@@ -222,6 +225,7 @@ class JDCheck:
     closes: date | None = None                      # the last day to apply
     by_ai: set = field(default_factory=set)         # the labels that only the AI reading found
     disputed: list = field(default_factory=list)    # heavy flags for which the AI reading found no rule
+    form: object = None                             # the forms.FormCheck of the application form, if it could be read
 
     @property
     def readable(self):
@@ -333,6 +337,25 @@ def check(posting, window=None, year=None):
     return scan(posting.text, window, year) if posting.status == OK else JDCheck(posting.status)
 
 
+def with_form(check, form):
+    """Add what the application form asks (forms.FormCheck), as a new JDCheck. The form is what you have to answer, so
+    where it names graduation dates it counts for more than the posting."""
+    if form is None or not check.readable:
+        return check
+    merged = replace(check, flags=list(check.flags), form=form)
+    for label, words in form.flags:
+        if label in merged.labels or merged.labels & IMPLIED_BY.get(label, set()):
+            continue
+        if label == GRADUATION:
+            merged.grad_mismatch, merged.grad_fit = True, False
+        merged.flags.append((label, f"the form says: {words}"))
+    merged.flags = [(label, words) for label, words in merged.flags
+                    if not merged.labels & IMPLIED_BY.get(label, set())]
+    if form.takes_opt and not merged.labels & {*HARD, NO_SPONSOR}:
+        merged.takes_opt = merged.takes_opt or "an answer on the form"
+    return merged
+
+
 def with_reading(check, reading):
     """Add what the AI found (ai.Reading) to the keyword check, as a new JDCheck.
 
@@ -359,7 +382,10 @@ def with_reading(check, reading):
 
     named = {label for label, _ in reading.rules} | reading.unproven
     heavy = [label for label, _ in check.flags if label in HARD | {SEASON, LONG}]
+    on_the_form = {label for label, _ in check.form.flags} if check.form else set()  # which the AI doesn't see
     for label in heavy + ([GRADUATION] if check.grad_mismatch else []):
+        if label in on_the_form:
+            continue
         if not any(label in group and named & group for group in ALIKE):
             merged.disputed.append(label)
     return merged
