@@ -32,7 +32,6 @@ class Role:
     other_season: str = ""     # what the lists say instead of this summer, e.g. "Winter 2027"
     refusals: tuple = (0, 0)   # (postings of this company that a list marks as closed to F-1, all its postings)
     applied_at_company: int = 0
-    limit_raised: bool = False  # [company_limits] asks for more roles from this company than the default
     hidden: str = ""           # why it was left off the shortlist
     underclass: bool = False
     h1b: int | None = None
@@ -54,7 +53,6 @@ class Role:
             2 if OFF_LIMITS.search(u) else 1 if SHORT_LINK.search(u) else 0, u))
 
 
-LIMIT_REACHED = "company limit reached"
 OTHER_SEASON = "list gives another season, and the posting doesn't say summer"
 UNREAD_REFUSAL = "list says no sponsorship, and the posting couldn't be read"
 TOO_OLD = "posted more than {days} days ago"
@@ -168,38 +166,22 @@ def second_look(roles, checks):
     return kept
 
 
-def limit_for(company, limits, default):
-    """The limit for one company. Names match like applications do: "Lucid" also covers "Lucid Motors"."""
-    key = company_key(company)
-    if key in limits:
-        return limits[key]
-    return next((limit for name, limit in limits.items()
-                 if min(len(name), len(key)) >= 5 and (key.startswith(name) or name.startswith(key))), default)
-
-
-def compare_with_applied(roles, index, max_per_company, limits=None):
+def compare_with_applied(roles, index):
     """Split roles into (shortlist, hidden reasons). Sets applied_at_company and hidden on each role.
 
-    limits overrides max_per_company for single companies: {"Cisco": 4}. Raising one also means earlier
-    applications there don't count against a role (score.py). Programs for first- and second-year students are
-    never hidden by a limit, because there are few of them.
+    Only a role you applied to already is hidden. How many others you sent to its company doesn't matter: employers
+    that take a few per season start counting anew at some point, and no list says when.
     """
-    limits = {company_key(name): count for name, count in (limits or {}).items()}
     shortlist, reasons = [], Counter()
     for role in roles:
-        count, status = index.check(role.company, role.title, role.urls)
-        role.applied_at_company = count
-        limit = limit_for(role.company, limits, max_per_company)
-        role.limit_raised = limit > max_per_company
-        full = count >= limit and not role.underclass
-        if not status and not full:
+        role.applied_at_company, status = index.check(role.company, role.title, role.urls)
+        if not status:
             shortlist.append(role)
             continue
-        role.hidden = f"already applied ({status})" if status else LIMIT_REACHED
+        role.hidden = f"already applied ({status})"
         reasons[role.hidden] += 1
         # Would the company name alone have caught it? If not, the job-site link did.
-        name_count, name_status = index.check(role.company, role.title, ())
-        if not name_status and name_count < limit:
+        if not index.check(role.company, role.title, ())[1]:
             reasons["  of which caught only by the job link"] += 1
     return shortlist, reasons
 

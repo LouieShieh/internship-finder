@@ -7,7 +7,6 @@
 [search]
 year = 2027              # the internship summer / 实习所在的暑期
 days = 14                # only roles posted in the last N days / 只看最近 N 天发布的岗位
-max_per_company = 2      # hide a company once you have this many applications there / 在一家公司投满这么多个就隐藏它
 check_jd = "all"         # read every job description; a number reads only that many, best-looking first / 读每个 JD；写数字就只读最有希望的那么多个
 read_minutes = 10        # Workday is read slowly; stop after this long and go on in the next run / Workday 只能慢慢读，读够这么久就停，下次接着读
 # sources = ["simplify", "vansh", "speedyapply", "automated", "boardsweep", "dreamwork"]
@@ -27,12 +26,6 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # h1b = 2                # employers with many H-1B approvals / H-1B 批准数多的公司
 # pay = 1
 # new = 0.5              # posted in the last days / 最近几天发布的
-# new_company = 1        # no application there yet / 还没投过的公司
-
-[company_limits]
-# Overrides max_per_company for single companies. With a higher limit, earlier applications there also stop
-# lowering a role's score. / 给个别公司单独设上限，覆盖 max_per_company。调高之后，之前投过这家也不再扣分。
-# "Big Company" = 5
 
 [applied]
 # Your list of applications: .csv or .xlsx. It is only read, never changed.

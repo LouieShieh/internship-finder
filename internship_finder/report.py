@@ -217,22 +217,9 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
             + _sheet(number, last, role, posting, check, brief, today, words, cells, warnings) + "</li>")
 
 
-def _limited(roles, words):
-    """The best roles at companies where you already have as many applications as you allow."""
-    if not roles:
-        return ""
-    lines = "".join(
-        "<li>" + (_tag("a", role.title, href=link, target="_blank", rel="noopener") if (link := _link(role))
-                  else escape(role.title))
-        + _tag("span", f" {role.company} · {words('limited_count', n=role.applied_at_company)}", class_="soft") + "</li>"
-        for role in roles)
-    return f'<details class="limited"><summary>{words("limited")}</summary><ul>{lines}</ul></details>'
-
-
-def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, limited=(), briefs=None, language="en"):
+def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs=None, language="en"):
     """The first `limit` roles as an HTML page. now: when the list was made. memory: there were earlier runs to compare
-    with. limited: roles to name at the end, which a company limit kept off the list. briefs: {url: brief.Brief}, or None
-    if Claude wasn't asked for any."""
+    with. briefs: {url: brief.Brief}, or None if Claude wasn't asked for any."""
     words, today, chart = Words(language), now.date(), roles[:limit]
     items = [_item(number, len(chart), role, postings.get(role.url), checks.get(role.url), (briefs or {}).get(role.url),
                    today, memory, words, cells) for number, role in enumerate(chart, 1)]
@@ -252,5 +239,5 @@ def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, limite
             f'<p>{words("lead", all=len(roles))}{words("lead_new", new=new) if new else ""}</p>'
             f'<p class="when">{updated}{" · " + words("short", n=short) if short else ""}</p></header>'
             f'<main><ol class="lead">{"".join(items[:LEAD])}</ol><ol class="rest" start="{LEAD + 1}">'
-            f'{"".join(items[LEAD:])}</ol><p class="none" hidden>{words("none")}</p>{_limited(limited, words)}</main>'
+            f'{"".join(items[LEAD:])}</ol><p class="none" hidden>{words("none")}</p></main>'
             f'<script>{(PACKAGE_DATA / "page.js").read_text(encoding="utf-8")}</script></body></html>')

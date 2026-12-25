@@ -7,9 +7,8 @@ from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import JDCheck
-from internship_finder.pipeline import (LIMIT_REACHED, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b,
-                                        compare_with_applied, first_dates, keep, limit_for, merge,
-                                        refusal_history, second_look)
+from internship_finder.pipeline import (OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied, first_dates,
+                                        keep, merge, refusal_history, second_look)
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -98,17 +97,11 @@ class PipelineTest(unittest.TestCase):
         row.season_known = False
         self.assertEqual(keep(row, self.today, 14, set()), "title: not an internship")
 
-    def test_limits_per_company(self):
-        applied = AppliedIndex([("Acme", "Data Intern", ""), ("Acme", "QA Intern", ""), ("Beta", "Data Intern", ""),
-                                ("Beta", "QA Intern", "")])
-        rows = [listing(title="Robotics Software Intern", url="u1"), listing(company="Beta", title="ML Intern", url="u2"),
-                listing(company="Beta", title="STEP Intern - First-Year Students", url="u3")]
-        shortlist, hidden = compare_with_applied(merge(rows, {}), applied, 2, {"Acme": 4})
-        # Acme has its own limit; Beta is full, but a program for first-years is never hidden by a limit.
-        self.assertEqual([r.title for r in shortlist], ["Robotics Software Intern", "STEP Intern - First-Year Students"])
-        self.assertEqual(hidden[LIMIT_REACHED], 1)
-        self.assertEqual(limit_for("Lucid Motors", {"lucid": 6}, 2), 6)
-        self.assertEqual(limit_for("Meta", {"metalab": 6}, 2), 2)
+    def test_many_applications_at_a_company_hide_nothing(self):
+        applied = AppliedIndex([("Acme", f"{team} Intern", "") for team in ("Data", "QA", "Hardware", "Finance", "Legal")])
+        shortlist, hidden = compare_with_applied(merge([listing(title="Robotics Software Intern")], {}), applied)
+        self.assertEqual([(r.title, r.applied_at_company) for r in shortlist], [("Robotics Software Intern", 5)])
+        self.assertFalse(hidden)
 
     def test_first_dates(self):
         job = "https://boards.greenhouse.io/acme/jobs/8360478"
@@ -181,14 +174,11 @@ class PipelineTest(unittest.TestCase):
         roles = merge([listing(), listing(title="Data Intern", url="https://boards.greenhouse.io/acme/jobs/2"),
                        listing(company="Beta", title="ML Intern", url="https://jobs.lever.co/beta/x")], {})
         index = AppliedIndex([("Acme Inc.", "Platform Intern", "https://boards.greenhouse.io/acme/jobs/1")])
-        shortlist, hidden = compare_with_applied(roles, index, max_per_company=2)
+        shortlist, hidden = compare_with_applied(roles, index)
         self.assertEqual([r.title for r in shortlist], ["Data Intern", "ML Intern"])
         self.assertEqual(hidden["already applied (same posting)"], 1)
         self.assertEqual(hidden["  of which caught only by the job link"], 1)
         self.assertEqual(shortlist[0].applied_at_company, 1)
-        self.assertFalse(shortlist[0].limit_raised)
-        shortlist, _ = compare_with_applied(roles, index, max_per_company=2, limits={"Acme": 5})
-        self.assertEqual([r.limit_raised for r in shortlist], [True, False])
 
     def test_add_h1b_and_minimum(self):
         index = H1BIndex(read_export(ARCHIVE_CSV))
@@ -223,16 +213,15 @@ class ConfigTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_config(path)
 
-    def test_limits_profile_and_reading_everything(self):
+    def test_profile_and_reading_everything(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.toml"
-            path.write_text('[search]\ncheck_jd = "all"\n[company_limits]\nLucid = 6\n'
+            path.write_text('[search]\ncheck_jd = "all"\n'
                             '[profile]\nskills = ["Python"]\nroles = ["AI"]\n[weights]\nnew = 0.5\n'
                             '[output]\nlanguage = "zh"\n', encoding="utf-8")
             settings = build_settings(path)
             self.assertEqual(settings.language, "zh")
-            self.assertEqual((settings.check_jd, settings.company_limits, settings.skills, settings.roles),
-                             (ALL, {"Lucid": 6}, ["Python"], ["AI"]))
+            self.assertEqual((settings.check_jd, settings.skills, settings.roles), (ALL, ["Python"], ["AI"]))
             self.assertEqual(settings.weights, {"new": 0.5})
             self.assertEqual(build_settings(path, {"check_jd": parse_count("20")}).check_jd, 20)
 

@@ -36,7 +36,7 @@ class RunTest(unittest.TestCase):
         listing("Beta", "Software Engineer Intern", 2),
         listing("Gamma", "Marketing Intern", 3),
         listing("Delta", "Data Engineer Intern", 4, places=("Toronto, ON",)),
-        listing("Full", "Software Engineer Intern - Payments", 5),
+        listing("Sent", "Software Engineer Intern - Payments", 5),
         listing("Tapped", "Machine Learning Intern", 6),
     ]
     POSTINGS = {
@@ -51,7 +51,8 @@ class RunTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         folder = Path(folder.name)
-        (folder / "applied.csv").write_text("Company,Title,URL\nFull,Data Intern,\nFull,QA Intern,\n", encoding="utf-8")
+        (folder / "applied.csv").write_text("Company,Title,URL\nBeta,Data Intern,\nBeta,QA Intern,\n"
+                                            "Sent,Software Engineer Intern (Payments),\n", encoding="utf-8")
         (folder / "config.toml").write_text(
             '[applied]\npath = "applied.csv"\n[output]\ndir = "out"\ncache_dir = "cache"\n'
             '[h1b]\nenabled = false\n[profile]\nskills = ["Python", "React"]\n', encoding="utf-8")
@@ -81,6 +82,7 @@ class RunTest(unittest.TestCase):
     def test_postings_decide_the_order(self):
         tables, printed = self.run_cli()
         self.assertEqual([row["company"] for row in tables["shortlist"]], ["Beta", "Tapped", "Acme"])
+        self.assertEqual([row["applied_at_company"] for row in tables["shortlist"]], ["2", "0", "0"])
         self.assertEqual(len(self.asked), 3)
         self.assertIn("no visa holders", tables["shortlist"][-1]["jd_check"])
         self.assertIn("skills 2/2: python, react", tables["shortlist"][0]["why"])
@@ -105,11 +107,10 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.page.count(" data-fresh"), 2)
 
     def test_everything_left_out_is_written_down(self):
-        tables, printed = self.run_cli()
+        tables, _ = self.run_cli()
         reasons = {row["company"]: row["reason"] for row in tables["dropped"]}
         self.assertEqual(reasons, {"Gamma": "title: business role", "Delta": "not in the US",
-                                   "Full": "company limit reached"})
-        self.assertIn("best roles hidden by a company limit", printed)
+                                   "Sent": "already applied (similar title)"})
 
     def test_reading_fewer_postings(self):
         self.run_cli("--check-jd", "1")

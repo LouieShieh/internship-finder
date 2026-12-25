@@ -85,13 +85,12 @@ International students applying for internships run into the same problems again
    - 链接和你表里某一行指向同一个岗位；
    - 同一家公司下，职位名和你投过的某个岗位相似。
 
-   Companies where you already have `max_per_company` applications are hidden too. `[company_limits]` sets a
-   different limit for single companies, and programs for first- and second-year students are never hidden
-   this way. Company names are
-   matched loosely, and also through the job-site account, so "ModMed" and "Modernizing Medicine" are one
-   company when both link to `modmed.wd1.myworkdayjobs.com`.
+   Your other applications at a company are only counted and shown. They neither hide a role nor lower its score.
+   Employers that take a few applications per season start counting anew at some point, and no list says when, so that
+   decision stays yours. Company names are matched loosely, and also through the job-site account, so "ModMed" and
+   "Modernizing Medicine" are one company when both link to `modmed.wd1.myworkdayjobs.com`.
 
-   在某家公司已经投满 `max_per_company` 个的，这家公司也会被隐藏。`[company_limits]` 可以给个别公司单独设上限；面向大一、大二的项目不受上限影响。公司名用宽松规则匹配，也会通过招聘系统里的公司账号匹配。所以 "ModMed" 和 "Modernizing Medicine" 只要都链接到 `modmed.wd1.myworkdayjobs.com`，就算同一家公司。
+   你在同一家公司投过的其他岗位，只计数、只显示，不会让岗位被隐藏，也不会扣分。有些公司限制每个招聘季投几个，但什么时候重新计数，哪个列表都不会写，所以投不投由你自己定。公司名用宽松规则匹配，也会通过招聘系统里的公司账号匹配。所以 "ModMed" 和 "Modernizing Medicine" 只要都链接到 `modmed.wd1.myworkdayjobs.com`，就算同一家公司。
 5. **Adds H-1B history**: the number of H-1B petitions USCIS approved for the company.
 
    **补充 H-1B 记录**：USCIS 为这家公司批准过多少份 H-1B 申请。
@@ -420,7 +419,6 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Pay per hour: $40 or more / $28 or more / below $20<br>时薪：$40 以上 / $28 以上 / 不到 $20 | +6 / +3 / −4 |
 | Posted today, one point less every two days<br>今天发布，之后每两天少 1 分 | +6 to 0 |
 | Applications close within ten days / closed already<br>十天内截止 / 已经过了截止日 | +3 / −50 |
-| No application there yet / each earlier one, unless you raised that company's limit<br>还没投过这家公司 / 之前每投过一次（调高了这家的上限就不扣） | +4 / −3 (up to −9) |
 | Each further role at one company / a copy of a posting already listed<br>同一家公司的后续岗位 / 重复的岗位 | −6 (up to −18) / −25 |
 
 The weights are judgment calls, not a trained model. They live in one function, `score()` in

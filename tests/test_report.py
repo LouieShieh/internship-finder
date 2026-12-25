@@ -125,13 +125,6 @@ class PageTest(unittest.TestCase):
         self.assertNotIn('value="fresh"', first)
         self.assertNotIn("new today", first)
 
-    def test_roles_that_a_company_limit_kept_off_the_list(self):
-        hidden = self.role(title="Web <Intern>", company="Beta", urls=["https://beta.com/2"], applied_at_company=4)
-        page = self.page(self.role(), limited=[hidden])
-        self.assertIn('<a href="https://beta.com/2" target="_blank" rel="noopener">Web &lt;Intern&gt;</a>'
-                      '<span class="soft"> Beta · 4 sent</span>', page)
-        self.assertNotIn("enough applications", self.page(self.role()))
-
 
 class WordsTest(unittest.TestCase):
     def test_both_languages_have_the_same_words(self):

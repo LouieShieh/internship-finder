@@ -15,8 +15,8 @@ from .filters import load_exclusions
 from .h1b import load_index
 from .links import posting_keys, resolve_short_links
 from .normalize import company_key
-from .pipeline import (LIMIT_REACHED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied,
-                       first_dates, keep, merge, refusal_history, second_look)
+from .pipeline import (OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, first_dates, keep, merge,
+                       refusal_history, second_look)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
@@ -37,7 +37,6 @@ def parse_args(argv):
     parser.add_argument("--days", type=int, help="only roles posted in the last N days (default 14)")
     parser.add_argument("--applied", type=Path, help="CSV/XLSX of roles you applied to (read-only)")
     parser.add_argument("--sheet", dest="applied_sheet", help="part of the sheet name to read in an XLSX file")
-    parser.add_argument("--max-per-company", type=int, help="hide companies where you already have N roles (2)")
     parser.add_argument("--check-jd", type=parse_count, metavar="N",
                         help='read the N most promising job descriptions (default "all"; 0 reads none)')
     parser.add_argument("--grad-window", nargs=2, metavar=("EARLIEST", "LATEST"),
@@ -62,8 +61,8 @@ def settings_from(args):
         sys.exit(f"config file not found: {args.config}")
     overrides = {
         "year": args.year, "days": args.days, "applied": args.applied, "applied_sheet": args.applied_sheet,
-        "max_per_company": args.max_per_company, "check_jd": args.check_jd, "sources": args.sources,
-        "h1b_csv": args.h1b_csv, "min_h1b": args.min_h1b, "output_dir": args.output_dir,
+        "check_jd": args.check_jd, "sources": args.sources, "h1b_csv": args.h1b_csv,
+        "min_h1b": args.min_h1b, "output_dir": args.output_dir,
         "grad_window": parse_window(args.grad_window) if args.grad_window else None,
         "h1b": False if args.no_h1b else None, "ai": args.ai, "ai_max_cost": args.ai_max_cost,
         "default_exclusions": False if args.no_default_exclusions else None,
@@ -242,7 +241,7 @@ def main(argv=None):
             role.refusals = history.get(company_key(role.company), (0, 0))
             role.first_listed = min((first[key] for key, _ in map(posting_keys, role.urls) if key in first),
                                     default=None)
-        return roles, *compare_with_applied(roles, applied, settings.max_per_company, settings.company_limits)
+        return roles, *compare_with_applied(roles, applied)
 
     profile = score.Profile(settings.skills, settings.roles, settings.weights)
     roles, shortlist, hidden = put_together()
@@ -291,14 +290,13 @@ def main(argv=None):
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
     write_csv(out_dropped, DROPPED_COLUMNS, dropped_rows(dropped, hidden_roles))
-    limited = [role for role in hidden_roles if role.hidden == LIMIT_REACHED]
     out_page = folder / f"shortlist_{today.isoformat()}.html"
     if settings.report_rows:
         if reader:
             writer = reader.then(brief.task(settings))
             briefs = read_with_ai(writer, shortlist[:settings.report_rows], postings, checks)
         text = report.page(shortlist, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
-                           settings.copy_row, limited[:15], briefs, settings.language)
+                           settings.copy_row, briefs, settings.language)
         for path in (out_page, folder / "index.html"):  # the second one always is the latest
             path.write_text(text, encoding="utf-8")
 
@@ -351,11 +349,6 @@ def main(argv=None):
         for role in disputed:
             print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | "
                   f"{', '.join(checks[role.url].disputed)}")
-    if limited:
-        print("best roles hidden by a company limit (raise it in [company_limits] to see them):")
-        for role in limited[:5]:
-            print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | "
-                  f"{role.applied_at_company} applied there")
 
 
 if __name__ == "__main__":

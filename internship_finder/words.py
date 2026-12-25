@@ -34,7 +34,6 @@ TEXT = {
         "elsewhere": "{count} of {read} other postings there: {rule}",
         "by_claude": "Claude wrote this introduction from the posting. The posting itself is what counts.",
         "from_posting": "From the posting", "takes_opt": "Takes students on CPT/OPT",
-        "limited": "Not shown, because you have enough applications there", "limited_count": "{n} sent",
         "no_grad": "The graduation date doesn’t fit",
     },
     "zh": {
@@ -57,8 +56,7 @@ TEXT = {
         "found_by_ai": "Claude 读出来的", "disputed": "Claude 在原文里没找到这条限制",
         "elsewhere": "这家另外 {read} 个岗位里有 {count} 个：{rule}",
         "by_claude": "介绍是 Claude 根据岗位原文写的，以原网页为准。", "from_posting": "原文摘录",
-        "takes_opt": "收用 CPT/OPT 的学生", "limited": "这几家你已经投够了，所以没上榜", "limited_count": "投过 {n} 个",
-        "no_grad": "毕业时间对不上",
+        "takes_opt": "收用 CPT/OPT 的学生", "no_grad": "毕业时间对不上",
     },
 }
 
@@ -99,7 +97,7 @@ PHRASES = [(re.compile(pattern), chinese) for pattern, chinese in (
     (r"list says no sponsorship", "清单上写着不给 sponsor"), (r"H-1B approvals (\d+)", r"H-1B 批准过 \1 份"),
     (r"a list says (.*)", r"清单上写的是 \1"), (r"season not stated", "没写是哪个季节"), (r"location unclear", "没写清楚地点"),
     (r"(\$\d+)/hr", r"时薪 \1"), (r"new", "刚发布不久"), (r"closed on (.*)", r"\1 已经截止"),
-    (r"closes in (\d+) days", r"还有 \1 天截止"), (r"new company", "这家还没投过"), (r"(\d+) applied there", r"这家投过 \1 个"),
+    (r"closes in (\d+) days", r"还有 \1 天截止"),
     (r"other roles there rank higher", "这家有更合适的岗位排在前面"), (r"same posting as (.*)", r"和 \1 的是同一份岗位"),
     (r"asks about sponsorship", "会问要不要 sponsor"), (r"no sponsorship question", "不问 sponsor"),
     (r"(\d+) answers? to write", r"要写 \1 道问答题"), (r"asks for your GPA", "要填 GPA"),

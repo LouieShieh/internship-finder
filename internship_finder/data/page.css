@@ -22,7 +22,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
-ol, .limited ul { list-style: none; }
+ol { list-style: none; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -92,9 +92,6 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .rest .go .main:hover, .rest .go .open:hover { background: var(--press); }
 .lead > li, .rest > li { transition: background .25s; }
 .none { padding: 64px 24px; text-align: center; color: var(--soft); }
-.limited { margin-top: 48px; }
-.limited summary { cursor: pointer; color: var(--soft); font-size: 15px; }
-.limited li { margin-top: 10px; font-size: 15px; }
 
 /* One role */
 dialog {

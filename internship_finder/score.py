@@ -110,7 +110,7 @@ def skills_in(text, extra=()):
 
 
 # What [weights] in config.toml can make count for more or less.
-WEIGHTS = ("skills", "wanted_role", "young_programs", "h1b", "pay", "new", "new_company")
+WEIGHTS = ("skills", "wanted_role", "young_programs", "h1b", "pay", "new")
 
 
 class Profile:
@@ -246,10 +246,6 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
         left = (role.closes - today).days
         add(-50 if left < 0 else 3 if left <= 10 else 0,
             f"closed on {role.closes}" if left < 0 else f"closes in {left} days")
-    if not role.applied_at_company:
-        add(4, "new company", "new_company")
-    elif not role.limit_raised:
-        add(-3 * min(role.applied_at_company, 3), f"{role.applied_at_company} applied there")
     return sum(points for points, _ in parts), sorted(parts, key=lambda part: -abs(part[0]))
 
 
