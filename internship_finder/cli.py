@@ -49,7 +49,8 @@ def parse_args(argv):
     parser.add_argument("--no-default-exclusions", action="store_true",
                         help="don't use the bundled list of companies that bar F-1 students")
     parser.add_argument("--ai", action=argparse.BooleanOptionalAction, default=None,
-                        help="let Claude read every posting and judge how well it fits you (needs an API account)")
+                        help="let Claude read every posting and judge how well it fits you (needs a Claude plan or an "
+                             "API account)")
     parser.add_argument("--ai-max-cost", type=float, metavar="DOLLARS", help="most an AI reading may cost (1.00)")
     parser.add_argument("--output-dir", type=Path, help="where to write the CSV (default ./output)")
     return parser.parse_args(argv)
