@@ -174,6 +174,21 @@ there, into Chinese.
 
 还可以把岗位复制成表格里的一行（每格放什么由 `copy_row` 定），或者从榜上移走，以后不再显示。网页只有一个文件，离线和手机上都能打开。在 `[output]` 里写 `language = "zh"`，网页和 Claude 写的介绍就都是中文。
 
+### Every day / 每天自动更新
+
+On a Mac, one command in the folder with your `config.toml` runs the program every morning:
+
+在 Mac 上，到 `config.toml` 所在的文件夹里运行一条命令，以后每天早上就会自动跑：
+
+```bash
+python3 -m internship_finder.daily on 08:00     # "off" stops it, "status" says when it last ran / off 是关掉，status 看上次什么时候跑的
+```
+
+If the Mac is asleep at that time, the run starts when it wakes up; if it is switched off, when you log in. A page that is
+still open in a tab loads the new chart when you come back to it. On Linux, a cron job does the same.
+
+到点时电脑在睡眠，就等它醒来再跑；关着机，就等你登录后再跑。网页一直开着也没关系，切回那个标签页就会换成新的榜单。Linux 上用 cron 就行。
+
 ## Output columns / 输出列
 
 | Column 列 | Meaning 含义 |
@@ -524,6 +539,7 @@ python3 -m unittest discover -s tests -v    # offline; about 290 tests / 离线�
 | `careers.py` | Finds a posting on its employer's own Workday site<br>去雇主自己的 Workday 网站找原帖 |
 | `seen.py` | Remember earlier shortlists<br>记住以前的清单 |
 | `report.py`, `words.py`, `data/page.*` | Write the web page; its words in both languages; its style and script<br>生成网页；网页上的中英文；样式和脚本 |
+| `daily.py` | Run the program every day on a Mac<br>在 Mac 上每天自动运行 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |
 
