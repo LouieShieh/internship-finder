@@ -503,18 +503,24 @@ class PostingCache:
 
 
 def read_cached(url, cache=None, reader=read_posting):
-    """The cached text while it is fresh, else download it. If the site refuses, older text beats none."""
+    """What the cache has while it is fresh, else download it. If the site refuses, older news beats none.
+
+    That a posting is gone is kept too. Otherwise it would look unread again as soon as its site doesn't answer.
+    """
     known = cache.get(url) if cache else None
-    if known and cache.is_fresh(known, PACED_FRESH_DAYS if site_of(url) in GAPS else None) \
+    if known and known.status == CLOSED:
+        if cache.is_fresh(known):  # looked at again sooner than a text, in case the site was wrong
+            return known
+    elif known and cache.is_fresh(known, PACED_FRESH_DAYS if site_of(url) in GAPS else None) \
             and not (known.form is None and WITH_FORM.search(url)):  # kept by a version that didn't look at forms
         return known
     posting = reader(url)
-    if posting.status == OK:
+    if posting.status in (OK, CLOSED):
         posting.read_on = (cache.today if cache else date.today()).isoformat()
         if cache:
             cache.put(url, posting)
         return posting
-    return known if known and posting.status != CLOSED else posting
+    return known or posting
 
 
 def read_all(urls, cache=None, workers=16, progress=None, reader=read_posting, minutes=None):

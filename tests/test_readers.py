@@ -202,6 +202,21 @@ class CacheTest(unittest.TestCase):
         readers.read_cached("u", self.cache(20), lambda u: Posting(BLOCKED))
         self.assertIsNone(self.cache(20).get("u"))
 
+    def test_a_posting_that_is_gone_stays_gone_when_the_site_does_not_answer(self):
+        calls = []
+
+        def answer(status):
+            def reader(url):
+                calls.append(url)
+                return Posting(status, "text" if status == OK else "")
+            return reader
+
+        self.assertEqual(readers.read_cached("u", self.cache(20), answer(CLOSED)).status, CLOSED)
+        self.assertEqual(readers.read_cached("u", self.cache(21), answer(OK)).status, CLOSED)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(readers.read_cached("u", self.cache(24), answer(BLOCKED)).status, CLOSED)
+        self.assertEqual(readers.read_cached("u", self.cache(24), answer(OK)).text, "text")  # it is open again
+
     def test_paced_sites_are_read_in_order_and_everything_is_returned(self):
         order = []
 
