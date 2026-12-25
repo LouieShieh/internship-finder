@@ -24,6 +24,7 @@ class BriefTest(unittest.TestCase):
         result = self.parse(pitch="给铁匠做工具。", intro="Acme 做铁砧,用 Python, C++ 写工具: 数据, 网页, API,都有。 你会做网页")
         self.assertEqual(result.pitch, "给铁匠做工具")
         self.assertEqual(result.intro, "Acme 做铁砧，用 Python, C++ 写工具：数据，网页，API，都有。你会做网页")
+        self.assertEqual(self.parse(intro="Forge (铁匠用的平台) 和 Hub (beta)").intro, "Forge（铁匠用的平台）和 Hub (beta)")
         self.assertEqual(self.parse(intro="Tools, in C: fast.").intro, "Tools, in C: fast.")
 
     def test_facts_that_the_posting_does_not_state_are_left_out(self):

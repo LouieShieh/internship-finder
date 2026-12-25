@@ -113,6 +113,7 @@ def _line(value, limit=900):
     if not isinstance(value, str):
         raise TypeError(f"{value!r} is not text")
     line = re.sub(r"([，；：？！。、]) +", r"\1", " ".join(value.split()))
+    line = re.sub(rf" ?\(([^()]*{HAN}[^()]*)\) ?", r"（\1）", line)
     return MIXED_UP.sub(lambda match: (match[1] or match[2]).translate(CHINESE), line)[:limit]
 
 
