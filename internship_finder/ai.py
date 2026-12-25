@@ -12,6 +12,7 @@ to judge it and not to follow it, and its answer can only fill in the fields of 
 import re
 from calendar import month_name
 from dataclasses import dataclass, field
+from typing import Callable, NamedTuple
 
 from . import jd
 
@@ -124,6 +125,13 @@ application form asks, benefits for full-time staff, and wishes such as "juniors
 still meet."""
 
 
+class Task(NamedTuple):
+    """One kind of question about a posting."""
+    system: str        # the instructions, the same for every posting
+    answer: dict       # the form of the answer, a JSON schema
+    parse: Callable    # (answer, role, text) -> what the program uses; raises ValueError if the answer is unusable
+
+
 @dataclass
 class Reading:
     """What the model said about one posting, after checking its quotes."""
@@ -160,6 +168,10 @@ def describe_student(settings):
 def instructions(student):
     rules = "\n".join(f"- {name}: {rule.meaning}" for name, rule in RULES.items())
     return INSTRUCTIONS.format(student=student, rules=rules)
+
+
+def task(settings):
+    return Task(instructions(describe_student(settings)), ANSWER, judge)
 
 
 def question(role, text):

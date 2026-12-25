@@ -1,10 +1,12 @@
-"""Have Claude read postings and keep the answers. ai.py decides what to ask and what to believe, senders.py sends it.
+"""Have Claude read postings and keep the answers. ai.py and brief.py decide what to ask and what to believe, senders.py
+sends it.
 
 This is the only part of the program that can cost money, so it is careful: every answer is kept on disk and never paid
 for twice, and no request is sent that could take a run over its limit. When anything goes wrong the roles keep the
 score they already have.
 """
 
+import copy
 import hashlib
 import html
 import json
@@ -26,13 +28,14 @@ GIVE_UP_AFTER = 5          # failures in a row
 
 
 class Reader:
-    """Reads postings with one model for one student, within one budget.
+    """Reads postings with one model for one student, within one budget. The task is the question to ask about each of
+    them, by default the one in ai.py.
 
     Raises ValueError for a setting that makes no sense. If Claude can't be reached, `stopped` says why, and only
     answers from earlier runs are available.
     """
 
-    def __init__(self, settings, connect=None, clock=time.monotonic):
+    def __init__(self, settings, connect=None, clock=time.monotonic, task=None):
         if settings.ai_model not in PRICES:
             raise ValueError(f"[ai] model: {settings.ai_model!r} is not one of {', '.join(PRICES)}")
         if settings.ai_effort not in EFFORTS:
@@ -46,20 +49,33 @@ class Reader:
         self.paid, self.name = sender.PAID, sender.NAME
         self.limit = float(settings.ai_max_cost) if self.paid else math.inf
         self.most_postings = sender.POSTINGS if settings.ai_max_postings is None else settings.ai_max_postings
-        self.system = ai.instructions(ai.describe_student(settings))
+        self.task = task or ai.task(settings)
         self.folder = Path(settings.cache_dir) / "ai"
         self.clock, self.deadline = clock, 0
         self.lock = threading.Lock()
-        self.cost = 0.0          # dollars, from the token counts that come back with the answers
-        self.reserved = 0.0      # the most that the requests under way can still cost
-        self.asked = self.kept = self.failed = self.declined = self.left = 0
-        self.in_a_row = 0
         self.sender = None
         self.stopped = ""        # why no more requests are sent
+        self.start()
         try:
             self.sender = (connect or sender.connect)()
         except Unavailable as error:
             self.stopped = str(error)
+
+    def start(self):
+        self.cost = 0.0          # dollars, from the token counts that come back with the answers
+        self.reserved = 0.0      # the most that the requests under way can still cost
+        self.asked = self.kept = self.failed = self.declined = self.left = 0
+        self.in_a_row = 0
+        self.late = False        # it stopped only because the time was up
+
+    def then(self, task):
+        """A reader for another question, through the same connection and with what is left of the budget."""
+        other = copy.copy(self)
+        other.task, other.limit = task, self.limit - self.cost
+        if self.late:
+            other.stopped = ""
+        other.start()
+        return other
 
     # One posting ------------------------------------------------------------------------------------------------
 
@@ -70,9 +86,9 @@ class Reader:
             "max_tokens": MAX_TOKENS,
             # The instructions are the same for every posting, so from the second request on they are read from the
             # prompt cache at a tenth of the price.
-            "system": [{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
+            "system": [{"type": "text", "text": self.task.system, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": ai.question(role, text)}],
-            "output_config": {"effort": self.effort, "format": {"type": "json_schema", "schema": ai.ANSWER}},
+            "output_config": {"effort": self.effort, "format": {"type": "json_schema", "schema": self.task.answer}},
         }
 
     def path(self, request):
@@ -96,7 +112,7 @@ class Reader:
     def most(self, request):
         """The most this request can cost: every character counted generously, and an answer of full length."""
         _, write, _, output = PRICES[self.model]
-        chars = len(self.system) + len(request["messages"][0]["content"]) + len(json.dumps(ai.ANSWER))
+        chars = len(self.task.system) + len(request["messages"][0]["content"]) + len(json.dumps(self.task.answer))
         return (chars / 2 * write + MAX_TOKENS * output) / 1e6
 
     def ask(self, request):
@@ -106,7 +122,7 @@ class Reader:
             if not self.stopped and self.cost + self.reserved + most > self.limit:
                 self.stopped = f"the limit of ${self.limit:.2f} per run is reached"
             if not self.stopped and self.clock() > self.deadline:
-                self.stopped = f"{MINUTES} minutes are over"
+                self.stopped, self.late = f"{MINUTES} minutes are over", True
             if self.stopped:
                 self.left += 1
                 return None
@@ -128,7 +144,7 @@ class Reader:
     # All postings -----------------------------------------------------------------------------------------------
 
     def read(self, jobs, tell=lambda message: None):
-        """Read [(role, posting)], the most promising first. Returns {url: ai.Reading}."""
+        """Read [(role, posting)], the most promising first. Returns {url: what the task makes of the answer}."""
         readings, new = {}, []
         for role, posting in jobs:
             text = html.unescape(posting.text)
@@ -176,14 +192,14 @@ class Reader:
             self.declined += 1
             return
         try:
-            readings[role.url] = ai.judge(answer, role, text)
+            readings[role.url] = self.task.parse(answer, role, text)
         except ValueError:
             self.failed += 1  # not in the agreed form: the role keeps its score
 
     def estimate(self, new):
         """What the new postings will cost, roughly."""
         plain, _, read, output = PRICES[self.model]
-        shared = len(self.system) / CHARS_PER_TOKEN
+        shared = len(self.task.system) / CHARS_PER_TOKEN
         own = sum(len(request["messages"][0]["content"]) for _, _, request in new) / CHARS_PER_TOKEN
         return (own * plain + len(new) * (shared * read + USUAL_TOKENS * output)) / 1e6
 

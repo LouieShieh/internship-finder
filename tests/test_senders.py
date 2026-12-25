@@ -72,7 +72,7 @@ class ClaudeCodeTest(unittest.TestCase):
         self.assertEqual((options["--tools"], options["--setting-sources"]), ("", ""))
         self.assertEqual((options["--model"], options["--effort"]), ("claude-haiku-5-5", "medium"))
         self.assertEqual(json.loads(options["--json-schema"]), ai.ANSWER)
-        self.assertEqual(options["--system-prompt"], reader.system)
+        self.assertEqual(options["--system-prompt"], reader.task.system)
         self.assertFalse({"ANTHROPIC_API_KEY", "CLAUDE_CODE_SIMPLE"} & call["variables"].keys())
         self.assertEqual(call["variables"]["LANG"], "C")
 

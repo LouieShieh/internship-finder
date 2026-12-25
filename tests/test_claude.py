@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from internship_finder import claude, senders
+from internship_finder import ai, claude, senders
 from internship_finder.config import Settings
 from internship_finder.pipeline import Role
 from internship_finder.readers import OK, Posting
@@ -112,6 +112,25 @@ class ReaderTest(unittest.TestCase):
         reader = self.reader(clock=lambda: next(times))
         reader.read(self.jobs(30))
         self.assertEqual((reader.asked, reader.left), (3, 27))
+
+    def test_a_second_question_shares_the_budget_and_nothing_else(self):
+        task = ai.Task("Describe it.", {"type": "object"}, lambda answer, role, text: text)
+        reader = self.reader(ai_max_cost=0.05)
+        reader.read(self.jobs(3))
+        second = reader.then(task)
+        self.assertEqual(second.read(self.jobs(2))["https://example.com/1"], "Posting 1: write Python & SQL.")
+        self.assertEqual(self.requests[-1]["system"][0]["text"], "Describe it.")
+        self.assertAlmostEqual(second.limit, 0.05 - reader.cost)
+        self.assertEqual((reader.asked, second.asked, second.kept), (3, 2, 0))
+
+    def test_a_second_question_after_the_first_ran_into_trouble(self):
+        times = iter([0] * 4 + [601] * 100)
+        late = self.reader(clock=lambda: next(times))
+        late.read(self.jobs(30))
+        self.assertEqual(late.then(late.task).stopped, "")  # it gets its own ten minutes
+        broken = self.reader(lambda n: APIStatusError(400, "Your credit balance is too low"))
+        broken.read(self.jobs(30))
+        self.assertIn("credit balance", broken.then(broken.task).stopped)
 
     def test_not_signed_in(self):
         def connect():
