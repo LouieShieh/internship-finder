@@ -95,6 +95,7 @@ class ScanTest(unittest.TestCase):
                      "Our technology is controlled for export by various agencies of the U.S. Government.",
                      "We may need to obtain an export license for certain individuals.",
                      "Should the position require it, and your U.S. person status calls for a license, we may help.",
+                     "Show proof of citizenship for assessment of eligibility to access the export-controlled information.",
                      "Some tasks may involve information subject to U.S. export controls (EAR/ITAR)."):
             self.assertEqual(labels(text), [jd.EXPORT], text)
         self.assertNotIn(jd.EXPORT, jd.HARD)

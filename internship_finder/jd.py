@@ -106,7 +106,8 @@ CHECKS = [
         r"\b(must|only|required?|requires|eligible|qualify|limited to|restricted to|if you are)\b[^.;]{0,120}"
         r"\bu\.?s\.? persons?\b|\bu\.?s\.? persons?( status)?( is| are)? (only|required)\b|"
         r"(?-i:(?<!\ba )\bU\.?S\.? Person\b(?! status))|"
-        r"\b(eligib\w+|able|ability) to (work with|access|handle)\b[^.;]{0,60}\b(export[- ]controlled|itar)\b|"
+        r"\b(?<!assessment of )(eligib\w+|able|ability) to (work with|access|handle)\b[^.;]{0,60}"
+        r"\b(export[- ]controlled|itar)\b|"
         r"\brequires? access to\b[^.;]{0,60}\b(export[- ]controlled|itar)\b|"
         r"\binvolves (work|access)\b[^.;]{0,60}\b(itar|international traffic in arms)\b|"
         r"\bwithout (additional |an? |any )*export licen[cs]|"
@@ -117,7 +118,7 @@ CHECKS = [
      re.compile(r"\b(should (the|this|a) (position|role)|may hinge|whether|if applicable)\b[^.;]{0,160}", re.I)),
     # "...may involve technology subject to export controls": it depends on the team and on your nationality.
     (EXPORT, re.compile(
-        r"\bitar\b|export licen[cs]e|controlled for export|\bu\.?s\.? person status\b|"
+        r"assessment of eligibility to access|\bitar\b|export licen[cs]e|controlled for export|\bu\.?s\.? person status\b|"
         r"(subject to|access(es)?( to)?)\b[^.;]{0,60}export[- ]control|"
         r"export control[^.;]{0,120}\b(applicants?|candidates?|hiring)\b", re.I), None),
     # The words around it are kept when they make it a preference: "priority given to rising seniors".
