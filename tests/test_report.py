@@ -26,6 +26,11 @@ class WorkTest(unittest.TestCase):
                                                       "tests for everything that you ship.")
         self.assertEqual(report.shorten("one two three four", 12), "one two …")
 
+    def test_without_a_heading_the_first_sentence_about_the_work(self):
+        text = f"About us. With us you will evolve. As part of the team, you will build tools. {DUTIES}"
+        self.assertEqual(report.work(text), f"You will build tools. {DUTIES}")
+        self.assertEqual(report.work(f"About us. With us you will evolve. {DUTIES}"), "")
+
 
 class PageTest(unittest.TestCase):
     def page(self, *roles, **options):

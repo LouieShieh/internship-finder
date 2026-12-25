@@ -19,7 +19,11 @@ _HEADINGS = [re.compile(pattern) for pattern in (
     rf"\b(?:In this role,?|In this internship,?|As an? [^.]{{3,70}}?,) {_YOU_WILL}",
     r"\b(?:About the|ABOUT THE|The|THE|Your|YOUR) (?:Role|ROLE|Position|POSITION|Opportunity|OPPORTUNITY|Job|JOB|"
     r"Internship|INTERNSHIP)\b",
-    r"\b(?:Job|JOB|Position|POSITION|Role|ROLE) (?:Description|DESCRIPTION|Summary|SUMMARY|Overview|OVERVIEW)\b")]
+    r"\b(?:Job|JOB|Position|POSITION|Role|ROLE) (?:Description|DESCRIPTION|Summary|SUMMARY|Overview|OVERVIEW)\b",
+    r"\bThe Work:|\bYour Impact\b|\bInternship Overview\b",
+    rf"\b(?:{_YOU_WILL}|(?:[Tt]he|[Aa]n|[Oo]ur) [Ii]nterns? will)(?= (?:be (?:responsible|working|part of|expected)|"
+    r"work|help|join|assist|support|design|build|develop|create|gain|learn|collaborate|participate)\b)")]
+_SENTENCES = (_HEADINGS[2], _HEADINGS[-1])  # not headings: the start of the first sentence about the work
 
 
 def work(text, length=420):
@@ -27,8 +31,8 @@ def work(text, length=420):
     for heading in _HEADINGS:
         for match in heading.finditer(text):
             rest = re.sub(r"^[\s:.–—•*·-]+", "", text[match.end():])
-            if heading is _HEADINGS[2]:
-                rest = match.group(0) + " " + rest
+            if heading in _SENTENCES:
+                rest = match.group(0)[0].upper() + match.group(0)[1:] + " " + rest
             if len(rest) >= 120:
                 return shorten(rest, length)
     return ""
