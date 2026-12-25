@@ -27,8 +27,9 @@ class Rule:
     about: str     # a pattern: a sentence without any of these words can't be about this rule
 
 
-_STATUS = (r"sponsor|visa|authori[sz]|permit|permanent|\bf-?1\b|\bopt\b|\bcpt\b|resident|citizen|immigra|eligib|"
-           r"\bto work in\b")
+# "Must be legally authorized to work in the U.S." alone turns nobody away: a student on CPT is.
+_STATUS = (r"sponsor|visa|permanent|\bf-?1\b|\bopt\b|\bcpt\b|resident|citizen|immigra|unrestricted|indefinite|"
+           r"without (any )?(restriction|limit)|any employer|temporary|\bfuture\b|green card")
 _NO = r"\b(no|not|nor|never|unable|cannot|without|unavailable|ineligible|declin\w+)\b|n't\b"
 _DEGREE = r"ph\.?\s?d|master|doctora|graduate|\bm\.?\s?s\.?c?\b|\bmba\b|degree|bachelor"
 _YEAR = r"senior|junior|sophomore|freshm|penultimate|final|year|graduat|class of|20\d\d|semester|credit"

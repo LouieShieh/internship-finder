@@ -49,6 +49,17 @@ class AboutTest(unittest.TestCase):
         self.assertTrue(ai.is_about("no_visa_holders", "must be eligible to work in the US indefinitely"))
         self.assertTrue(ai.is_about("us_persons_only", "legally authorized to access such controlled technology"))
 
+    def test_plain_work_authorization_is_not_a_visa_rule(self):
+        for harmless in ("Candidates must be legally authorized to work in the United States.",
+                         "Applicants must be currently authorized to work in the United States on a full-time basis.",
+                         "a registered student with the right to work full-time in the United States",
+                         "Must be eligible to work in the United States without sponsorship during the internship"):
+            self.assertFalse(ai.is_about("no_visa_holders", harmless), harmless)
+        for rule in ("authorized to work for any employer in the U.S.", "must have unrestricted work authorization",
+                     "including temporary work authorization (e.g., CPT, OPT)",
+                     "without the need for sponsorship now or in the future"):
+            self.assertTrue(ai.is_about("no_visa_holders", rule), rule)
+
     def test_equal_opportunity_and_form_questions_are_not_rules(self):
         self.assertFalse(ai.is_about("citizens_only", "hire without regard to race, religion or citizenship status"))
         self.assertFalse(ai.is_about("no_sponsorship", "Will you now or in the future require visa sponsorship?"))
