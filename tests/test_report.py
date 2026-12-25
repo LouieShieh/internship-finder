@@ -85,6 +85,8 @@ class PageTest(unittest.TestCase):
         self.assertIn("1 roles have no introduction yet", self.page(self.role(), briefs={}))
         self.assertNotIn("no introduction yet", self.page(self.role()))  # nobody asked Claude
         blocked = self.page(self.role(), status=BLOCKED, briefs={})
+        self.assertIn("Posting not read", blocked)
+        self.assertNotIn("Posting not read", self.page(self.role()))
         self.assertIn("only opens in a browser", blocked)
         self.assertNotIn("no introduction yet", blocked)
         self.assertNotIn(" data-clear", blocked)

@@ -211,6 +211,7 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
             f'<h2 class="title"><button class="open">{escape(role.title)}</button></h2>'
             + '<p class="firm">' + "".join(_tag("span", part) for part in firm if part) + "</p>"
             + (_tag("p", brief.pitch, class_="pitch") if brief and brief.pitch else "")
+            + (_tag("p", words("guess"), class_="pitch soft") if posting and not readable else "")
             + (_tag("p", " · ".join(what for what, _ in warnings[:2]), class_="warn") if warnings else "")
             + f'</div><div class="go"><button class="pill open">{words("details")}</button>{apply}</div>'
             + _sheet(number, last, role, posting, check, brief, today, words, cells, warnings) + "</li>")
