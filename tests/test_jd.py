@@ -147,6 +147,31 @@ class ScanTest(unittest.TestCase):
                      "Employees working fewer than 20 hours per week are not eligible for vacation."):
             self.assertEqual(labels(text), [], text)
 
+    def test_more_ways_to_say_graduate_students_only(self):
+        for text in ("Currently studying for a PhD or Master's in physics.", "We are looking for PhD level students.",
+                     "Pursuing or recently finished a graduate-level degree in ML.", "Master's degree or above in NLP.",
+                     "Currently has or is in the process of obtaining a Ph.D. degree.", "Masters or PhD Degree in Math.",
+                     "It is intended for current PhD students.", "Matriculated in a graduate program in good standing.",
+                     "Currently enrolled in MS or PhD. Undergraduate Rate $40, Master's Rate $50.",
+                     "Enrolled in your first year of a PhD program AND Bachelor's degree from an accredited school."):
+            self.assertIn(jd.GRADUATE, {label for label, _ in scan(text).flags}, text)
+        for text in ("Pursuing a degree in Engineering, ideally with graduate-level coursework.",
+                     "Work with senior engineers and PhD researchers.", "Founded by four Stanford Ph.D.s.",
+                     "Pursuing a Master's degree. Exceptional undergraduates are welcome."):
+            self.assertNotIn(jd.GRADUATE, {label for label, _ in scan(text).flags}, text)
+        self.assertEqual([label for label, _ in scan("Enrollment in a graduate program (MS or PhD) is preferred.").flags],
+                         [jd.GRADUATE_FIRST])
+
+    def test_more_ways_to_say_juniors_and_seniors(self):
+        for text in ("Currently enrolled as a junior, senior, or graduate student.",
+                     "Junior, senior, or graduate-level student.", "It is designed for a college junior or senior.",
+                     "Incoming junior or senior in CS.",
+                     "Be a senior-year bachelor's student.", "Preferably in their penultimate academic year."):
+            self.assertEqual(labels(text), [jd.CLASS_YEAR], text)
+        for text in ("Open to sophomore, junior, or senior students.", "Work with junior and senior engineers.",
+                     "Return offers come before your senior year."):
+            self.assertEqual(labels(text), [], text)
+
     def test_people_who_live_there_already(self):
         for text in ("Students must be local to Dallas/Fort Worth, TX.", "Must be living within commuting distance.",
                      "Only candidates currently residing in the Omaha area will be considered.", "Local candidates only.",

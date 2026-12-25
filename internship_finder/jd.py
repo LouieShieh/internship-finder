@@ -103,7 +103,9 @@ CHECKS = [
     # The words around it are kept when they make it a preference: "priority given to rising seniors".
     (CLASS_YEAR, re.compile(
         r"(?:\b(?:priority|preference|prefer\w*)\b[^.;:]{0,25})?(?:"
-        r"\b(junior|senior)s? (or|and|/) (junior|senior)s? (standing|status|year)|"
+        r"\b(junior|senior)s? ?(,|or|and|/|,? or) ?(a )?(junior|senior|(post-?)?graduate)s?\b" + NOT_CLASS_YEAR + r"|"
+        r"\b(junior|senior)[- ]year (student|undergrad\w*|bachelor)|\bpenultimate (academic )?year\b|"
+        r"\b(enrollment|enrolled) as a (junior|senior)\b" + NOT_CLASS_YEAR + r"|"
         r"\b(junior|senior) (standing|status)\b|"
         r"\b(rising|current) (college |undergrad\w* )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
         r"\b(ideal for|open to) (a |college )?(junior|senior)s?\b" + NOT_CLASS_YEAR + r"|"
@@ -149,10 +151,20 @@ CHECKS = [
 ]
 
 UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college student|sophomore|\bjuniors?\b", re.I)
-GRAD_ONLY = re.compile(r"(enrolled in|pursuing|working towards?|candidate for|completing)[^.;]{0,50}?"
-                       r"(master|\bm\.?s\.?\b|ph\.?\s?d|doctora|graduate (degree|program|student))", re.I)
+GRAD_ONLY = re.compile(
+    r"(enrolled (in|as)|enrollment in|matriculated in|studying for|pursuing|working towards?|candidate for|completing|"
+    r"(process of|scheduled to) obtain\w*|\battained|recently finished)[^.;]{0,50}?"
+    r"(master['’]?s|master of (science|eng)|\bm\.?s\.?\b|ph\.?\s?d|doctora|"
+    r"graduate([- ]level)? (degree|program|student))|"
+    r"\b(seeking|looking for|intended for|designed for|welcome|we need)\b[^.;]{0,40}?"
+    r"\b(ph\.?\s?d|master['’]?s|doctoral|(post-?)?graduate)([- ]level)? ?(students?|candidates?)\b|"
+    r"\b(master['’]?s?|graduate) degree or (above|higher|ph\.?\s?d)|\bmasters? or ph\.?\s?d degree\b", re.I)
+# These name an undergraduate degree without being open to undergraduates: pay tables, a degree you already have.
+HAS_BACHELOR = re.compile(r"undergraduate (rate|major|pay)\b|\b(completed|earned|holds?|received|AND) (an? |your )?"
+                          r"bachelor['’]?s? degree", re.I)
 # "Nice to have: pursuing a PhD", "for candidates who are pursuing a graduate degree, the hourly rate is $35"
 GRAD_OPTIONAL = re.compile(r"(nice to have|bonus( points)?|a plus|preferably)\b[^.;]{0,40}|"
+                           r"(program|degree|student)s?( \([^)]*\))? (is|are) (strongly )?(preferred|a plus)|"
                            r"\b(for|if) (candidates|interns|students|those|you)( who)?( are)?\b[^.;]{0,20}", re.I)
 
 # "We prefer candidates nearing completion of a PhD"; not "Preferred: pursuing a Bachelor's or Master's degree"
@@ -160,6 +172,7 @@ GRAD_PREFERRED = re.compile(
     r"\bprefer\w*\b[^.;]{0,60}?\b(completion of|enrolled in|pursuing|working towards?) (a |an |their )?"
     r"(master|\bm\.?s\b|ph\.?\s?d|doctora|graduate (degree|program))|"
     r"\bgraduate[- ]level (academic )?experience (is )?preferred|"
+    r"\b(master['’]?s|ph\.?\s?d|graduate) (program|degree)( \([^)]*\))? is (strongly )?preferred|"
     r"\b(master|ph\.?\s?d|graduate) (students?|candidates?) (are |is )?(strongly )?preferred", re.I)
 
 # "graduate" counts as a verb only: "undergraduates ... Summer 2027" and "a graduate program" give no graduation date.
@@ -315,7 +328,7 @@ def scan(text, window=None, year=None):
             result.flags.append((label, words))
     if not result.labels & HARD:
         result.takes_opt = _first_match(TAKES_OPT, NEGATED, text) or _first_match(BUT_OPT, None, text) or ""
-    if not UNDERGRAD.search(text):
+    if not _first_match(UNDERGRAD, HAS_BACHELOR, text):
         words = _first_match(GRAD_ONLY, GRAD_OPTIONAL, text)
         if words:
             result.flags.append((GRADUATE, words))
