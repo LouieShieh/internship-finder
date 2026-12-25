@@ -12,7 +12,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from .links import posting_keys
-from .normalize import company_key, similarity, title_tokens
+from .normalize import company_key, same_company, similarity, title_tokens
 
 HEADERS = {
     # Tried in order: "Position Format" must not win over "Job Title".
@@ -123,11 +123,13 @@ class AppliedIndex:
     def __init__(self, rows, links=None):
         links = links or {}
         self.titles = defaultdict(list)       # company key -> title token sets
+        self.names = {}                       # company key -> the name as you wrote it
         self.postings = set()                 # posting keys of applied links
         self.employer_names = defaultdict(set)  # job-site account -> company keys seen under it
         for company, title, url in rows:
             key = company_key(company)
             self.titles[key].append(title_tokens(title))
+            self.names.setdefault(key, company)
             posting, employer = posting_keys(links.get(url, url))
             if posting:
                 self.postings.add(posting)
@@ -137,12 +139,7 @@ class AppliedIndex:
     def previous_titles(self, company, employers=()):
         """Title token sets of applied rows at this company: matched by name, or by the same job-site account
         (so "ModMed" and "Modernizing Medicine" count as one company when both link to the same Workday site)."""
-        key = company_key(company)
-        matched = set()
-        if key:
-            # Exact name, or one name containing the other when both are long enough not to collide by chance.
-            matched = {other for other in self.titles if key == other or (
-                min(len(key), len(other)) >= 5 and (key in other or other in key))}
+        matched = {key for key, name in self.names.items() if same_company(company, name)}
         for employer in employers:
             matched |= self.employer_names.get(employer, set())
         return [tokens for other in matched for tokens in self.titles[other]]

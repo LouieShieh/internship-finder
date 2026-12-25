@@ -5,13 +5,23 @@ from pathlib import Path
 from internship_finder.filters import (LIKELY, NO, POSSIBLE, STRONG, grade_title, is_tech, is_underclass_program,
                                        load_exclusions)
 from internship_finder.links import apply_link, posting_keys, resolve_short_links
-from internship_finder.normalize import company_key, is_us, job_words, similarity, title_tokens
+from internship_finder.normalize import company_key, is_us, job_words, same_company, similarity, title_tokens
 
 
 class NormalizeTest(unittest.TestCase):
     def test_company_key_ignores_legal_words_and_parentheses(self):
         self.assertEqual(company_key("The Walt Disney Company (Parks)"), "waltdisney")
         self.assertEqual(company_key("Capital One, Inc."), company_key("capital one"))
+
+    def test_names_of_one_company(self):
+        for one, other in (("Bosch", "Robert Bosch LLC"), ("Bosch", "Bosch Home Comfort"), ("Rivian", "Rivian and VW"),
+                           ("Intuitive Surgical", "Intuitive"), ("The New York Times", "Thenewyorktimes"),
+                           ("SharkNinja", "Sharkninjaoperatingllc"), ("Acme, Inc.", "ACME")):
+            self.assertTrue(same_company(one, other) and same_company(other, one), (one, other))
+        for one, other in (("Intuit", "Intuitive Surgical"), ("MACOM", "Sigma Computing"), ("Netic", "Space Kinetic"),
+                           ("Global", "Jain Global"), ("Shield", "Blue Cross Blue Shield of Kansas"), ("Meta", "Metalab"),
+                           ("", ""), ("", "Acme")):
+            self.assertFalse(same_company(one, other) or same_company(other, one), (one, other))
 
     def test_company_key_with_legal_words_glued_on(self):
         for glued, name in (("Faithtechnologies", "Faith Technologies"), ("Fiveringsllc", "Five Rings"),

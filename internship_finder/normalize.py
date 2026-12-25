@@ -1,6 +1,7 @@
 """Name, title and location normalization shared by every step."""
 
 import re
+from functools import lru_cache
 
 from .places import where
 
@@ -12,16 +13,42 @@ YEAR = re.compile(r"^20\d\d$")
 # Lists that build names from web addresses write "Faithtechnologies" and "Fiveringsllc".
 GLUED = re.compile(r"(?<=\w{4})(inc|llc|usa|group|company|corporation|holdings|technologies)$")
 ONE_WORD_TECHNOLOGY = re.compile(r"^\s*(\w{6,}) technology\b(,? inc\.?)?\s*$")  # "Micron Technology" is Micron
+# Last words that many companies share, so "Global" is not "Jain Global".
+SHARED_ENDINGS = {"america", "capital", "energy", "global", "health", "international", "labs", "security", "shield",
+                  "software", "solutions", "systems"}
 # One job, two spellings: "Software Engineer Intern" and "Software Engineering Intern".
 SAME_WORD = {"engineering": "engineer", "engineers": "engineer", "developer": "development", "developers": "development",
              "science": "scientist", "sciences": "scientist", "analytics": "analyst", "analysis": "analyst",
              "systems": "system", "applications": "application"}
 
 
+def _company_words(name):
+    name = ONE_WORD_TECHNOLOGY.sub(r"\1", re.sub(r"\(.*?\)", " ", (name or "").lower()))
+    return re.findall(r"[a-z0-9]+", LEGAL_WORDS.sub(" ", name))
+
+
+@lru_cache(maxsize=None)
 def company_key(name):
     """'The Walt Disney Company (Parks)' -> 'waltdisney'. Used to compare company names across lists."""
-    name = ONE_WORD_TECHNOLOGY.sub(r"\1", re.sub(r"\(.*?\)", " ", (name or "").lower()))
-    return GLUED.sub("", re.sub(r"[^a-z0-9]+", "", LEGAL_WORDS.sub(" ", name)))
+    return GLUED.sub("", "".join(_company_words(name)))
+
+
+def same_company(one, other):
+    """Are these probably two names of one company? "Bosch" is "Robert Bosch" and "Bosch Home Comfort", but whole words
+    have to agree: "Intuit" is not "Intuitive"."""
+    short, long = sorted((one, other), key=lambda name: len(company_key(name)))
+    key, longer = company_key(short), company_key(long)
+    if not key or key == longer:
+        return bool(key)
+    if len(key) < 5:
+        return False
+    if longer == "the" + key or (len(key) >= 8 and longer.startswith(key)):
+        return True  # names that a list glued together, like "Thenewyorktimes"
+    if key not in longer:
+        return False
+    words = _company_words(long)
+    return any("".join(words[:n]) == key or ("".join(words[n:]) == key and words[-1] not in SHARED_ENDINGS)
+               for n in range(1, len(words)))
 
 
 def title_tokens(title, locations=()):

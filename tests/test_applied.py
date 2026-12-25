@@ -114,6 +114,10 @@ class AppliedIndexTest(unittest.TestCase):
         self.assertEqual(self.index.check("ModMed", "Data Engineering Intern", [url]), (1, ""))
         self.assertEqual(self.index.check("ModMed", "Data Engineering Intern", []), (0, ""))
 
+    def test_a_name_inside_another_name_is_not_the_same_company(self):
+        index = AppliedIndex([("Intuit", "Software Engineer Intern", ""), ("Intuitive Surgical", "Data Intern", "")])
+        self.assertEqual(index.check("Intuitive", "Software Engineer Intern", []), (1, ""))
+
     def test_short_names_need_an_exact_match(self):
         index = AppliedIndex([("EY", "Tech Intern", "")])
         self.assertEqual(index.check("Eyeo", "Tech Intern", []), (0, ""))
