@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -89,12 +90,18 @@ def load_all(settings, today):
     return listings, counts
 
 
+def as_text(value):
+    """Lists are public: a title like =HYPERLINK(...) must not run as a formula when Excel opens the file."""
+    return "'" + value if isinstance(value, str) and re.match(r"\s*[=@+-]", value) else value
+
+
 def write_csv(path, columns, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8-sig") as handle:  # BOM so Excel reads UTF-8
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({key: value if key == "why" else as_text(value) for key, value in row.items()}
+                         for row in rows)  # `why` is our own text, "+30 software job; ..."
 
 
 def older(role):

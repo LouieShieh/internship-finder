@@ -89,6 +89,12 @@ class RunTest(unittest.TestCase):
         self.assertIn("job descriptions: 2 of 3 read, 0 gone, 1 refused with a browser check", printed)
         self.assertNotIn("new since your earlier runs", printed)
 
+    def test_titles_are_never_formulas(self):
+        for text in ('=HYPERLINK("https://evil.com")', "@SUM(A1)", " =1+1", "-cmd", "+1+cmd|' /C calc'!A0"):
+            self.assertEqual(cli.as_text(text), "'" + text)
+        for value in ("Data Intern", "", -7, None):
+            self.assertEqual(cli.as_text(value), value)
+
     def test_roles_from_an_earlier_run_are_marked(self):
         earlier = f"company,title,url\nBeta,Software Engineer Intern,{BOARD}2\n"
         tables, printed = self.run_cli(earlier=earlier)
