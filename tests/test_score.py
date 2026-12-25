@@ -160,8 +160,14 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(points(role(refusals=(66, 72))) - points(role()), -20)
         self.assertEqual(points(role(refusals=(4, 20))) - points(role()), -8)
         self.assertEqual(points(role(refusals=(6, 124))), points(role()))  # Amazon marks a few of its many roles
-        self.assertEqual(points(role(refusals=(1, 1))), points(role()))    # one posting is not a pattern
-        self.assertEqual(points(role(refusals=(66, 72)), STACK) - points(role(), STACK), -10)
+        self.assertEqual(points(role(refusals=(2, 2))), points(role()))    # two postings are not a pattern
+        self.assertEqual(points(role(refusals=(66, 72)), STACK), points(role(), STACK))  # its own text was read
+
+    def test_an_unread_posting_and_the_rules_of_its_company(self):
+        def unread(*elsewhere):
+            return score(role(), TODAY, PROFILE, Posting(BLOCKED), jd.JDCheck(BLOCKED, elsewhere=elsewhere))[0]
+        self.assertEqual(unread(jd.VISA, 2, 2), unread())
+        self.assertEqual(unread(jd.VISA, 3, 4) - unread(), -30)
 
     def test_earlier_applications_at_the_company_do_not_matter(self):
         self.assertEqual(points(role(applied_at_company=12)), points(role()))

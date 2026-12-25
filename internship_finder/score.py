@@ -108,6 +108,10 @@ def skills_in(text, extra=()):
     return {name for name, pattern in patterns.items() if pattern.search(text)}
 
 
+# A posting that was read is judged by its own text alone. For one that couldn't be read, the company's other postings
+# count, but only when at least this many of them shut out F-1 students: one or two may be another team's rule.
+PATTERN = 3
+
 # What [weights] in config.toml can make count for more or less.
 WEIGHTS = ("skills", "wanted_role", "young_programs", "h1b", "pay", "new")
 
@@ -168,7 +172,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
     if check:
         if check.status == CLOSED:
             add(-100, "posting is gone")
-        if check.elsewhere:
+        if check.elsewhere and check.elsewhere[1] >= PATTERN:
             rule, count, read = check.elsewhere
             add(-round(40 * count / read), f"other postings there: {rule}")
         for label, words in check.flags:
@@ -210,11 +214,8 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
         elif check.grad_fit:
             add(10, "graduation year fits")
     refused, total = role.refusals
-    if refused >= 2 and refused / total >= 0.15:
-        points = -20 if refused / total >= 0.4 else -8
-        # Its own posting was read and has no such rule: that counts for more than its other postings.
-        clean = check and check.readable and not check.labels & {*jd.HARD, jd.NO_SPONSOR}
-        add(points // 2 if clean else points, f"{refused} of {total} postings there are closed to F-1")
+    if not (check and check.readable) and refused >= PATTERN and refused / total >= 0.15:
+        add(-20 if refused / total >= 0.4 else -8, f"{refused} of {total} postings there are closed to F-1")
     if GOVERNMENT_NAME.search(role.company) or GOVERNMENT_WORK.search(f"{role.title} {text}"):
         add(-15, "defense/government work")
     if UNPAID.search(text) or (check and jd.NO_PAY in check.labels):

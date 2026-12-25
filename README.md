@@ -404,14 +404,14 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Graduate students preferred<br>优先研究生 | −10 |
 | Posting is gone / says it is no longer open, found by the AI reading<br>岗位已经关闭 / AI 读出来写着不再招人 | −100 / −50 |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
-| Posting unread, but other postings of the company rule out visa holders or non-citizens<br>没读到正文，但同公司别的 JD 不收签证持有者或非公民 | up to −40 |
+| Posting unread, but at least three others of the company rule out visa holders or non-citizens<br>没读到正文，但同公司至少有三份 JD 不收签证持有者或非公民 | up to −40 |
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
 | Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
 | Says it takes students on CPT/OPT / a list says it sponsors<br>写明接受 CPT/OPT / 列表标了会担保 | +4 / +5 |
 | H-1B approvals of the employer, on a log scale<br>这家公司的 H-1B 批准数（按对数算） | +1 to +9 |
 | May be export-controlled<br>可能涉及出口管制 | −10 |
 | The form asks if you are a U.S. person / counts CPT/OPT as sponsorship / doesn't ask about sponsorship<br>申请表问你是不是 U.S. person / 把 CPT/OPT 算成担保 / 完全不问担保 | −25 / −12 / +4 |
-| Company whose other postings are often marked as closed to F-1<br>这家公司的其他岗位经常被标为不收 F-1 | −4 to −20 |
+| Posting unread, and lists mark at least three others of the company, and many of its roles, as closed to F-1<br>没读到正文，而且列表把这家公司的至少三个岗位、相当一部分岗位标为不收 F-1 | −8 / −20 |
 | Defense or government work, where citizenship is often asked only on the application form<br>国防、政府类工作，往往到申请表里才问公民身份 | −15 |
 | Not in summer, or six months and longer / a list gives another season / season not stated<br>不在暑期，或者长达六个月以上 / 列表写的是别的学期 / 没写学期 | −30 / −8 / −6 |
 | Only for people who already live nearby, or who live in the U.S. permanently / needs a car or a driver's license<br>只收住在当地的人，或者要求长期住在美国 / 要车或驾照 | −15 / −4 |
