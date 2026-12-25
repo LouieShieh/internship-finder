@@ -274,7 +274,8 @@ def main(argv=None):
     shortlist = score_roles(second_look(shortlist, checks), today, profile, postings, checks)
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         readings = read_with_ai(reader, shortlist, postings, checks)
-        checks.update({url: jd.with_reading(checks[url], reading) for url, reading in readings.items()})
+        checks.update({url: jd.with_reading(checks[url], reading, settings.grad_window, settings.year)
+                       for url, reading in readings.items()})
         jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor)

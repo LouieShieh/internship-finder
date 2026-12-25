@@ -37,7 +37,7 @@ ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT, RESIDENT},
 
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
-                  r"level|software|data|product|consult|partner|architect|technical|research))")
+                  r"level(?!\s+(student|undergrad))|software|data|product|consult|partner|architect|technical|research))")
 FORM_QUESTION = re.compile(r"\b(will|do|would|are) you\b[^.?]{0,80}sponsor", re.I)
 STATUS = r"\b(opt|cpt|optional practical training|curricular practical training)\b(?! (out|in|for|to)\b)"
 # "We can't sponsor new H-1B visas. However, we support OPT."
@@ -101,13 +101,23 @@ CHECKS = [
         r"(?-i:(?<!\ba )(?<!\bof )(?<!\bor )(?<!\bthe )(?<!\bnon[- ])\bU\.?S\.? Citizen(ship)?\b"
         r"(?! (and Immigration|may be|or\b|status\b)))",
         re.I), None),
+    # Only what shuts you out. "We may need to obtain an export license" doesn't: that is EXPORT.
     (US_PERSON, re.compile(
-        r"\bu\.?s\.? persons?\b|\bitar\b|export licen[cs]e|controlled for export|"
+        r"\b(must|only|required?|requires|eligible|qualify|limited to|restricted to|if you are)\b[^.;]{0,120}"
+        r"\bu\.?s\.? persons?\b|\bu\.?s\.? persons?( status)?( is| are)? (only|required)\b|"
+        r"(?-i:(?<!\ba )\bU\.?S\.? Person\b(?! status))|"
+        r"\b(eligib\w+|able|ability) to (work with|access|handle)\b[^.;]{0,60}\b(export[- ]controlled|itar)\b|"
+        r"\brequires? access to\b[^.;]{0,60}\b(export[- ]controlled|itar)\b|"
+        r"\binvolves (work|access)\b[^.;]{0,60}\b(itar|international traffic in arms)\b|"
+        r"\bwithout (additional |an? |any )*export licen[cs]|"
         r"\bnot consider a foreign national|export[- ]controlled[^.;]{0,60}without restriction|"
         r"authorized to access (such |the |this )?controlled technology|"
-        r"citizens of[^.]{0,250}\bare prohibited from", re.I), None),
+        r"citizens of[^.]{0,250}\bare prohibited from", re.I),
+     # "Should the position require it, and your U.S. person status call for a license, we will consider you for..."
+     re.compile(r"\b(should (the|this|a) (position|role)|may hinge|whether|if applicable)\b[^.;]{0,160}", re.I)),
     # "...may involve technology subject to export controls": it depends on the team and on your nationality.
     (EXPORT, re.compile(
+        r"\bitar\b|export licen[cs]e|controlled for export|\bu\.?s\.? person status\b|"
         r"(subject to|access(es)?( to)?)\b[^.;]{0,60}export[- ]control|"
         r"export control[^.;]{0,120}\b(applicants?|candidates?|hiring)\b", re.I), None),
     # The words around it are kept when they make it a preference: "priority given to rising seniors".
@@ -119,6 +129,7 @@ CHECKS = [
         r"\b(junior|senior) year (in|of) college\b|"
         r"\bupper[- ]level undergrad\w*|\bundergrad\w* (juniors|seniors)\b|\ba (junior|senior) enrolled\b|"
         r"\b(bachelor|undergrad)[^.;,]{0,30}\b(final|fourth|4th) year\b|"
+        r"\b(third|3rd)( year)? ?(&|and|or|/) ?(fourth|4th)[- ]year\b|"
         r"\b(final|fourth|4th) year (on|of|in) (a|an|your|their) (BS|BA|bachelor|undergrad)\w*|"
         r"\b(enrollment|enrolled) as a (junior|senior)\b" + NOT_CLASS_YEAR + r"|"
         r"\b(junior|senior) (standing|status)\b|"
@@ -184,10 +195,12 @@ HAS_BACHELOR = re.compile(r"undergraduate (rate|major|pay)\b|\b(completed|earned
 # "Nice to have: pursuing a PhD", "for candidates who are pursuing a graduate degree, the hourly rate is $35"
 GRAD_OPTIONAL = re.compile(r"(nice to have|bonus( points)?|a plus|preferably)\b[^.;]{0,40}|"
                            r"(program|degree|student)s?( \([^)]*\))? (is|are) (strongly )?(preferred|a plus)|"
+                           r"\b(desired|preferred) qualifications?\b:?[^.;]{0,15}|"
                            r"\b(for|if) (candidates|interns|students|those|you)( who)?( are)?\b[^.;]{0,20}", re.I)
 
 # "We prefer candidates nearing completion of a PhD"; not "Preferred: pursuing a Bachelor's or Master's degree"
 GRAD_PREFERRED = re.compile(
+    r"\b(desired|preferred) qualifications?:? (currently )?pursuing an? (master|ph\.?\s?d|graduate degree)|"
     r"\bprefer\w*\b[^.;]{0,60}?\b(completion of|enrolled in|pursuing|working towards?) (a |an |their )?"
     r"(master|\bm\.?s\b|ph\.?\s?d|doctora|graduate (degree|program))|"
     r"\bgraduate[- ]level (academic )?experience (is )?preferred|"
@@ -259,13 +272,25 @@ def find_deadline(text, year):
     return None
 
 
-_SENIORS = re.compile(r"senior|final|fourth|penultimate|three|third|\b3\b|3rd|4th|(one|1) .*or less", re.I)
-_OTHERS_TOO = re.compile(r"junior|sophomore|second|two|\b2\b|prefer|priority|a plus", re.I)
+_SENIORS = re.compile(r"senior|final|fourth|penultimate|three|\b3\b|4th|complet\w+ .*(third|3rd)|(one|1) .*or less", re.I)
+_OTHERS_TOO = re.compile(r"junior|sophomore|second|two|\b2\b|(third|3rd)\b.*(fourth|4th)|prefer|priority|a plus", re.I)
+# What a student has to have behind them, or the year they are about to begin: "completing their junior year".
+_PAST_JUNIOR = re.compile(r"complet\w+ [^.;]{0,30}\b(junior|third|three|3rd)\b|entering [^.;]{0,20}senior", re.I)
+_FROM_JUNIOR = re.compile(r"\bjuniors?\b|\bsophomore year\b|\b(two|2) (full )?(academic )?years?\b|\bthird[- ]year\b", re.I)
+
+
+# "We may not be able to employ candidates in certain visa categories": ask, or apply and see.
+NOT_CERTAIN = re.compile(r"\bmay not be able to\b", re.I)
 
 
 def seniors_only(words):
     """Whether the words of a class-year flag leave out everyone but students close to graduating."""
     return bool(_SENIORS.search(words)) and not _OTHERS_TOO.search(words)
+
+
+def takes_juniors(words):
+    """Whether a class-year rule lets in students who begin their junior year after the summer."""
+    return bool(_FROM_JUNIOR.search(words)) and not _PAST_JUNIOR.search(words)
 
 
 @dataclass
@@ -300,7 +325,9 @@ class JDCheck:
             return GONE, ""
         rules = CLOSED_TO_YOU | ({NO_SPONSOR} if sponsorship and not self.takes_opt else set())
         for label, words in self.flags:
-            if label not in self.disputed and (label in rules or label == CLASS_YEAR and seniors_only(words)):
+            if label in self.disputed or label == GRADUATION and self.grad_fit or NOT_CERTAIN.search(words):
+                continue
+            if label in rules or label == CLASS_YEAR and seniors_only(words):
                 return label, words
         if self.grad_mismatch and GRADUATION not in self.disputed:
             return GRADUATION, ", ".join(map(str, self.grad_years))
@@ -449,15 +476,18 @@ def with_form(check, form):
     return merged
 
 
-def with_reading(check, reading):
-    """Add what the AI found (ai.Reading) to the keyword check, as a new JDCheck.
+def with_reading(check, reading, window=None, year=None):
+    """Add what the AI found (ai.Reading) to the keyword check, as a new JDCheck. window, year: as for scan().
 
     The AI can add a rule but not take one away. A flag that shouldn't be there costs you one look at the posting,
     a missing one costs an application. So where the AI sees no rule behind a heavy flag, the flag stays and is
     marked as disputed.
     """
     merged = replace(check, flags=list(check.flags), by_ai=set(), disputed=[])
+    junior = bool(window and year) and window[0] <= (year + 2, 8) and window[1] > (year + 1, 8)  # you can be one
     for label, quote in reading.rules:
+        if label == NOT_YOUR_YEAR and junior and takes_juniors(quote):
+            label = CLASS_YEAR  # the AI took "junior or senior" for a rule against you
         if label == VISA and check.takes_opt:
             label = NO_SPONSOR  # "we accept CPT, but can't sponsor now or in the future"
         if label == SEASON and any(season.startswith("summer") for season in check.seasons):

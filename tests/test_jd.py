@@ -86,10 +86,17 @@ class ScanTest(unittest.TestCase):
             self.assertEqual(labels(text), [], text)
         for text in ("This role requires access to ITAR-controlled data.",
                      "Candidates must be legally authorized to access such controlled technology before starting.",
-                     "Our technology is controlled for export by various agencies of the U.S. Government.",
+                     "We can only consider you if you are a U.S. Person.", "Must be a U.S. person.",
+                     "This position involves work that is subject to the International Traffic in Arms Regulations.",
+                     "You need access to all of it without additional export licensing being required.",
                      "You must be eligible to work with export-controlled products and data without restriction."):
             self.assertEqual(labels(text), [jd.US_PERSON], text)
-        self.assertEqual(labels("Positions may involve access to technology subject to export controls."), [jd.EXPORT])
+        for text in ("Positions may involve access to technology subject to export controls.",
+                     "Our technology is controlled for export by various agencies of the U.S. Government.",
+                     "We may need to obtain an export license for certain individuals.",
+                     "Should the position require it, and your U.S. person status calls for a license, we may help.",
+                     "Some tasks may involve information subject to U.S. export controls (EAR/ITAR)."):
+            self.assertEqual(labels(text), [jd.EXPORT], text)
         self.assertNotIn(jd.EXPORT, jd.HARD)
         self.assertEqual(labels("Handle data in accordance with security and export-control requirements."), [])
 
@@ -342,7 +349,11 @@ class BarredTest(unittest.TestCase):
         self.assertEqual(JDCheck(CLOSED).barred(), (jd.GONE, ""))
 
     def test_rules_that_leave_a_chance(self):
-        for text in ("Python.", "Rising juniors and seniors.", "You must be a rising junior.", "Seniors preferred."):
+        for text in ("Python.", "Rising juniors and seniors.", "Junior or senior level student.",
+                     "3rd & 4th year bachelor's students preferred.", "We may need to obtain an export license.",
+                     "Desired Qualifications: Pursuing a master's degree in computer science.",
+                     "We may not be able to employ candidates in certain visa categories.",
+                     "You must be a rising junior.", "Seniors preferred."):
             self.assertIsNone(self.barred(text), text)
         self.assertIsNone(JDCheck(UNREADABLE).barred(True))
 
@@ -356,6 +367,26 @@ class BarredTest(unittest.TestCase):
         check = scan("You must be a U.S. citizen.")
         check.disputed = [jd.CITIZEN]
         self.assertIsNone(check.barred(True))
+
+    def test_a_class_year_that_the_ai_reading_took_too_strictly(self):
+        for text, rule in (("Completion of sophomore year in a bachelor's program.", None),
+                           ("Junior, senior, or graduate-level student.", None),
+                           ("Completed at least the first two years of the program.", None),
+                           ("Completing junior or senior year.", jd.NOT_YOUR_YEAR),
+                           ("Entering senior year in Fall 2027.", jd.NOT_YOUR_YEAR),
+                           ("At least three years in the curriculum.", jd.NOT_YOUR_YEAR)):
+            reading = Reading(5, rules=[(jd.NOT_YOUR_YEAR, text)])
+            found = jd.with_reading(JDCheck(), reading, WINDOW, 2027).barred()
+            self.assertEqual(found and found[0], rule, text)
+        # Someone who graduates in 2028 at the latest is a senior after that summer: the AI's word stands.
+        reading = Reading(5, rules=[(jd.NOT_YOUR_YEAR, "Juniors only")])
+        early = jd.with_reading(JDCheck(), reading, ((2028, 5), (2028, 6)), 2027)
+        self.assertEqual(early.barred()[0], jd.NOT_YOUR_YEAR)
+
+    def test_graduation_dates_that_the_ai_reading_got_wrong(self):
+        text = "Completing their degree between December 2027 and May 2029."
+        check = jd.with_reading(scan(text, WINDOW, 2027), Reading(5, rules=[(jd.GRADUATION, text)]))
+        self.assertIsNone(check.barred())
 
 
 class CompanyRulesTest(unittest.TestCase):
