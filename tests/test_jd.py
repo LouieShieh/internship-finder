@@ -3,6 +3,7 @@ import unittest
 from internship_finder import jd
 from internship_finder.ai import Reading
 from internship_finder.jd import JDCheck, graduation_mismatch, scan
+from internship_finder.pipeline import Role
 from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, Posting
 
 BODY = "About the role: you will build services. Qualifications: Python. "
@@ -316,6 +317,19 @@ class GraduationTest(unittest.TestCase):
     def test_summary_marks_mismatch(self):
         summary = JDCheck(grad_years=[2027], grad_mismatch=True).summary()
         self.assertEqual(summary, "no restriction wording found | ⚠ graduation years mentioned: 2027")
+
+
+class CompanyRulesTest(unittest.TestCase):
+    def test_an_unread_posting_gets_the_rules_of_its_company(self):
+        roles = [Role(company=company, title="Data Intern", urls={str(number)}) for number, company in enumerate(
+            ["Acme", "Acme Inc.", "Acme", "Beta", "Beta", "Acme"])]
+        checks = {"0": JDCheck(UNREADABLE), "1": scan("We cannot consider OPT or CPT."), "2": scan("Python."),
+                  "3": scan("Python."), "4": JDCheck(SKIPPED), "5": JDCheck(CLOSED)}
+        jd.add_company_rules(roles, checks)
+        self.assertEqual(checks["0"].elsewhere, (jd.VISA, 1, 2))
+        self.assertIn("could not read the posting", checks["0"].summary())
+        self.assertIn("⚠ 1 of 2 other postings there: no visa holders", checks["0"].summary())
+        self.assertFalse(any(checks[number].elsewhere for number in "2345"))
 
 
 class WithReadingTest(unittest.TestCase):

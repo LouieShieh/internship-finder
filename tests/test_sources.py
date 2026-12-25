@@ -111,11 +111,12 @@ class DreamWorkTest(unittest.TestCase):
             {"title": "Software Intern (Summer 2027)", "company": "Acme", "location": "Austin, TX, United States",
              "salaryMin": 62400, "salaryMax": 83200, "salaryPeriod": "annual", "postedAt": "2026-11-15T17:20:39.000Z",
              "url": "https://www.dreamworkhq.com/job/1?utm_source=github"},
-            {"title": "Data Intern", "company": "Beta", "location": None, "salaryMin": None, "salaryMax": None,
+            {"title": "Data Intern", "company": "Beta1", "location": None, "salaryMin": None, "salaryMax": None,
              "salaryPeriod": None, "postedAt": None, "firstIndexedAt": "2026-11-16T01:00:00Z", "url": "u2"},
         ]}, 2027)
         self.assertEqual((rows[0].posted, rows[0].season_known), (date(2026, 11, 15), True))
         self.assertEqual(rows[0].url, "https://www.dreamworkhq.com/job/1")
+        self.assertEqual([row.company for row in rows], ["Acme", "Beta"])
         self.assertEqual(hourly_pay(rows[0].salary), 40)
         self.assertEqual((rows[1].posted, rows[1].salary, rows[1].locations), (date(2026, 11, 16), "", [""]))
 

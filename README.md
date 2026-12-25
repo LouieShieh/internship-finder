@@ -250,6 +250,11 @@ before you accept an offer.
 
 **这只是关键词搜索，不是结论。** "no restriction wording found" 不代表公司接受 F-1 学生。投之前请读原文，接 offer 之前请向学校的国际学生办公室确认 CPT。
 
+If a posting couldn't be read, but others of the same company say that they don't take visa holders, or need citizens
+or U.S. persons, the row says so and loses points. Companies mostly have one policy for all their interns.
+
+有的岗位读不到正文，但同一家公司的其他 JD 写了不收签证、只要公民或 U.S. Person，这时也会标出来并扣分，因为一家公司对实习生的政策基本是统一的。
+
 ### Application form / 申请表
 
 Some employers state a rule only on the form: the posting welcomes everyone, and the form then offers no graduation date
@@ -363,6 +368,7 @@ The score is a plain sum, and the `why` column lists its parts. All of them:
 | Graduate students preferred<br>优先研究生 | −10 |
 | Posting is gone / says it is no longer open, found by the AI reading<br>岗位已经关闭 / AI 读出来写着不再招人 | −100 / −50 |
 | Posting rules out visa holders, non-citizens or undergraduates<br>正文排除签证持有者、非公民或本科生 | −45 each |
+| Posting unread, but other postings of the company rule out visa holders or non-citizens<br>没读到正文，但同公司别的 JD 不收签证持有者或非公民 | up to −40 |
 | Bare "no sponsorship" / the same, but it takes students on CPT/OPT<br>只写了"不担保" / 不担保，但接受 CPT/OPT | −12 / −3 |
 | Only a list says "no sponsorship", its posting doesn't<br>只有列表标了"不担保"，正文没写 | −8 |
 | Says it takes students on CPT/OPT / a list says it sponsors<br>写明接受 CPT/OPT / 列表标了会担保 | +4 / +5 |

@@ -169,6 +169,9 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
     if check:
         if check.status == CLOSED:
             add(-100, "posting is gone")
+        if check.elsewhere:
+            rule, count, read = check.elsewhere
+            add(-round(40 * count / read), f"other postings there: {rule}")
         for label, words in check.flags:
             if label in jd.HARD:
                 add(-45, label)

@@ -258,10 +258,12 @@ def main(argv=None):
              for url, posting in postings.items() if posting.form}
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
+    jd.add_company_rules(shortlist, checks)
     shortlist = score_roles(second_look(shortlist, checks), today, profile, postings, checks)
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         readings = read_with_ai(reader, shortlist, postings, checks)
         checks.update({url: jd.with_reading(checks[url], reading) for url, reading in readings.items()})
+        jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     for reason in (OTHER_SEASON, UNREAD_REFUSAL):
         if count := sum(role.hidden == reason for role in roles):

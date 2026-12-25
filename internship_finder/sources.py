@@ -206,8 +206,10 @@ def parse_dreamwork(data, year):
             posted = None
         top = item.get("salaryMax") or item.get("salaryMin")
         rows.append(Listing(
-            company=item.get("company") or "", title=item.get("title") or "", locations=[item.get("location") or ""],
-            url=(item.get("url") or "").split("?")[0], posted=posted, source="DreamWork",
+            # Some names are Workday account names: "Wavestone1".
+            company=re.sub(r"(?<=[a-z]{3})1$", "", item.get("company") or ""), title=item.get("title") or "",
+            locations=[item.get("location") or ""], url=(item.get("url") or "").split("?")[0],
+            posted=posted, source="DreamWork",
             salary=f"${top}/{item['salaryPeriod']}" if top and item.get("salaryPeriod") else "",
             season_known=known, other_season=other,
         ))
