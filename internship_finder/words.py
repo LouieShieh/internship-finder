@@ -93,7 +93,7 @@ _LABEL = "(" + "|".join(sorted(map(re.escape, LABELS), key=len, reverse=True)) +
 # The reasons of score.py and the notes of forms.py: pattern -> Chinese. \1 in the replacement is the first group.
 PHRASES = [(re.compile(pattern), chinese) for pattern, chinese in (
     (r"software job", "软件岗"), (r"software work, by its description", "原文写的是软件工作"), (r"technical role", "技术岗"),
-    (r"loosely technical", "和技术沾边"), (r"hardware side", "偏硬件"),
+    (r"loosely technical", "和技术沾边"), (r"title doesn't say what the job is", "看职位名不知道做什么"), (r"hardware side", "偏硬件"),
     (r"program for first/second-years", "专门给低年级的项目"), (r"open to first/second-years", "低年级可投"),
     (r"wanted role: (.*)", r"你想做的方向：\1"), (r"skills (\d+)/(\d+): none", r"要的 \2 项技能你都没有"),
     (r"skills (\d+)/(\d+): (.*)", r"要的 \2 项技能你有 \1 项：\3"), (r"skills not known", "没写要什么技能，按平均算"),

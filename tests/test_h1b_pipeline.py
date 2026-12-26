@@ -5,10 +5,12 @@ from pathlib import Path
 
 from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
+from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import JDCheck
 from internship_finder.pipeline import (OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied, first_dates,
                                         keep, merge, refusal_history, second_look)
+from internship_finder.readers import BLOCKED, OK, Posting
 from internship_finder.sources import Listing
 
 ARCHIVE_CSV = (
@@ -169,6 +171,18 @@ class PipelineTest(unittest.TestCase):
         checks = {roles[0].url: JDCheck(), roles[1].url: JDCheck("blocked")}
         self.assertEqual(second_look(roles, checks), roles[:1])
         self.assertEqual(roles[1].hidden, UNREAD_REFUSAL)
+
+    def test_a_vague_title_stays_if_its_posting_is_about_software(self):
+        def look(status, text):
+            roles = merge([listing(title="Development/Programming Intern")], {})
+            url = roles[0].url
+            return second_look(roles, {url: JDCheck(status)}, {url: Posting(status, text)}), roles[0]
+
+        kept, role = look(OK, "You will build software in C# and Angular, and write SQL.")
+        self.assertEqual((kept, role.grade), ([role], POSSIBLE))
+        for status, text in ((OK, "You will plan our events. Python is a plus."), (BLOCKED, "")):
+            kept, role = look(status, text)
+            self.assertEqual((kept, role.hidden), ([], "title: no technical word in the title"))
 
     def test_compare_with_applied(self):
         roles = merge([listing(), listing(title="Data Intern", url="https://boards.greenhouse.io/acme/jobs/2"),

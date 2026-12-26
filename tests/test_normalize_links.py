@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from internship_finder.filters import (LIKELY, NO, POSSIBLE, STRONG, grade_title, is_tech, is_underclass_program,
+from internship_finder.filters import (INTERN, LIKELY, NO, POSSIBLE, STRONG, UNSURE, grade_title, is_underclass_program,
                                        load_exclusions)
 from internship_finder.links import apply_link, posting_keys, resolve_short_links
 from internship_finder.normalize import company_key, is_us, job_words, same_company, similarity, title_tokens
@@ -52,13 +52,10 @@ class NormalizeTest(unittest.TestCase):
 
 
 class FilterTest(unittest.TestCase):
-    def test_tech_titles(self):
-        self.assertTrue(is_tech("Software Engineering Intern"))
-        self.assertTrue(is_tech("Machine Learning Intern"))
-        self.assertFalse(is_tech("Mechanical Engineering Intern"))
-        self.assertFalse(is_tech("PhD Research Intern, ML"))
-        self.assertFalse(is_tech("Software Engineer Co-op"))
-        self.assertFalse(is_tech("Marketing Intern"))
+    def test_other_jobs(self):
+        for title in ("Mechanical Engineering Intern", "PhD Research Intern, ML", "Software Engineer Co-op",
+                      "Marketing Intern", "Hardware Engineering Intern"):
+            self.assertEqual(grade_title(title)[0], NO, title)
 
     def test_a_software_job_counts_in_any_department(self):
         for title in ("Software Engineer Intern - HR Platform", "Linux Software Development Intern",
@@ -73,7 +70,26 @@ class FilterTest(unittest.TestCase):
         self.assertEqual(grade_title("HR Data Intern")[0], POSSIBLE)
         self.assertEqual(grade_title("Summer Engineering Internship 2027")[0], POSSIBLE)
         self.assertEqual(grade_title("Intern - Multiple Teams", category="Software")[0], POSSIBLE)
-        self.assertEqual(grade_title("Intern - Multiple Teams")[0], NO)
+        for title in ("AI Super Intelligence Intern", "Threat Intelligence Intern", "Post-Training Intern"):
+            self.assertEqual(grade_title(title)[0], LIKELY, title)
+        for title in ("Application Delivery Intern", "BI Intern", "Privacy Launch Intern (Summer 2027)",
+                      "Information Technology, Emerging Talent Intern", "Technology - 2027 Summer Analyst Program",
+                      "Quantum Control Distributed Runtime Intern"):
+            self.assertEqual(grade_title(title)[0], POSSIBLE, title)
+        for title in ("Software & Hardware Engineer Intern", "Student Intern, Software and Hardware Engineer"):
+            self.assertEqual(grade_title(title)[0], STRONG, title)
+
+    def test_titles_that_do_not_settle_it(self):
+        for title, reason in (("Intern - Multiple Teams", "no technical word in the title"),
+                              ("Development/Programming Intern", "no technical word in the title"),
+                              ("2027 Summer Internship Program", "no technical word in the title"),
+                              ("Design Automation Development Intern", "business role"),
+                              ("Sales Analytics Intern", "business role")):
+            self.assertEqual(grade_title(title), (UNSURE, reason), title)
+
+    def test_banks_have_summer_analysts(self):
+        self.assertTrue(INTERN.search("Technology - 2027 Summer Analyst Program"))
+        self.assertFalse(INTERN.search("Student Data Analyst"))
 
     def test_reasons_for_dropping_a_title(self):
         for title, reason in (("HR Intern", "business role"),
@@ -96,6 +112,8 @@ class FilterTest(unittest.TestCase):
         self.assertTrue(is_underclass_program("Discovery Day Program"))
         self.assertFalse(is_underclass_program("Machine Learning Scientist Intern - AI for Drug Discovery"))
         self.assertTrue(is_underclass_program("STEP Intern 2027"))
+        self.assertTrue(is_underclass_program("Threat Intelligence Launch Intern"))
+        self.assertFalse(is_underclass_program("Product Launch Intern"))
         self.assertTrue(is_underclass_program("Explore Program - Freshman/Sophomore"))
         self.assertFalse(is_underclass_program("Software Engineer Intern"))
 

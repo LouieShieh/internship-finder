@@ -67,11 +67,12 @@ International students applying for internships run into the same problems again
    **收集**：从六个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
 2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "citizens
    only". When a list gives no clear location or season, the role is kept and
-   marked instead of dropped. Two kinds of roles are decided by their own posting: one filed under another season
-   stays only if the posting says summer, and one marked "no sponsorship" stays only if the posting can be read
-   (many just say the company won't sponsor a visa, which an internship on CPT doesn't need).
+   marked instead of dropped. Three kinds of roles are decided by their own posting: one filed under another season
+   stays only if the posting says summer; one marked "no sponsorship" stays only if the posting can be read
+   (many just say the company won't sponsor a visa, which an internship on CPT doesn't need); and one whose title
+   doesn't say what the job is ("Development/Programming Intern") stays only if the posting describes software work.
 
-   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"的岗位要读到正文才留下（很多只是说公司不办签证，而 CPT 实习本来就不需要）。列表标了"仅限公民"的岗位会去掉。
+   **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"的岗位要读到正文才留下（很多只是说公司不办签证，而 CPT 实习本来就不需要）。光看职位名不知道做什么的（比如 "Development/Programming Intern"），正文写的是软件工作才留下。列表标了"仅限公民"的岗位会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to
    the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first.
 

@@ -4,11 +4,12 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
-from .filters import INTERN, NO, grade_title, is_underclass_program
+from .filters import INTERN, NO, POSSIBLE, UNSURE, grade_title, is_underclass_program
 from .links import SHORT_LINK, posting_keys
 from .normalize import company_key, job_words, similarity, title_tokens
 from .places import where
 from .readers import OFF_LIMITS
+from .score import software_work
 from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
 
 
@@ -26,7 +27,7 @@ class Role:
     sponsorship: set = field(default_factory=set)
     salary: str = ""
     skills: set = field(default_factory=set)
-    grade: int = 0             # filters.STRONG, LIKELY or POSSIBLE
+    grade: int = 0             # filters.STRONG, LIKELY, POSSIBLE or UNSURE
     place: str = "us"          # "us", or "unknown" when the lists don't say
     season_known: bool = False
     other_season: str = ""     # what the lists say instead of this summer, e.g. "Winter 2027"
@@ -147,13 +148,15 @@ def merge(listings, links):
     return roles
 
 
-def second_look(roles, checks):
-    """Let the posting decide about roles that a list speaks against. checks is {url: jd.JDCheck}.
+def second_look(roles, checks, postings=None):
+    """Let the posting decide about roles that a list or their title speaks against. checks is {url: jd.JDCheck},
+    postings {url: readers.Posting}.
 
     A role filed under another season stays only if its posting says summer. One marked "no sponsorship" stays if
     its posting could be read: some of those postings turn every visa holder away, but others only say that the
-    company won't sponsor a visa, which a student on CPT doesn't need, and the score tells the two apart. A posting
-    that couldn't be read proves nothing.
+    company won't sponsor a visa, which a student on CPT doesn't need, and the score tells the two apart. One whose
+    title doesn't say what the job is stays if its posting describes software work. A posting that couldn't be read
+    proves nothing.
     """
     kept = []
     for role in roles:
@@ -163,7 +166,10 @@ def second_look(roles, checks):
             role.hidden = OTHER_SEASON
         elif NO_SPONSORSHIP in role.sponsorship and not readable:
             role.hidden = UNREAD_REFUSAL
+        elif role.grade == UNSURE and not (readable and software_work(postings[role.url].text)):
+            role.hidden = f"title: {grade_title(role.title)[1]}"
         else:
+            role.grade = max(role.grade, POSSIBLE)
             kept.append(role)
     return kept
 

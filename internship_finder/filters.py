@@ -8,6 +8,9 @@ order:
   2. Does it name a software job ("software engineer", "data scientist", "ML engineer")? Keep it, whatever
      department it is in.
   3. Otherwise weigh the technical words against the department or engineering field in the title.
+
+Some titles don't settle it: "Development/Programming Intern", "2027 Summer Internship Program", "CDS Intern". Those are
+graded UNSURE, and the posting decides (pipeline.second_look).
 """
 
 import re
@@ -23,7 +26,8 @@ GRADUATE = re.compile(r"ph\.?\s?d\b|doctoral|\bmaster(['’]?s)?\b(?! data)|\bma
 UPPER_CLASS = re.compile(r"\brising (junior|senior)|\bjunior intern\b|\bsenior intern\b|penultimate|final.year|"
                          r"\b(junior|senior)s? only\b", re.I)
 CO_OP = re.compile(r"\bco-?op\b", re.I)
-INTERN = re.compile(r"\bintern(ship)?s?\b", re.I)
+# Banks call their interns summer analysts.
+INTERN = re.compile(r"\bintern(ship)?s?\b|\bsummer (analyst|associate)s?\b", re.I)
 SUMMER = re.compile(r"\bsummer\b|\bmay\s*(-|–|to)\s*aug", re.I)
 OTHER_SEASON = re.compile(r"\b(spring|fall|autumn|winter)\b|\b(jan|january)\s*(-|–|to)\s*\w+|"
                           r"\bjune?\s*(-|–|to)\s*dec", re.I)
@@ -50,19 +54,21 @@ CORE = re.compile(
     r"language (model|processing)|deep learning|neural|computer vision|foundation(al)? model|machine intelligence|"
     r"\bdata\b(?! cent(er|re))|database|\bsql\b|\bcyber|\bsecurity\b(?! guard)|\bcloud\b|\bmobile\b|\bios\b|\bandroid\b|"
     r"\bweb\b|\binfrastructure\b|\bplatform\b|\bcompilers?\b|\bkernel\b|\blinux\b|\balgorithms?\b|"
+    r"\bthreat intel(ligence)?\b|\b(pre|post)-training\b|\bsuper\s?intelligence\b|\bdistributed (systems?|runtime)\b|"
     r"\bapplications? (development|programmer|security)|\bidentity (and|&) access\b|\brobot(ics|ic)?\b|\bautonomy\b|"
     r"\bquant(itative)? (dev|research|technology|strateg)|high performance computing|\bhpc\b|\bcomputing\b|"
     r"\bforward deployed\b|\bresearch engineer|\bperception\b|\bslam\b|\bvulnerability\b", re.I)
 # Words that make it plausible: worth keeping, ranked lower.
 RELATED = re.compile(
     r"\bIT\b|\binformation (technology|systems|security)|\btechnolog(y|ies)\b|\btech\b|\banalytics\b|"
-    r"\bbusiness intelligence\b|\bengineer(ing)?\b|\bsystems?\b|\bembedded\b|\bfirmware\b|\bautomation\b|"
+    r"\bbusiness intelligence\b|\bBI\b|\bapplications? delivery\b|"
+    r"\bengineer(ing)?\b|\bsystems?\b|\bembedded\b|\bfirmware\b|\bautomation\b|"
     r"\bqa\b|\bquality assurance\b|\bnetwork(ing)?\b|\breliability\b|\bresearch(er)?\b|\b(bio)?informatics\b|"
     r"\bdigital\b|\bquant(itative)?\b|"
     r"\bapplied scien(ce|tist)\b|\bdecision scien(ce|tist)\b|\bimage processing\b|\bcomputational\b|"
     r"\bsimulation\b|\bmember of technical staff\b|\bintegration\b|"
     r"\btechnical\b|\bsysops\b|\bmath libraries\b|\bcsoc\b|\bsoc analyst\b|\bvision\b|\bsoftware\b")
-RELATED_ANY = re.compile(RELATED.pattern.replace(r"\bIT\b|", ""), re.I)
+RELATED_ANY = re.compile(RELATED.pattern.replace(r"\bIT\b|", "").replace(r"\bBI\b|", ""), re.I)
 # These stay plausible whatever is next to them ("Firmware Engineer Intern - Optical", "IT Sales Systems").
 RELATED_ANYWHERE = re.compile(r"\bIT\b|\b[Ff]irmware\b|\bFIRMWARE\b")
 # Engineering fields other than software. They win over everything except a software job or a CORE word.
@@ -81,7 +87,7 @@ OTHER_ENGINEERING = re.compile(
 # Departments. "HR Data Analytics" is kept at a lower grade; "HR Intern" has no technical word and is dropped.
 BUSINESS = re.compile(
     r"\bsales\b|marketing|account(ing|ant)\b|\bfinance\b|\baudit\b|\btax\b|\blegal\b|recruit|\bhr\b|"
-    r"human resources|\btalent\b|product manage|program manage|project manage|"
+    r"human resources|(?<!emerging )\btalent\b|product manage|program manage|project manage|"
     r"\bbusiness\b(?! (intelligence|systems|technology|data))|\boperations\b|"
     r"supply chain|procurement|\bstrategy\b|communications?\b|customer|\bclient\b|\bdesign(er)?\b|\bux\b|"
     r"merchandis|\bcontent\b|compliance|governance|\bpolicy\b|clinical|\bfield\b|consult(ing|ant)|\brisk\b|"
@@ -91,7 +97,9 @@ NEVER = re.compile(
     r"\bproduct (management|manager)|\b(program|project) (management|manager)|\baccount (manager|executive)|"
     r"\bsoftware (sales|presales|product manage)|\bsales (intern|representative|associate)|\brecruiter\b|"
     r"\b(ux|ui|product|graphic|instructional) design(er)?\b(?!.*(software|develop|engineer))|"
-    r"\btechnical (writer|recruit)|\bhardware (engineer|develop|design|intern|test|architect)(?!.*software)|"
+    r"\btechnical (writer|recruit)|"
+    r"(?<!software & )(?<!software and )(?<!software/)\bhardware (engineer|develop|design|intern|test|architect)"
+    r"(?!.*software)|"
     r"\bstatistical programm|\bsports\b.*programming|\beducation programming", re.I)
 
 # In a security title these name the work itself ("Security Operations", "Cyber Risk"), not another department.
@@ -100,14 +108,15 @@ SECURITY_WORK = re.compile(r"\b(operations|risk|compliance|governance|policy)\b"
 
 ENGINEER = re.compile(r"\bengineer", re.I)
 
-STRONG, LIKELY, POSSIBLE, NO = 3, 2, 1, 0
+STRONG, LIKELY, POSSIBLE, UNSURE, NO = 4, 3, 2, 1, 0
 # "AI/ML/Data" is left out: Simplify files "Patient Experience Intern" and "Energy Intern" under it.
 SOFTWARE_CATEGORIES = re.compile(r"software|security", re.I)
 
 UNDERCLASS = re.compile(
     r"explore|first play|ignite|(?<!drug )(?<!business )(?<!e-)discovery|"
     r"freshm|sophomore|first.year|1st.year|underclass|\bstep\b|exploratory|"
-    r"early insight|insight program|launch program|emerging talent|\bjunior developer program|\bjr\.? developer program",
+    r"early insight|insight program|launch program|"
+    r"(?<!product )(?<!vehicle )launch intern\b|emerging talent|\bjunior developer program|\bjr\.? developer program",
     re.I,
 )
 
@@ -135,7 +144,8 @@ def timing_problem(title):
 
 
 def grade_title(title, category=""):
-    """Return (grade, reason). grade is STRONG, LIKELY, POSSIBLE or NO; reason says why a title got NO.
+    """Return (grade, reason). grade is STRONG, LIKELY, POSSIBLE, UNSURE or NO; reason says why a title got one of the
+    last two.
 
     category is the list's own label ("Software", "AI/ML/Data"); it rescues titles that say nothing technical,
     such as "Technology Undergraduate" or "Intern - Multiple Teams".
@@ -157,15 +167,14 @@ def grade_title(title, category=""):
     if other:
         return NO, "another engineering field"
     if RELATED.search(title) or RELATED_ANY.search(title):
-        # "UX Engineer Intern" and "Trading Operations Engineer Intern" build things; "Sales Analytics Intern" doesn't.
-        return (NO, "business role") if business and not ENGINEER.search(title) else (POSSIBLE, "")
-    if SOFTWARE_CATEGORIES.search(category or "") and not business:
+        # "UX Engineer Intern" and "Trading Operations Engineer Intern" build things; "Sales Analytics Intern" mostly
+        # doesn't, but "Design Automation Development Intern" does.
+        return (UNSURE, "business role") if business and not ENGINEER.search(title) else (POSSIBLE, "")
+    if business:
+        return NO, "business role"
+    if SOFTWARE_CATEGORIES.search(category or "") or is_underclass_program(title):
         return POSSIBLE, ""
-    return NO, "business role" if business else "no technical word in the title"
-
-
-def is_tech(title, category=""):
-    return grade_title(title, category)[0] > NO
+    return UNSURE, "no technical word in the title"
 
 
 def is_underclass_program(title):

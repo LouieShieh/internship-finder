@@ -272,7 +272,7 @@ def main(argv=None):
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
     jd.add_company_rules(shortlist, checks)
-    shortlist = score_roles(second_look(shortlist, checks), today, profile, postings, checks)
+    shortlist = score_roles(second_look(shortlist, checks, postings), today, profile, postings, checks)
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         readings = read_with_ai(reader, shortlist, postings, checks)
         checks.update({url: jd.with_reading(checks[url], reading, settings.grad_window, settings.year)
@@ -281,7 +281,7 @@ def main(argv=None):
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor)
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
-        if reason in (OTHER_SEASON, UNREAD_REFUSAL) or reason.startswith(BARRED):
+        if reason in (OTHER_SEASON, UNREAD_REFUSAL) or reason.startswith((BARRED, "title: ")):
             hidden[reason] = count
     hidden_roles = [role for role in roles if role.hidden]
     add_h1b(hidden_roles, h1b_index)

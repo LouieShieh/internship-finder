@@ -9,7 +9,7 @@ import math
 import re
 
 from . import jd
-from .filters import LIKELY, OTHER_ENGINEERING, STRONG
+from .filters import LIKELY, OTHER_ENGINEERING, SECURITY, SOFTWARE_JOB, STRONG, UNSURE
 from .normalize import job_words, similarity
 from .readers import CLOSED
 from .sources import NO_SPONSORSHIP
@@ -105,6 +105,16 @@ def skills_in(text, extra=()):
     return {name for name, pattern in patterns.items() if pattern.search(text)}
 
 
+def software_work(text):
+    """Whether a posting is about software or security work, for a title that doesn't say (filters.UNSURE).
+
+    One of these signs alone proves little: marketing interns are asked for Python and SQL too, and every company
+    mentions its software. Tried on the 130 postings behind the titles that were dropped on December 26, 2026.
+    """
+    coding, software = len(skills_in(text) - NOT_CODING), len(SOFTWARE_JOB.findall(text))
+    return (coding >= 3 and software >= 1) or (coding >= 2 and software >= 2) or len(SECURITY.findall(text)) >= 10
+
+
 # A posting that was read is judged by its own text alone. For one that couldn't be read, the company's other postings
 # count, but only when at least this many of them shut out F-1 students: one or two may be another team's rule.
 PATTERN = 3
@@ -141,6 +151,8 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
         add(30, "software job")
     elif coding >= 4:
         add(28, "software work, by its description")
+    elif role.grade == UNSURE:
+        add(-20, "title doesn't say what the job is")
     else:
         add(22 if role.grade == LIKELY else 8, "technical role" if role.grade == LIKELY else "loosely technical")
     if role.grade == STRONG and OTHER_ENGINEERING.search(role.title):

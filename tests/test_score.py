@@ -7,7 +7,7 @@ from internship_finder.filters import LIKELY, POSSIBLE, STRONG
 from internship_finder.pipeline import Role
 from internship_finder.questions import YES_NO, Question
 from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
-from internship_finder.score import Profile, explain, hourly_pay, rank, score, skill_names, skills_in
+from internship_finder.score import Profile, explain, hourly_pay, rank, score, skill_names, skills_in, software_work
 
 TODAY = date(2026, 12, 23)
 WINDOW = ((2028, 12), (2030, 5))
@@ -151,6 +151,14 @@ class ScoreTest(unittest.TestCase):
         vague = role("Summer Engineering Internship", grade=POSSIBLE)
         self.assertLess(points(vague), points(role(grade=LIKELY)))
         self.assertGreater(points(vague, STACK + "Java and C++ help."), points(vague, "You will use CAD and MATLAB."))
+
+    def test_postings_about_software(self):
+        for text in ("Build our full-stack payment site in React, C# and SQL.",
+                     "Write Python and C++ software. Test software.",
+                     "Security alerts, security reports, " * 5):
+            self.assertTrue(software_work(text), text)
+        for text in ("Analyze sales data with SQL and Python.", "Test our software and present your software project.", ""):
+            self.assertFalse(software_work(text), text)
 
     def test_programs_for_first_and_second_years(self):
         self.assertEqual(points(role(underclass=True)) - points(role()), 20)
