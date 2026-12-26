@@ -9,6 +9,7 @@ import re
 import zipfile
 from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 from xml.etree import ElementTree
 
 from .links import posting_keys
@@ -117,40 +118,57 @@ def read_applied(path, sheet=None, header_row=None, first_data_row=None, columns
     return applied
 
 
+class Applied(NamedTuple):
+    """One row of yours."""
+    title: str
+    tokens: set
+    posting: str | None  # from links.posting_keys()
+    employer: str | None
+
+
 class AppliedIndex:
     """Answers: how many roles have I applied to at this company, and is this role one of them?"""
 
     def __init__(self, rows, links=None):
         links = links or {}
-        self.titles = defaultdict(list)       # company key -> title token sets
+        self.rows = defaultdict(list)         # company key -> [Applied]
         self.names = {}                       # company key -> the name as you wrote it
         self.postings = set()                 # posting keys of applied links
         self.employer_names = defaultdict(set)  # job-site account -> company keys seen under it
         for company, title, url in rows:
             key = company_key(company)
-            self.titles[key].append(title_tokens(title))
-            self.names.setdefault(key, company)
             posting, employer = posting_keys(links.get(url, url))
+            self.rows[key].append(Applied(title, title_tokens(title), posting, employer))
+            self.names.setdefault(key, company)
             if posting:
                 self.postings.add(posting)
             if employer:
                 self.employer_names[employer].add(key)
 
-    def previous_titles(self, company, employers=()):
-        """Title token sets of applied rows at this company: matched by name, or by the same job-site account
-        (so "ModMed" and "Modernizing Medicine" count as one company when both link to the same Workday site)."""
+    def previous(self, company, employers=()):
+        """Your rows at this company: matched by name, or by the same job-site account (so "ModMed" and "Modernizing
+        Medicine" count as one company when both link to the same Workday site)."""
         matched = {key for key, name in self.names.items() if same_company(company, name)}
         for employer in employers:
             matched |= self.employer_names.get(employer, set())
-        return [tokens for other in matched for tokens in self.titles[other]]
+        return [row for other in matched for row in self.rows[other]]
 
     def check(self, company, title, urls, threshold=0.6):
-        """Return (applied_at_company, status) where status is "same posting", "similar title" or ""."""
+        """Return (applied_at_company, status, alike). status is "same posting", "similar title" or "".
+
+        Two openings of one team often have nearly the same title, and only their job numbers tell them apart. So a
+        role whose title is like one of yours, but whose number on the same job site is another, is a different job:
+        status is "" and alike is the title of yours. If several of your titles are alike, the closest one decides.
+        """
         keys = [posting_keys(url) for url in urls]
-        previous = self.previous_titles(company, [employer for _, employer in keys if employer])
+        employers = {employer for _, employer in keys if employer}
+        previous = self.previous(company, employers)
         if any(posting in self.postings for posting, _ in keys if posting):
-            return len(previous), "same posting"
+            return len(previous), "same posting", ""
         tokens = title_tokens(title)
-        if any(similarity(tokens, other) >= threshold for other in previous):
-            return len(previous), "similar title"
-        return len(previous), ""
+        alike = [(similarity(tokens, row.tokens), row.employer in employers, row.title) for row in previous]
+        closest = max((one for one in alike if one[0] >= threshold), default=None)
+        if not closest:
+            return len(previous), "", ""
+        _, another_number, theirs = closest
+        return (len(previous), "", theirs) if another_number else (len(previous), "similar title", "")

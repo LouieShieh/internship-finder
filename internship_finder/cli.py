@@ -24,8 +24,8 @@ from .seen import Seen
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
 COLUMNS = ["score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted", "first_listed",
-           "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "jd_check",
-           "form", "seen", "noted", "sources", "url"]
+           "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "applied_alike",
+           "jd_check", "form", "seen", "noted", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
@@ -129,6 +129,7 @@ def shortlist_row(role):
         "h1b_employer": role.h1b_employer,
         "list_sponsorship": ", ".join(sorted(role.sponsorship)),
         "applied_at_company": role.applied_at_company,
+        "applied_alike": role.alike,
         "jd_check": role.jd,
         "form": role.form,
         "seen": role.seen.isoformat() if role.seen else "",

@@ -101,27 +101,43 @@ class AppliedIndexTest(unittest.TestCase):
 
     def test_same_posting(self):
         self.assertEqual(self.index.check("ACME Corp", "Anything", ["https://boards.greenhouse.io/acme/jobs/42"]),
-                         (2, "same posting"))
+                         (2, "same posting", ""))
 
     def test_similar_title(self):
-        self.assertEqual(self.index.check("Acme", "Data Science Intern - Summer 2027", []), (2, "similar title"))
+        self.assertEqual(self.index.check("Acme", "Data Science Intern - Summer 2027", []), (2, "similar title", ""))
+
+    def test_similar_title_with_another_job_number(self):
+        def check(url, title="Data Science Intern"):
+            return self.index.check("Acme", title, [url])
+
+        self.assertEqual(check("https://boards.greenhouse.io/acme/jobs/43"), (2, "", "Data Science Intern"))
+        for url in ("https://jobs.lever.co/acme/0f4cbbcd-1111-4222-8333-444455556666", "https://acme.com/jobs/431234"):
+            self.assertEqual(check(url), (2, "similar title", ""), url)  # nothing to compare the number with
+        self.assertEqual(check("https://boards.greenhouse.io/acme/jobs/43", "Security Intern"), (2, "similar title", ""))
+
+    def test_the_closest_title_decides(self):
+        index = AppliedIndex([("Acme", "Data Science Intern - Ads", "https://boards.greenhouse.io/acme/jobs/42"),
+                              ("Acme", "Data Science Intern", "")])
+        url = "https://boards.greenhouse.io/acme/jobs/43"
+        self.assertEqual(index.check("Acme", "Data Science Intern", [url]), (2, "similar title", ""))
+        self.assertEqual(index.check("Acme", "Data Science Intern, Ads", [url]), (2, "", "Data Science Intern - Ads"))
 
     def test_other_role_at_company(self):
-        self.assertEqual(self.index.check("Acme", "Backend Engineer Intern", []), (2, ""))
+        self.assertEqual(self.index.check("Acme", "Backend Engineer Intern", []), (2, "", ""))
 
     def test_same_job_site_account_under_another_name(self):
         url = "https://modmed.wd1.myworkdayjobs.com/careers/job/FL/Data-Intern_R200"
-        self.assertEqual(self.index.check("ModMed", "Data Engineering Intern", [url]), (1, ""))
-        self.assertEqual(self.index.check("ModMed", "Data Engineering Intern", []), (0, ""))
+        self.assertEqual(self.index.check("ModMed", "Data Engineering Intern", [url]), (1, "", ""))
+        self.assertEqual(self.index.check("ModMed", "Data Engineering Intern", []), (0, "", ""))
 
     def test_a_name_inside_another_name_is_not_the_same_company(self):
         index = AppliedIndex([("Intuit", "Software Engineer Intern", ""), ("Intuitive Surgical", "Data Intern", "")])
-        self.assertEqual(index.check("Intuitive", "Software Engineer Intern", []), (1, ""))
+        self.assertEqual(index.check("Intuitive", "Software Engineer Intern", []), (1, "", ""))
 
     def test_short_names_need_an_exact_match(self):
         index = AppliedIndex([("EY", "Tech Intern", "")])
-        self.assertEqual(index.check("Eyeo", "Tech Intern", []), (0, ""))
-        self.assertEqual(index.check("EY", "Tech Intern", []), (1, "similar title"))
+        self.assertEqual(index.check("Eyeo", "Tech Intern", []), (0, "", ""))
+        self.assertEqual(index.check("EY", "Tech Intern", []), (1, "similar title", ""))
 
 
 if __name__ == "__main__":

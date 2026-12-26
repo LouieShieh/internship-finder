@@ -79,11 +79,12 @@ International students applying for internships run into the same problems again
 4. **Removes roles you applied to**, using your own spreadsheet (CSV or Excel, read-only). A role counts
    as applied if:
    - it links to the same posting as one of your rows, or
-   - its title is similar to one of yours at the same company.
+   - its title is similar to one of yours at the same company, unless both links are on the same job site and give
+     different job numbers. Then it is another opening, so it stays and the page names the one it is like.
 
    **去掉已投的岗位**：读你自己的投递表（CSV 或 Excel，只读）。满足以下任一条件，就算已经投过：
    - 链接和你表里某一行指向同一个岗位；
-   - 同一家公司下，职位名和你投过的某个岗位相似。
+   - 同一家公司下，职位名和你投过的某个岗位相似。如果两个链接在同一个招聘网站上、职位编号不同，那就是另一个岗位，会留下，网页上会写明它和你投过的哪个相似。
 
    Your other applications at a company are only counted and shown. They neither hide a role nor lower its score.
    Employers that take a few applications per season start counting anew at some point, and no list says when, so that
@@ -208,6 +209,7 @@ still open in a tab loads the new chart when you come back to it. On Linux, a cr
 | `h1b_employer` | The legal name that matched, so you can check it ("+N more" when several entities were summed)<br>匹配到的法定公司名，方便核对（多个实体加总时显示 "+N more"） |
 | `list_sponsorship` | `offers` if a list marks the role as offering sponsorship<br>列表标了"提供担保"的显示 `offers` |
 | `applied_at_company` | How many of your applications are at this company<br>你在这家公司已经投了几个 |
+| `applied_alike` | The title of a role you applied to there that sounds the same but has another job number<br>你在这家投过的、名字相似但职位编号不同的那个岗位 |
 | `jd_check` | Result of the job description check, including the rules found on the application form<br>JD 检查结果，包括在申请表里查到的限制 |
 | `form` | What the [application form](#application-form--申请表) asks for: sponsorship, answers to write, GPA and so on. Empty if the job site doesn't show its form to programs<br>[申请表](#application-form--申请表)里要填什么：问不问担保、要写几篇回答、要不要 GPA 等。招聘网站不公开申请表的，这一列是空的 |
 | `seen` | The first day the role was on one of your earlier shortlists in the output folder. Empty means new<br>这个岗位第一次出现在你以前清单里的日期（看输出文件夹里的旧文件）。空着就是新的 |

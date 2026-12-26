@@ -136,6 +136,8 @@ def _why(role, words):
 def _sheet(number, last, role, posting, check, brief, today, words, cells, warnings):
     """Everything about one role."""
     link, sections = _link(role), []
+    if role.alike:
+        warnings = warnings + [(words("alike"), role.alike)]
     if warnings:
         sections.append(f'<section class="care"><h3>{words("care")}</h3><ul>' + "".join(
             f"<li>{_tag('b', what)}{_tag('q', quote) if quote else ''}</li>" for what, quote in warnings)
@@ -210,7 +212,8 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
             + f'><div class="rank">{number}{_move(number, role, memory, words)}</div><div>'
             f'<h2 class="title"><button class="open">{escape(role.title)}</button></h2>'
             + '<p class="firm">' + "".join(_tag("span", part) for part in firm if part)
-            + (_tag("span", words("sent", n=sent), class_="sent") if (sent := role.applied_at_company) else "") + "</p>"
+            + (_tag("span", words("sent_alike" if role.alike else "sent", n=sent), class_="sent")
+               if (sent := role.applied_at_company) else "") + "</p>"
             + (_tag("p", brief.pitch, class_="pitch") if brief and brief.pitch else "")
             + (_tag("p", words("guess"), class_="pitch soft") if posting and not readable else "")
             + (_tag("p", " · ".join(what for what, _ in warnings[:2]), class_="warn") if warnings else "")

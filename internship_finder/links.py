@@ -27,11 +27,15 @@ ATS_LINKS = [
     ("smartrecruiters", re.compile(r"jobs\.smartrecruiters\.com/([^/?#]+)/(\d+)", re.I)),
     ("successfactors", re.compile(r"(?=.*[?&]company=([^&#]+))(?=.*[?&]career_job_req_id=(\d+))", re.I)),
     ("amazon", re.compile(r"(amazon)\.jobs/(?:[a-z]{2}/)?jobs/(\d+)", re.I)),
+    ("ibm", re.compile(r"careers\.(ibm)\.com/(?:[a-z]{2}_[a-z]{2}/)?careers/JobDetail/?\?(?:[^#]*&)?jobId=(\d+)", re.I)),
+    ("tesla", re.compile(r"[/.](tesla)\.com/(?:[a-z]{2}_[a-z]{2}/)?careers/search/job/(?:[^/?#]*-)?(\d+)", re.I)),
     # One job, several addresses: joinbytedance.com/search/..., jobs.bytedance.com/en/position/.../detail
     ("bytedance", re.compile(r"[/.](?:join|lifeat)?(bytedance|tiktok)\.com/(?:[a-z-]+/)*(?:search|position)/(\d{12,})",
                              re.I)),
 ]
-GLOBAL_JOB_IDS = {"greenhouse", "ashby", "lever", "bytedance"}  # these sites' job IDs are unique across all companies
+# These sites' job IDs are unique across all companies. The account can differ: one Workable job opens under the company's
+# old name and its new one.
+GLOBAL_JOB_IDS = {"greenhouse", "ashby", "lever", "workable", "bytedance"}
 
 
 def posting_keys(url):

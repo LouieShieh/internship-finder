@@ -144,6 +144,14 @@ class PostingKeysTest(unittest.TestCase):
         self.assertEqual(posting_keys(f"https://jobs.lever.co/zoox/{uuid}")[0], f"lever:{uuid}")
         self.assertEqual(posting_keys("https://careers-acme.icims.com/jobs/12345/intern/job")[0],
                          "icims:careers-acme:12345")
+        for url in ("https://careers.ibm.com/careers/JobDetail?jobId=128824",
+                    "https://careers.ibm.com/en_US/careers/JobDetail?jobId=128824&source=SN_LinkedIn"):
+            self.assertEqual(posting_keys(url), ("ibm:ibm:128824", "ibm:ibm"))
+        for url in ("https://www.tesla.com/careers/search/job/291830",
+                    "https://www.tesla.com/careers/search/job/internship-software-engineer-robotaxi-summer-2027-291830"):
+            self.assertEqual(posting_keys(url), ("tesla:tesla:291830", "tesla:tesla"))
+        self.assertEqual({posting_keys(f"https://apply.workable.com/{name}/j/EB77DE8198/")[0]
+                          for name in ("infleqtion", "coldquanta")}, {"workable:eb77de8198"})
         self.assertEqual(posting_keys("https://www.amazon.jobs/en/jobs/10553907/data-engineer-intern"),
                          ("amazon:amazon:10553907", "amazon:amazon"))
 

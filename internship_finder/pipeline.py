@@ -32,6 +32,7 @@ class Role:
     other_season: str = ""     # what the lists say instead of this summer, e.g. "Winter 2027"
     refusals: tuple = (0, 0)   # (postings of this company that a list marks as closed to F-1, all its postings)
     applied_at_company: int = 0
+    alike: str = ""            # the title of a role you applied to there that sounds the same but has another job number
     hidden: str = ""           # why it was left off the shortlist
     underclass: bool = False
     h1b: int | None = None
@@ -181,14 +182,14 @@ def drop_barred(roles, checks, sponsorship=False):
 
 
 def compare_with_applied(roles, index):
-    """Split roles into (shortlist, hidden reasons). Sets applied_at_company and hidden on each role.
+    """Split roles into (shortlist, hidden reasons). Sets applied_at_company, alike and hidden on each role.
 
     Only a role you applied to already is hidden. How many others you sent to its company doesn't matter: employers
     that take a few per season start counting anew at some point, and no list says when.
     """
     shortlist, reasons = [], Counter()
     for role in roles:
-        role.applied_at_company, status = index.check(role.company, role.title, role.urls)
+        role.applied_at_company, status, role.alike = index.check(role.company, role.title, role.urls)
         if not status:
             shortlist.append(role)
             continue

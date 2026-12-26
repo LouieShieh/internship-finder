@@ -134,6 +134,9 @@ class PageTest(unittest.TestCase):
     def test_how_many_applications_you_sent_to_the_company(self):
         self.assertIn('<span class="sent">4 sent there</span></p>', self.page(self.role(applied_at_company=4)))
         self.assertNotIn('class="sent"', self.page(self.role()))
+        alike = self.page(self.role(applied_at_company=2, alike="Platform Intern"))
+        self.assertIn('<span class="sent">2 sent there, one of them like this</span></p>', alike)
+        self.assertIn("with another job number</b><q>Platform Intern</q>", alike)
 
 
 
