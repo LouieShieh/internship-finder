@@ -9,10 +9,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from internship_finder import brief, claude, cli, jd
+from internship_finder import brief, claude, cli, daily, jd
 from internship_finder.ai import Reading
 from internship_finder.questions import Question
-from internship_finder.readers import BLOCKED, OK, Posting
+from internship_finder.readers import BLOCKED, OK, SKIPPED, Posting
 from internship_finder.senders import API
 from internship_finder.sources import Listing
 
@@ -103,6 +103,11 @@ class RunTest(unittest.TestCase):
         chart, left_out = self.page.split('<details class="out">')
         self.assertNotIn("Acme", chart)
         self.assertIn("Acme", left_out)
+
+    def test_postings_left_for_the_next_run_are_counted_for_the_daily_one(self):
+        with mock.patch.dict(self.POSTINGS, {BOARD + "2": Posting(SKIPPED)}):
+            _, printed = self.run_cli()
+        self.assertAlmostEqual(daily.unread(printed), 1 / 3)
 
     def test_titles_are_never_formulas(self):
         for text in ('=HYPERLINK("https://evil.com")', "@SUM(A1)", " =1+1", "-cmd", "+1+cmd|' /C calc'!A0"):

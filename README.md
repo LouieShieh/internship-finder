@@ -191,10 +191,11 @@ On a Mac, one command in the folder with your `config.toml` runs the program eve
 python3 -m internship_finder.daily on 08:00     # "off" stops it, "status" says when it last ran / off 是关掉，status 看上次什么时候跑的
 ```
 
-If the Mac is asleep at that time, the run starts when it wakes up; if it is switched off, when you log in. A page that is
-still open in a tab loads the new chart when you come back to it. On Linux, a cron job does the same.
+If the Mac is asleep at that time, the run starts when you open it; if it is switched off, when you log in. If more than
+5% of the postings are left unread, because a site was slow or you closed the Mac again, up to two more rounds read them.
+A page that is still open in a tab loads the new chart when you come back to it. On Linux, a cron job does the same.
 
-到点时电脑在睡眠，就等它醒来再跑；关着机，就等你登录后再跑。网页一直开着也没关系，切回那个标签页就会换成新的榜单。Linux 上用 cron 就行。
+到点时电脑在睡眠，就等你打开它再跑；关着机，就等你登录后再跑。如果有超过 5% 的正文没读到（网站太慢，或者你又合上了电脑），会再补读，最多两轮。网页一直开着也没关系，切回那个标签页就会换成新的榜单。Linux 上用 cron 就行。
 
 ## Output columns / 输出列
 

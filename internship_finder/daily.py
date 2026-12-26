@@ -5,13 +5,15 @@
     python -m internship_finder.daily off
 
 launchd, the part of macOS that starts programs, does the waiting. If the Mac is asleep at that time, the run starts when
-it wakes up; if it is switched off, when you next log in.
+you open it; if it is switched off, when you next log in. If too many postings stay unread, because a site was slow or the
+Mac was closed again, another round reads them.
 """
 
 import argparse
 import json
 import os
 import plistlib
+import re
 import shutil
 import socket
 import subprocess
@@ -25,6 +27,8 @@ AGENT = Path.home() / "Library/LaunchAgents" / f"{NAME}.plist"
 PACKAGE_PARENT = Path(__file__).resolve().parent.parent
 TRIES, WAIT = 3, 300        # runs, and the seconds between them
 NETWORK_MINUTES = 15        # after waking up, a laptop needs a moment to get online
+ROUNDS, TOO_MANY = 3, 0.05  # read again if more than this share of the postings was left, but no more often than this
+LEFT = re.compile(r"^job descriptions: \d+ of (\d+) read\b.*, (\d+) left for the next run", re.M)  # printed by cli.py
 
 
 def agent(folder, at, path):
@@ -69,28 +73,74 @@ def online(host="raw.githubusercontent.com"):
         return False
 
 
-def run(folder, at, start=subprocess.run, now=datetime.now, sleep=time.sleep, is_online=online):
+def awake():
+    """Whether the Mac is really awake. With its lid closed it wakes up for a few seconds every now and then to fetch mail.
+    launchd starts programs then too, but a run would be cut off by the next sleep. The screen stays off in such a
+    moment, and macOS leaves "Graphics" out of what the system can do.
+    """
+    try:
+        state = subprocess.run(["pmset", "-g", "systemstate"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True  # not a Mac
+    abilities = re.search(r"Capabilities are: (.*)", state)
+    return not abilities or "Graphics" in abilities[1]
+
+
+def unread(text):
+    """The share of the postings that a run left for the next one, going by what it printed."""
+    found = LEFT.search(text)
+    return int(found[2]) / int(found[1]) if found else 0
+
+
+def run(folder, at, start=subprocess.run, now=datetime.now, sleep=time.sleep, is_online=online, is_awake=awake):
     """Today's run, if it is due. Returns True if the list was made. What the program prints goes to daily.log."""
-    stamp = folder / ".cache/daily.json"
+    stamp, log = folder / ".cache/daily.json", folder / ".cache/daily.log"
     if not is_due(now(), at, last_run(stamp)):
         return False
-    for _ in range(NETWORK_MINUTES * 4):
-        if is_online():
-            break
-        sleep(15)
     stamp.parent.mkdir(exist_ok=True)
+    log.write_text("", encoding="utf-8")
     # Keeps the Mac from falling asleep in the middle, for as long as the run takes.
     command = [*(["caffeinate", "-i"] if shutil.which("caffeinate") else []), sys.executable, "-m", "internship_finder"]
-    with (stamp.parent / "daily.log").open("w", encoding="utf-8") as log:
-        for attempt in range(TRIES):
-            if attempt:
-                sleep(WAIT)
-            print(f"--- {now():%Y-%m-%d %H:%M}", file=log, flush=True)
-            done = start(command, cwd=folder, stdout=log, stderr=subprocess.STDOUT)
-            if done.returncode == 0:
-                stamp.write_text(json.dumps({"finished": now().isoformat(timespec="seconds")}), encoding="utf-8")
-                return True
-    return False
+
+    def note(text):
+        with log.open("a", encoding="utf-8") as handle:
+            print(f"--- {now():%Y-%m-%d %H:%M} {text}", file=handle)
+
+    def attempt():
+        """One run of the program: what it printed, or None if it failed."""
+        if not is_awake():
+            note("waiting until the Mac is opened")
+            while not is_awake():
+                sleep(15)
+        for _ in range(NETWORK_MINUTES * 4):
+            if is_online():
+                break
+            sleep(15)
+        note("start")
+        before = log.stat().st_size
+        with log.open("a", encoding="utf-8") as handle:
+            done = start(command, cwd=folder, stdout=handle, stderr=subprocess.STDOUT)
+        return None if done.returncode else log.read_bytes()[before:].decode("utf-8", "replace")
+
+    failed, left = 0, None
+    for turn in range(TRIES + ROUNDS - 1):
+        if turn:
+            sleep(WAIT)
+        printed = attempt()
+        if printed is None:
+            failed += 1
+            if failed == TRIES:
+                break
+            continue
+        stamp.write_text(json.dumps({"finished": now().isoformat(timespec="seconds")}), encoding="utf-8")
+        rest = unread(printed)
+        # Postings are kept for a few days, so another round only asks for the missing ones. It has to get somewhere:
+        # some sites never answer.
+        if rest <= TOO_MANY or (left is not None and rest > left * 0.8) or turn - failed == ROUNDS - 1:
+            return True
+        left = rest
+        note(f"{rest:.0%} of the postings are unread; another round follows")
+    return left is not None
 
 
 def launchctl(*arguments):
