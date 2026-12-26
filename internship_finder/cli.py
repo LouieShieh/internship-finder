@@ -279,7 +279,7 @@ def main(argv=None):
                        for url, reading in readings.items()})
         jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
-    shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor)
+    shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor, today)
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
         if reason in (OTHER_SEASON, UNREAD_REFUSAL) or reason.startswith((BARRED, "title: ")):
             hidden[reason] = count

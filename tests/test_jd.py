@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 
 from internship_finder import jd
 from internship_finder.ai import Reading
@@ -289,6 +290,21 @@ class DeadlineTest(unittest.TestCase):
                      "Anticipated end date: August 6, 2027.", "Meet project deadlines. Orientation is on June 1, 2027.",
                      "Application deadline: February 31, 2027."):
             self.assertIsNone(self.closes(text), text)
+
+    def test_the_date_from_the_job_site_counts_first(self):
+        dates = "Anticipated End Date: First published: 2026-12-17."
+        self.assertIsNone(self.closes(dates))
+        self.assertEqual(self.closes(dates + " Application deadline: 2027-01-11."), "2027-01-11")
+
+    def test_a_first_deadline_is_not_the_last_day(self):
+        self.assertIsNone(self.closes("Priority deadline: December 15, 2026."))
+        self.assertEqual(self.closes("Priority application deadline: December 15. Final deadline: January 9, 2027."),
+                         "2027-01-09")
+
+    def test_too_late(self):
+        check = scan(BODY + "Application deadline: 2026-12-20.", year=2027)
+        self.assertIsNone(check.barred(today=date(2026, 12, 20)))
+        self.assertEqual(check.barred(today=date(2026, 12, 21)), (jd.TOO_LATE, "2026-12-20"))
 
     def test_the_day_the_employer_published_it(self):
         self.assertEqual(scan(BODY + "First published: 2026-12-16.").published.isoformat(), "2026-12-16")

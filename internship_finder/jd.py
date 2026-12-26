@@ -25,7 +25,7 @@ COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
 NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "graduation date", "unpaid",
                                                "no longer open")
-GONE = "posting is gone"
+GONE, TOO_LATE = "posting is gone", "application deadline is over"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
 CLOSED_TO_YOU = HARD | {RESIDENT, NOT_YOUR_YEAR, GRADUATION, SEASON, LONG, NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
@@ -257,9 +257,20 @@ DEADLINE = re.compile(
     r"(?:,? (?P<year>20\d\d))?)", re.I)
 
 
+SITE_DEADLINE = re.compile(r"Application deadline: 20\d\d-\d\d-\d\d\.")  # what readers.py writes
+# "Priority deadline: December 15": they read those first, and go on taking others.
+NOT_THE_LAST_DAY = re.compile(r"\b(priority|early|first|preferred)\W+(\w+\W+)?$", re.I)
+
+
 def find_deadline(text, year):
-    """The day applications close, or None. A date without a year belongs to the season that ends in `year`."""
+    """The day applications close, or None. A date without a year belongs to the season that ends in `year`. The date from
+    the job site counts for more than one in the text, which can be about something else."""
+    stated = list(SITE_DEADLINE.finditer(text))
+    if stated:
+        text = stated[-1].group(0)
     for match in DEADLINE.finditer(text):
+        if NOT_THE_LAST_DAY.search(text[max(0, match.start() - 30):match.start()]):
+            continue
         part = match.groupdict()
         try:
             if part["iso"]:
@@ -324,11 +335,13 @@ class JDCheck:
     def labels(self):
         return {label for label, _ in self.flags}
 
-    def barred(self, sponsorship=False):
+    def barred(self, sponsorship=False, today=None):
         """(rule, the posting's words) if there is no point in applying, else None. sponsorship: a plain "we don't
         sponsor" counts too. A rule that the AI reading didn't find doesn't count: that role only loses points."""
         if self.status == CLOSED:
             return GONE, ""
+        if self.closes and today and self.closes < today:
+            return TOO_LATE, self.closes.isoformat()
         rules = CLOSED_TO_YOU | ({NO_SPONSOR} if sponsorship and not self.takes_opt else set())
         for label, words in self.flags:
             if label in self.disputed or label == GRADUATION and self.grad_fit or NOT_CERTAIN.search(words):
@@ -403,8 +416,8 @@ def scan(text, window=None, year=None):
     result = JDCheck()
     published = PUBLISHED.search(text)
     result.published = date.fromisoformat(published.group(1)) if published else None
+    text = PUBLISHED.sub(". ", text)
     result.closes = find_deadline(text, year) if year else None
-    text = PUBLISHED.sub(" ", text)
     for label, pattern, ignore in CHECKS:
         words = _first_match(pattern, ignore, text)
         if words and not result.labels & IMPLIED_BY.get(label, set()):

@@ -75,7 +75,7 @@ LABELS = {
     jd.LOCAL: "要本来就住在附近", jd.CAR: "要有车或驾照", jd.RESIDENT: "要长期住在美国",
     jd.COUNTS_OPT: "把 CPT/OPT 也算作要 sponsor", jd.ASKS_STATUS: "会问你是不是公民或绿卡", jd.NOT_YOUR_YEAR: "不收你这个年级",
     jd.GRADUATION: "毕业时间对不上", jd.NO_PAY: "没有工资", jd.NOT_OPEN: "已经停止招人",
-    jd.GONE: "已经下架",
+    jd.GONE: "已经下架", jd.TOO_LATE: "已经过了截止日",
 }
 ENGLISH_LABELS = {jd.VISA: "Turns away visa holders", jd.CITIZEN: "Needs citizenship or a clearance",
                   jd.US_PERSON: "U.S. persons only (export control)"}

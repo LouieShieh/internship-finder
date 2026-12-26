@@ -102,11 +102,12 @@ International students applying for internships run into the same problems again
 
    **读 JD 正文**：从最有希望的岗位开始读，标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。读过的正文保存三天，同一天再跑一次，只会去取新的和上次没读到的。
 7. **Takes out the roles you can't have**, going by each role's own posting: no visa holders, citizens or graduate
-   students only, seniors only, a graduation date that leaves yours out, not in summer, or no longer open. The page lists
+   students only, seniors only, a graduation date that leaves yours out, not in summer, no longer open, or past the
+   deadline. The page lists
    them at the end with the sentence that says so. `[filters] hide_no_sponsorship = true` also takes out postings that only
    say "we don't sponsor visas".
 
-   **拿掉投不了的岗位**，只看每个岗位自己的正文：不收签证持有者、只要公民或研究生、只要大四、毕业时间对不上、不在暑期，或者已经关闭。网页最下面会列出它们，并附上原文里的那句话。设 `[filters] hide_no_sponsorship = true`，只写了"不担保签证"的也会拿掉。
+   **拿掉投不了的岗位**，只看每个岗位自己的正文：不收签证持有者、只要公民或研究生、只要大四、毕业时间对不上、不在暑期、已经关闭，或者过了截止日。网页最下面会列出它们，并附上原文里的那句话。设 `[filters] hide_no_sponsorship = true`，只写了"不担保签证"的也会拿掉。
 8. **Ranks** the rest with a score that explains itself (see [Ranking](#ranking--排序)).
 
    **排序**：给剩下的岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。

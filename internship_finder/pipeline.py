@@ -174,11 +174,11 @@ def second_look(roles, checks, postings=None):
     return kept
 
 
-def drop_barred(roles, checks, sponsorship=False):
+def drop_barred(roles, checks, sponsorship=False, today=None):
     """Split off the roles you can't take, going by their own postings: (roles left, [(role, (rule, its words))])."""
     kept, barred = [], []
     for role in roles:
-        rule = checks[role.url].barred(sponsorship) if role.url in checks else None
+        rule = checks[role.url].barred(sponsorship, today) if role.url in checks else None
         if rule:
             role.hidden = BARRED + rule[0]
             barred.append((role, rule))
