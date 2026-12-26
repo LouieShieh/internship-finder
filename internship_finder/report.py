@@ -97,7 +97,8 @@ def _warnings(role, check, words):
     found = [(words.label(label), (words("found_by_ai") + ": " if label in check.by_ai else "") + words.quote(text)
               + (f" ({words('disputed')})" if label in check.disputed else "")) for label, text in check.flags]
     if check.grad_mismatch and jd.GRADUATION not in check.labels:
-        found.append((words("no_grad"), ", ".join(map(str, check.grad_years))))
+        found.append((words("no_grad"), check.grad_words
+                      + (f" ({words('disputed')})" if jd.GRADUATION in check.disputed else "")))
     if check.elsewhere:
         rule, count, read = check.elsewhere
         found.append((words("elsewhere", count=count, read=read, rule=words.label(rule)), ""))

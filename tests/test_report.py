@@ -101,7 +101,7 @@ class PageTest(unittest.TestCase):
         text = f"We are unable to sponsor visas. {DUTIES} You will graduate by May 2027."
         page = self.page(self.role(seen=date(2026, 12, 10)), text=text)
         self.assertIn("<b>No sponsorship</b><q>unable to sponsor</q>", page)
-        self.assertIn("<b>The graduation date doesn’t fit</b><q>2027</q>", page)
+        self.assertIn("<b>The graduation date doesn’t fit</b><q>You will graduate by May 2027</q>", page)
         self.assertNotIn(" data-clear", page)
         self.assertNotIn(" data-fresh", page)
         self.assertIn("gone", self.page(self.role(), status=CLOSED))

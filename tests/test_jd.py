@@ -236,7 +236,8 @@ class ScanTest(unittest.TestCase):
     def test_graduate_students_only(self):
         self.assertEqual(labels("Currently pursuing a Master's or PhD in Computer Science."), [jd.GRADUATE])
         for text in ("Pursuing a Bachelor's or Master's degree.", "Nice to have: pursuing a PhD in physics.",
-                     "For candidates who are pursuing a graduate degree, the hourly rate is $35."):
+                     "For candidates who are pursuing a graduate degree, the hourly rate is $35.",
+                     "Completed at least one year of college, or enrolled in a Master's Degree Program."):
             self.assertEqual(labels(text), [], text)
 
     def test_season(self):
@@ -338,9 +339,13 @@ class GraduationTest(unittest.TestCase):
                      "You need a graduation date after December 1st, 2027."):
             self.assertFalse(self.check(text).grad_mismatch, text)
 
+    def test_a_school_year_is_not_a_graduation_date(self):
+        text = "Pursuing a Bachelor's degree in Computer Science, completed sophomore year by Summer 2027."
+        self.assertEqual(self.check(text).grad_years, [])
+
     def test_the_earliest_date(self):
         for text in ("An expected graduation date December 2027 minimum.", "Graduating December 2027 onwards.",
-                     "Graduation date: June 2028 at the earliest."):
+                     "Graduation date: June 2028 at the earliest.", "Graduating no sooner than December 2027."):
             self.assertFalse(self.check(text).grad_mismatch, text)
 
     def test_graduates_who_may_apply_as_well(self):
@@ -382,9 +387,20 @@ class BarredTest(unittest.TestCase):
                      "3rd & 4th year bachelor's students preferred.", "We may need to obtain an export license.",
                      "Desired Qualifications: Pursuing a master's degree in computer science.",
                      "We may not be able to employ candidates in certain visa categories.",
-                     "You must be a rising junior.", "Seniors preferred."):
+                     "You must be a rising junior.", "Seniors preferred.",
+                     "Rising senior or current graduate student is preferred. Open to all undergraduates.",
+                     "Expected graduation in spring 2028 preferred.",
+                     "Graduating by May 2028, but will consider candidates with later dates."):
             self.assertIsNone(self.barred(text), text)
         self.assertIsNone(JDCheck(UNREADABLE).barred(True))
+
+    def test_the_sentence_with_the_graduation_date(self):
+        for text, words in (
+                ("Python is a must. You are graduating between December 2027 and June 2028. Preferred Skills: SQL.",
+                 "You are graduating between December 2027 and June 2028"),
+                ("x" * 100 + " and " + "y" * 60 + " graduating in May 2028",
+                 "…and " + "y" * 60 + " graduating in May 2028")):
+            self.assertEqual(scan(text, WINDOW, 2027).barred(), (jd.GRADUATION, words))
 
     def test_a_plain_no_sponsorship(self):
         text = "We do not sponsor visas for interns."

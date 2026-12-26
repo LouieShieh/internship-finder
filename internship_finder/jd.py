@@ -145,7 +145,7 @@ CHECKS = [
         r"\b(two|three|2|3)\+?( \(\d\))? (full )?(academic )?years?( or more)? (completed in pursuit|of "
         r"((completed|relevant|qualified|undergraduate|college|university)([- ]level)? ){1,3}"
         r"(coursework|education|study|studies))"
-        r")(?:[^.;:,]{0,25}\b(?:preferred|a plus)\b)?", re.I),
+        r")(?:[^.;:,]{0,45}\b(?:preferred|a plus)\b(?! qualif))?", re.I),
      # "Freshmen, sophomores, juniors or seniors" is open to everyone.
      re.compile(r"(freshm[ae]n|first[- ]year|sophomores?)\s*(,|or|and|/|through|to|-)[^.;]{0,40}", re.I)),
     # "6-month internship", "Duration: at least six months"; not "3-6 months", which a summer can satisfy
@@ -180,7 +180,9 @@ CHECKS = [
                 r"employees (who )?work(ing)?\b[^.;]{0,40}hours", re.I)),
 ]
 
-UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college student|sophomore|\bjuniors?\b", re.I)
+UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college student|sophomore|\bjuniors?\b|"
+                       r"\byears? of college\b|\b(4|four)[- ]year (accredited )?(college|university|degree|institution)",
+                       re.I)
 GRAD_ONLY = re.compile(
     r"(enrolled (in|as)|enrollment in|matriculated in|studying for|pursuing|working towards?|candidate for|completing|"
     r"(process of|scheduled to) obtain\w*|\battained|recently finished)[^.;]{0,50}?"
@@ -219,6 +221,10 @@ GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|betwee
                   r"an?\b[^.;]{0,40}\bdegree)\b(?= between))"
                   r"[^.;]{0,120}", re.I)
 GRAD_YEAR = re.compile(r"\b(20[2-3]\d)\b")
+CLASS_BY = re.compile(r"\b(freshman|sophomore|junior) year\b", re.I)  # "completed sophomore year by summer 2027"
+# "Graduating in May 2028 preferred", "but will consider candidates with later dates"
+GRAD_WISH = re.compile(r"\bprefer(red|ence)\b(?! (qualifications?|skills?|experience|majors?|requirements?)\b)|"
+                       r"\bwill consider\b", re.I)
 # "Enrolled in an undergraduate degree (or graduated between December 2026 and June 2027)": a second way in, not a date
 # for those who are still enrolled.
 OR_GRADUATED = re.compile(r"\bor (?:(?:has|have|recently|just|already) ){0,2}graduated\b[^.;)]{0,120}", re.I)
@@ -226,7 +232,7 @@ MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, 
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
 MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?\s*(20[2-3]\d)\b", re.I)
 OR_LATER = re.compile(r"(20[2-3]\d)\W{0,2}\s*(?:(?:or|and)\s*(?:later|after|beyond)|minimum|at the earliest|onwards?)\b|"
-                      r"(?:no earlier than|not before|\bafter)[^.;\d]{0,20}(?:\d\d?(?:st|nd|rd|th)?,? )?"
+                      r"(?:no (?:earlier|sooner) than|not before|\bafter)[^.;\d]{0,20}(?:\d\d?(?:st|nd|rd|th)?,? )?"
                       r"(20[2-3]\d)", re.I)
 SEASON_YEAR = re.compile(r"\b(spring|summer|fall|autumn|winter)(?: semester| term| intern\w*| of|,)?\s*(20[2-3]\d)|"
                          r"\b(20[2-3]\d)\s*(spring|summer|fall|autumn|winter)", re.I)
@@ -315,6 +321,7 @@ class JDCheck:
     status: str = OK                                # what readers.read_posting reported
     flags: list = field(default_factory=list)       # [(label, matched words)]
     grad_years: list = field(default_factory=list)  # years mentioned near "graduat..." / "class of"
+    grad_words: str = ""                            # the sentence that names them
     grad_mismatch: bool = False                     # those years don't include your graduation date
     grad_fit: bool = False                          # they do
     seasons: list = field(default_factory=list)     # ["summer 2027"]
@@ -348,8 +355,8 @@ class JDCheck:
                 continue
             if label in rules or label == CLASS_YEAR and seniors_only(words):
                 return label, words
-        if self.grad_mismatch and GRADUATION not in self.disputed:
-            return GRADUATION, ", ".join(map(str, self.grad_years))
+        if self.grad_mismatch and GRADUATION not in self.disputed and not GRAD_WISH.search(self.grad_words):
+            return GRADUATION, self.grad_words
         return None
 
     def summary(self):
@@ -397,6 +404,17 @@ def graduation_mismatch(segments, years, window):
     return False
 
 
+def _sentence(text, match, before=90):
+    """The words found and what leads up to them, from the start of the sentence if that isn't far."""
+    start = max(0, match.start() - before)
+    lead = text[start:match.start()]
+    if ends := list(re.finditer(r"[.;:!?•]\s+", lead)):
+        lead = lead[ends[-1].end():]
+    elif start:
+        lead = "…" + lead.partition(" ")[2]
+    return re.sub(r"\s+", " ", lead + match.group(0)).strip(" ,-–")
+
+
 def _first_match(pattern, ignore, text):
     for match in pattern.finditer(text):
         # Skip the match only if an ignore phrase overlaps it, so a real rule next to a form question counts.
@@ -432,8 +450,12 @@ def scan(text, window=None, year=None):
     if words:
         result.flags.append((GRADUATE_FIRST, words))
 
-    segments = " ".join(m.group(0) for m in GRAD.finditer(OR_GRADUATED.sub(" ", text)))
+    enrolled = OR_GRADUATED.sub(" ", text)
+    dates = [m for m in GRAD.finditer(enrolled)
+             if GRAD_YEAR.search(m.group(0)) and not CLASS_BY.search(m.group(0).partition(" by ")[0])]
+    segments = " ".join(m.group(0) for m in dates)
     result.grad_years = sorted({int(y) for y in GRAD_YEAR.findall(segments)})
+    result.grad_words = _sentence(enrolled, dates[0]) if dates else ""
     result.grad_mismatch = graduation_mismatch(segments, result.grad_years, window)
     result.grad_fit = bool(window and result.grad_years and not result.grad_mismatch)
 
