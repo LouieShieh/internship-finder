@@ -409,7 +409,7 @@ the keyword check found it and the AI reading didn't.
 | Skills: 16 × (yours + 1.5) / (asked + 3), plus 1 for each of yours up to 6<br>技能：16 ×（你会的 + 1.5）/（要求的 + 3），你会的每种再 +1（最多 +6） | +1 to +21 |
 | No skills known, e.g. an unread posting<br>不知道要求什么技能，比如正文没读到 | +11 |
 | [AI reading](#ai-reading-optional--ai-读-jd可选): 4 × (fit − 5), so a posting it hasn't read counts as average<br>AI 读 JD：4 ×（契合度 − 5），没读过的按平均算 | −20 to +20 |
-| Your graduation date fits / doesn't fit<br>毕业时间符合 / 不符合 | +10 / −25 |
+| Your graduation date fits / doesn't fit (0 if Claude read the posting and found no such rule)<br>毕业时间符合 / 不符合（Claude 读过原文、说没有这条要求的不扣） | +10 / −25 |
 | Seniors only / another class year, or only preferred<br>只要大四 / 要求其他年级，或者只是优先 | −15 / −3 |
 | Closed to your class year, found by the AI reading<br>AI 读出来不收你这个年级 | −15 |
 | Graduate students preferred<br>优先研究生 | −10 |

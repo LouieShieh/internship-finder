@@ -205,7 +205,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
             add(4, "takes CPT/OPT")
         if check.form and not check.form.asks_sponsorship and not check.labels & {*jd.HARD, jd.ASKS_STATUS}:
             add(4, "form doesn't ask about sponsorship")
-        if check.grad_mismatch:
+        if check.grad_mismatch and jd.GRADUATION not in check.disputed:
             add(-25, "graduation year doesn't fit")
         elif check.grad_fit:
             add(10, "graduation year fits")

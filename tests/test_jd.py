@@ -322,6 +322,18 @@ class GraduationTest(unittest.TestCase):
                      "You need a graduation date after December 1st, 2027."):
             self.assertFalse(self.check(text).grad_mismatch, text)
 
+    def test_the_earliest_date(self):
+        for text in ("An expected graduation date December 2027 minimum.", "Graduating December 2027 onwards.",
+                     "Graduation date: June 2028 at the earliest."):
+            self.assertFalse(self.check(text).grad_mismatch, text)
+
+    def test_graduates_who_may_apply_as_well(self):
+        for words in ("graduated with an undergraduate degree", "has graduated", "have recently graduated"):
+            text = f"Enrolled in an undergraduate degree (or {words} between December 2026 and June 2027)."
+            self.assertEqual(self.check(text).grad_years, [], text)
+        both = "Graduating by June 2028 (or graduated after December 2026)."
+        self.assertTrue(self.check(both).grad_mismatch)
+
     def test_undergraduate_is_not_a_graduation_date(self):
         for text in ("We are seeking an undergraduate intern to join us in summer 2027.",
                      "Enrolled in an undergraduate or graduate program for a 12-week internship during 2027."):

@@ -140,6 +140,13 @@ class ScoreTest(unittest.TestCase):
         self.assertGreater(fits, points(role(), STACK))
         self.assertGreater(points(role(), STACK), points(role(), STACK + "Class of 2027 only."))
 
+    def test_a_graduation_date_that_the_ai_reading_did_not_find(self):
+        posting = Posting(OK, STACK + "Graduating by June 2028.")
+        check = jd.check(posting, WINDOW, 2027)
+        disputed = jd.with_reading(check, Reading(5), WINDOW, 2027)
+        before, after = (score(role(), TODAY, PROFILE, posting, one)[0] for one in (check, disputed))
+        self.assertEqual(after - before, 25)
+
     def test_a_vague_title_is_judged_by_its_posting(self):
         vague = role("Summer Engineering Internship", grade=POSSIBLE)
         self.assertLess(points(vague), points(role(grade=LIKELY)))

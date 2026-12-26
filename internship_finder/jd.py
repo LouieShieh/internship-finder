@@ -219,10 +219,13 @@ GRAD = re.compile(r"\b(graduat(ion|ing|es|ed)\b|graduate(?= (after|before|betwee
                   r"an?\b[^.;]{0,40}\bdegree)\b(?= between))"
                   r"[^.;]{0,120}", re.I)
 GRAD_YEAR = re.compile(r"\b(20[2-3]\d)\b")
+# "Enrolled in an undergraduate degree (or graduated between December 2026 and June 2027)": a second way in, not a date
+# for those who are still enrolled.
+OR_GRADUATED = re.compile(r"\bor (?:(?:has|have|recently|just|already) ){0,2}graduated\b[^.;)]{0,120}", re.I)
 MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
 MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?\s*(20[2-3]\d)\b", re.I)
-OR_LATER = re.compile(r"(20[2-3]\d)\W{0,2}\s*(?:or|and)\s*(?:later|after|beyond)|"
+OR_LATER = re.compile(r"(20[2-3]\d)\W{0,2}\s*(?:(?:or|and)\s*(?:later|after|beyond)|minimum|at the earliest|onwards?)\b|"
                       r"(?:no earlier than|not before|\bafter)[^.;\d]{0,20}(?:\d\d?(?:st|nd|rd|th)?,? )?"
                       r"(20[2-3]\d)", re.I)
 SEASON_YEAR = re.compile(r"\b(spring|summer|fall|autumn|winter)(?: semester| term| intern\w*| of|,)?\s*(20[2-3]\d)|"
@@ -416,7 +419,7 @@ def scan(text, window=None, year=None):
     if words:
         result.flags.append((GRADUATE_FIRST, words))
 
-    segments = " ".join(m.group(0) for m in GRAD.finditer(text))
+    segments = " ".join(m.group(0) for m in GRAD.finditer(OR_GRADUATED.sub(" ", text)))
     result.grad_years = sorted({int(y) for y in GRAD_YEAR.findall(segments)})
     result.grad_mismatch = graduation_mismatch(segments, result.grad_years, window)
     result.grad_fit = bool(window and result.grad_years and not result.grad_mismatch)
@@ -484,7 +487,8 @@ def with_reading(check, reading, window=None, year=None):
 
     The AI can add a rule but not take one away. A flag that shouldn't be there costs you one look at the posting,
     a missing one costs an application. So where the AI sees no rule behind a heavy flag, the flag stays and is
-    marked as disputed.
+    marked as disputed. A disputed graduation date costs no points: the keyword check only compares years, and in the
+    seven cases of December 26, 2026 the AI was right every time.
     """
     merged = replace(check, flags=list(check.flags), by_ai=set(), disputed=[])
     junior = bool(window and year) and window[0] <= (year + 2, 8) and window[1] > (year + 1, 8)  # you can be one
