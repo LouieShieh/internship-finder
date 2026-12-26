@@ -123,6 +123,15 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.page.count("<dialog "), 3)
         self.assertEqual(self.page.count(" data-fresh"), 2)
 
+    def test_a_role_that_could_not_be_read_is_not_ranked(self):
+        tables, _ = self.run_cli()
+        self.assertEqual({row["company"]: row["rank"] for row in tables["shortlist"]},
+                         {"Beta": "1", "Tapped": "", "Acme": "2"})
+        chart, below = self.page.split('<section class="unread">')
+        self.assertIn("top 2 internships", chart)
+        self.assertNotIn("Tapped", chart)
+        self.assertIn("Tapped", below)
+
     def test_everything_left_out_is_written_down(self):
         tables, _ = self.run_cli()
         reasons = {row["company"]: row["reason"] for row in tables["dropped"]}

@@ -17,15 +17,15 @@ from .h1b import load_index
 from .links import posting_keys, resolve_short_links
 from .normalize import company_key
 from .pipeline import (BARRED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, drop_barred,
-                       first_dates, keep, merge, refusal_history, second_look)
+                       first_dates, keep, merge, refusal_history, second_look, split_unread)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
-COLUMNS = ["score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted", "first_listed",
-           "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company", "applied_alike",
-           "jd_check", "form", "seen", "noted", "sources", "url"]
+COLUMNS = ["rank", "score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted",
+           "first_listed", "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company",
+           "applied_alike", "jd_check", "form", "seen", "noted", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
 
 
@@ -113,6 +113,7 @@ def older(role):
 
 def shortlist_row(role):
     return {
+        "rank": role.rank or "",
         "score": role.score,
         "why": role.why,
         "ai_fit": "" if role.ai_fit is None else role.ai_fit,
@@ -290,6 +291,7 @@ def main(argv=None):
     folder = Path(settings.output_dir)
     memory = Seen(folder, settings.notes, today)
     memory.mark(shortlist)
+    chart, unread = split_unread(shortlist, postings)
     out = folder / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
@@ -298,9 +300,9 @@ def main(argv=None):
     if settings.report_rows:
         if reader:
             writer = reader.then(brief.task(settings))
-            briefs = read_with_ai(writer, shortlist[:settings.report_rows], postings, checks)
-        text = report.page(shortlist, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
-                           settings.copy_row, briefs, settings.language, barred)
+            briefs = read_with_ai(writer, chart[:settings.report_rows], postings, checks)
+        text = report.page(chart, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
+                           settings.copy_row, briefs, settings.language, barred, unread)
         for path in (out_page, folder / "index.html"):  # the second one always is the latest
             path.write_text(text, encoding="utf-8")
 
@@ -330,7 +332,7 @@ def main(argv=None):
     if settings.report_rows:
         print(f"saved: {out_page} (open it in a browser)")
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
-    for role in shortlist[: settings.console_rows]:
+    for role in chart[: settings.console_rows]:
         star = ("+" if memory.runs and not role.seen else " ") + ("★" if role.underclass else " ")
         posted = role.posted.isoformat()[5:] if role.posted else "     "
         print(f"{role.score:4} {star} {posted} | {role.company[:22]:22} | {role.title[:56]:56} | {role.why}")
@@ -341,11 +343,9 @@ def main(argv=None):
         for role in closing:
             print(f"{role.score:4}   {role.closes.isoformat()[5:]} | {role.company[:22]:22} | {role.title[:56]:56} | "
                   f"{role.url}")
-    unread = [role for role in shortlist[settings.console_rows:] if postings.get(role.url)
-              and postings[role.url].status in (BLOCKED, SKIPPED, UNREADABLE)][:8]
     if unread:
-        print("next best roles whose posting could not be read (their score is a guess; open them yourself):")
-        for role in unread:
+        print("the best roles whose posting could not be read (their score is a guess; open them yourself):")
+        for role in unread[:8]:
             print(f"{role.score:4}   {role.company[:22]:22} | {role.title[:56]:56} | {role.url}")
     disputed = [role for role in shortlist if role.url in checks and checks[role.url].disputed][:5]
     if disputed:

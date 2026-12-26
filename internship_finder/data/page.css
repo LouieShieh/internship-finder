@@ -92,6 +92,12 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .rest .go .open { background: none; padding: 6px 10px; }
 .rest .go .main:hover, .rest .go .open:hover { background: var(--press); }
 .lead > li, .rest > li { transition: background .25s; }
+.unread { margin-top: 64px; }
+.unread > h2 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.unread > p { margin: 8px 0 20px; color: var(--soft); max-width: 40em; }
+.unread .rest > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 28px; }
+.unread .rest > li::before { left: 28px; }
+.firm .new { color: var(--orange); font-weight: 500; }
 .none { padding: 64px 24px; text-align: center; color: var(--soft); }
 .out { margin: 40px 0 0; padding: 20px 24px; border-radius: 18px; background: var(--card); font-size: 14px; }
 .out summary { cursor: pointer; font-size: 17px; font-weight: 600; }
@@ -164,6 +170,8 @@ dialog.still, dialog.still::backdrop { transition: none; }
   .lead > li { padding: 24px; }
   .rest > li { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 8px; padding: 16px; }
   .rest > li::before { left: 68px; right: 16px; }
+  .unread .rest > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+  .unread .rest > li::before { left: 16px; }
   .rank { font-size: 20px; }
   .rest .go { flex-direction: column; align-items: stretch; text-align: center; }
   .rest .go .pill { padding: 5px 13px; font-size: 14px; }

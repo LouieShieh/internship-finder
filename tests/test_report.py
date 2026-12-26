@@ -87,6 +87,23 @@ class PageTest(unittest.TestCase):
         self.assertNotIn("no introduction yet", page)
         self.assertNotIn(DUTIES, page)
 
+    def test_roles_that_could_not_be_read(self):
+        read = [self.role(title=f"Role {n}", score=60 - n) for n in range(5)]
+        others = [self.role(title="Likely", score=58), self.role(title="Unlikely", score=10)]
+        page = self.page(*read, limit=4, unread=others, language="zh")
+        chart, below = page.split('<section class="unread">')
+        self.assertIn("今天最值得投的 4 个实习", chart)
+        self.assertIn("从 7 个还在招的岗位里", chart)
+        self.assertNotIn("Likely", chart)
+        self.assertIn("还有 1 个没读到原文", below)  # the other one wouldn't have made it onto the chart
+        self.assertIn('<li id="no5"', below)
+        self.assertIn("没读到原文 · 估 58 分", below)
+        self.assertNotIn('class="rank"', below)
+        self.assertIn('<p class="firm"><span class="new">新</span><span>Acme</span>', below)
+        self.assertNotIn("Unlikely", page)
+        self.assertNotIn('class="unread"', self.page(*read))
+        self.assertEqual(self.page(self.role(), unread=others).count("<dialog "), 3)
+
     def test_when_there_is_no_introduction(self):
         self.assertIn("1 roles have no introduction yet", self.page(self.role(), briefs={}))
         self.assertNotIn("no introduction yet", self.page(self.role()))  # nobody asked Claude

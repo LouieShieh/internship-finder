@@ -16,6 +16,7 @@ function show() {
     const shown = [...list.children].filter(item => !item.hidden);
     list.hidden = !shown.length;
     [...list.children].forEach(item => item.classList.toggle('first', item == shown[0]));
+    if (list.closest('.unread')) list.parentElement.hidden = list.hidden;
   }
   filters.forEach(button => button.setAttribute('aria-pressed', button.value == filter));
   document.querySelector('.none').hidden = count > 0;

@@ -33,7 +33,7 @@ def _keys(company, title, urls):
 class Seen:
     def __init__(self, folder, notes=None, today=None):
         self.listed, self.noted = {}, {}  # key -> first day on a shortlist, last day in your notes
-        self.ranks, last = {}, None       # key -> place on the latest shortlist before today
+        self.ranks, last = {}, None       # key -> place on the latest chart before today
         self.runs = 0
         for path in sorted(folder.glob("shortlist_*.csv")):
             day = _day(path)
@@ -47,11 +47,12 @@ class Seen:
             self.runs += 1
             if last is None or day >= last:
                 self.ranks, last = {}, day
-            for place, row in enumerate(rows, 1):
+            for line, row in enumerate(rows, 1):
+                rank = row.get("rank", str(line)) or ""  # older files have no such column
                 for key in _keys(row.get("company"), row.get("title"), [row.get("url")]):
                     self.listed[key] = min(day, self.listed.get(key, day))
-                    if day == last:
-                        self.ranks.setdefault(key, place)
+                    if day == last and rank.isdigit():
+                        self.ranks.setdefault(key, int(rank))
         for path in folder.glob(notes) if notes else ():
             day = _day(path)
             try:
@@ -62,7 +63,7 @@ class Seen:
                 self.noted[key] = max(day, self.noted.get(key, day))
 
     def mark(self, roles):
-        """Set seen and noted on each role (dates, or None), and the place it had on the last shortlist."""
+        """Set seen and noted on each role (dates, or None), and the place it had on the last chart."""
         for role in roles:
             keys = list(_keys(role.company, role.title, role.urls))
             role.seen = min((self.listed[key] for key in keys if key in self.listed), default=None)

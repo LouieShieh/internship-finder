@@ -8,7 +8,7 @@ from .filters import INTERN, NO, POSSIBLE, UNSURE, grade_title, is_underclass_pr
 from .links import SHORT_LINK, posting_keys
 from .normalize import company_key, job_words, similarity, title_tokens
 from .places import where
-from .readers import OFF_LIMITS
+from .readers import OFF_LIMITS, OK
 from .score import software_work
 from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
 
@@ -42,7 +42,8 @@ class Role:
     form: str = ""             # what the application form asks for
     seen: object = None        # the day it was first on a shortlist of yours (seen.py)
     noted: object = None       # the last day its link was in your notes
-    place_before: int | None = None  # its place on your last shortlist before today
+    rank: int | None = None          # its place on the chart; None if its posting couldn't be read
+    place_before: int | None = None  # the place it had on the last chart before today
     ai_fit: int | None = None  # 0-10, from the AI reading (ai.py)
     ai_note: str = ""          # what the job is and how it matches you, in the AI's words
     score: int = 0
@@ -185,6 +186,17 @@ def drop_barred(roles, checks, sponsorship=False, today=None):
         else:
             kept.append(role)
     return kept, barred
+
+
+def split_unread(roles, postings):
+    """(the chart, the roles whose posting couldn't be read), and set rank on the first ones. The score of the others is a
+    guess from the title and the company, which nothing in a posting could lower, so they aren't ranked among the
+    rest. If no posting was read at all, every score is a guess, and all of them are on the chart."""
+    read = {url for url, posting in postings.items() if posting.status == OK}
+    chart = [role for role in roles if role.url in read] if read else list(roles)
+    for number, role in enumerate(chart, 1):
+        role.rank = number
+    return chart, [role for role in roles if role.url not in read] if read else []
 
 
 def compare_with_applied(roles, index):

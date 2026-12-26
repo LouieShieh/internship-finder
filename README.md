@@ -176,6 +176,11 @@ time, and how many applications you already sent to each company. Every role has
 
   **申请**：Workday、Lever、Ashby、Workable 直接到申请页。其他网站打开岗位页，表格就在页面下方（比如 Greenhouse），或者页面上有申请按钮。
 
+A role whose posting couldn't be read, mostly because its site only opens in a browser, has no place on the chart: its score
+is a guess from the title and the company. If the guess is good enough for the chart, the role is listed below it.
+
+有些岗位读不到正文，多半是因为那个网站只让浏览器打开。它们的分数只是按职位名和公司估的，所以不排名次；估分够得上榜的，单独列在榜单下面。
+
 You can also copy a role as a row for your spreadsheet (`copy_row` sets the cells) or remove it from the chart for good. The
 page is one file, so it opens offline and on a phone. `language = "zh"` under `[output]` turns it, and what Claude writes
 there, into Chinese.
@@ -202,6 +207,7 @@ A page that is still open in a tab loads the new chart when you come back to it.
 
 | Column 列 | Meaning 含义 |
 |---|---|
+| `rank` | The place on the chart. Empty if the posting couldn't be read, since the score is a guess then<br>榜上的名次。没读到正文的岗位分数是估的，所以是空的 |
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `ai_fit`, `ai_note` | How well the work fits you, from 0 to 10, and why. Empty unless the [AI reading](#ai-reading-optional--ai-读-jd可选) is on<br>工作内容有多适合你（0 到 10 分）和理由。没开 [AI 读 JD](#ai-reading-optional--ai-读-jd可选) 就是空的 |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
