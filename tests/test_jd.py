@@ -249,7 +249,8 @@ class ScanTest(unittest.TestCase):
 
     def test_a_better_fit_for_graduate_students(self):
         for text in ("Bachelor's degree. Master or PhD preferred.", "A bachelor's degree or equivalent graduate research.",
-                     "Suited to someone whose graduate research is similar. Undergraduates may apply."):
+                     "Suited to someone whose graduate research is similar. Undergraduates may apply.",
+                     "We prefer candidates pursuing a master's degree or in the early stages of a PhD."):
             self.assertEqual(labels(text), [jd.GRADUATE_FIRST], text)
 
     def test_a_car_or_a_license(self):
@@ -443,6 +444,7 @@ class BarredTest(unittest.TestCase):
         for text, rule in (("Completion of sophomore year in a bachelor's program.", None),
                            ("Junior, senior, or graduate-level student.", None),
                            ("Completed at least the first two years of the program.", None),
+                           ("At least 2+ years of college education.", None),
                            ("Completing junior or senior year.", jd.NOT_YOUR_YEAR),
                            ("Entering senior year in Fall 2027.", jd.NOT_YOUR_YEAR),
                            ("At least three years in the curriculum.", jd.NOT_YOUR_YEAR)):

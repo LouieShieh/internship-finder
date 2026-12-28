@@ -201,6 +201,8 @@ HAS_BACHELOR = re.compile(r"undergraduate (rate|major|pay)\b|\b(completed|earned
 GRAD_OPTIONAL = re.compile(r"(nice to have|bonus( points)?|a plus|preferably)\b[^.;]{0,40}|"
                            r"(program|degree|student)s?( \([^)]*\))? (is|are) (strongly )?(preferred|a plus)|"
                            r"\b(desired|preferred) qualifications?\b:?[^.;]{0,15}|"
+                           r"\bprefer(red|ence)?( is| will be)?( given)?( to| for)? "
+                           r"(candidates|applicants|students)\b[^.;]{0,20}|"
                            r"\b(for|if) (candidates|interns|students|those|you)( who)?( are)?\b[^.;]{0,20}", re.I)
 
 # "We prefer candidates nearing completion of a PhD"; not "Preferred: pursuing a Bachelor's or Master's degree"
@@ -299,7 +301,8 @@ _SENIORS = re.compile(r"senior|final|fourth|penultimate|three|\b3\b|4th|complet\
 _OTHERS_TOO = re.compile(r"junior|sophomore|second|two|\b2\b|(third|3rd)\b.*(fourth|4th)|prefer|priority|a plus", re.I)
 # What a student has to have behind them, or the year they are about to begin: "completing their junior year".
 _PAST_JUNIOR = re.compile(r"complet\w+ [^.;]{0,30}\b(junior|third|three|3rd)\b|entering [^.;]{0,20}senior", re.I)
-_FROM_JUNIOR = re.compile(r"\bjuniors?\b|\bsophomore year\b|\b(two|2) (full )?(academic )?years?\b|\bthird[- ]year\b", re.I)
+_FROM_JUNIOR = re.compile(r"\bjuniors?\b|\bsophomore year\b|\b(two|2)\+? (full )?(academic )?years?\b|"
+                          r"\bthird[- ]year\b", re.I)
 
 
 # "We may not be able to employ candidates in certain visa categories"; "without the need for current sponsorship",
