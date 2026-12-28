@@ -184,13 +184,27 @@ SAME_CITY = {"nyc": "New York, NY", "new york city": "New York, NY", "new york c
              "san francisco": "San Francisco, CA", "dc": "Washington, DC", "washington dc": "Washington, DC"}
 
 
+_STATE = "|".join([*STATES, *(name.title() for name in STATE_NAMES)])
+# How job sites write "Arlington, VA": each of these is turned into that, in this order.
+OTHER_WAYS = [(re.compile(pattern), plain) for pattern, plain in (
+    (r"^(?:USA?|United States) - ", ""), (r" - United States.*$", ""),    # "USA - Arlington, VA"
+    (r"^.*\(([A-Z][\w .]+, [A-Z]{2})\)$", r"\1"),                         # "Acme - Headquarters (Lehi, UT)"
+    (rf"^({_STATE}) - ([A-Z][A-Za-z .]+?)(?: - .*)?$", r"\2, \1"),        # "WI - Menasha", "IL - Round Lake - Plant 2"
+    (rf"^({'|'.join(STATES)}), ([A-Z][a-z][A-Za-z .]+)$", r"\2, \1"),      # "VA, Centreville"
+    (rf"^([A-Z][A-Za-z .]+) - ({_STATE})$", r"\1, \2"),                   # "San Jose - California"
+    (rf"^([A-Z][A-Za-z .]+, (?:{_STATE}))(?: - .*| .*\b[Oo]ffice\b.*)$", r"\1"),  # "Dallas, TX - Headquarters"
+)]
+
+
 def _names(locations):
     """{lower case: how to write it} for the places, each one once."""
     found = {}
-    for place in locations:
+    for place in (part for location in locations for part in location.split(";")):
         place = re.sub(r"\s+", " ", place).strip()
         name = re.sub(r",\s*(United States( of America)?|U\.S\.A?\.?|USA?)$|\s*\+\s*\d+$", "", place)
         name = re.sub(r",?\s+\d{5}(-\d{4})?$", "", name)
+        for pattern, plain in OTHER_WAYS if not name.startswith("Remote") else ():
+            name = pattern.sub(plain, name)
         head, comma, state = name.rpartition(", ")
         code = next((code for code, full in STATES.items() if full == state.lower()), state)
         name = SAME_CITY.get(name.lower(), f"{head}, {code}" if comma else name)
@@ -198,10 +212,12 @@ def _names(locations):
 
     # "Seattle" or "Seattle Office" next to "Seattle, WA", and "United States" next to any other place, say nothing new.
     def known(key):
-        return any(other.startswith(city + ", ") for city in {key, _bare(key)} - {""} for other in found)
+        cities = {key, _bare(key), _bare(re.sub(r"\(.*\)$", "", key))} - {""}
+        return any(other.startswith(city + ", ") for city in cities for other in found)
 
     return {key: name for key, name in found.items()
-            if not known(key) and not (key in ("united states", "usa", "us", "headquarters") and len(found) > 1)}
+            if not known(key) and not (len(found) > 1 and (key in ("united states", "usa", "us")
+                                                           or key.endswith("headquarters")))}
 
 
 def with_state(locations, others):

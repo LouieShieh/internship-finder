@@ -39,6 +39,15 @@ class ShownTest(unittest.TestCase):
                 (["Seattle", "Seattle, WA"], "Seattle, WA"), (["Remote in USA"], "Remote in USA"),
                 (["E, TX", "B, TX", "D, TX", "A, TX", "C, TX", "F, TX"], "A, TX; B, TX; C, TX; D, TX; +2 more"),
                 (["Waltham Office", "Waltham, MA"], "Waltham, MA"), (["Waltham Office"], "Waltham Office"),
+                (["Arlington, VA", "USA - Arlington, VA"], "Arlington, VA"),
+                (["Menasha, WI", "WI - Menasha"], "Menasha, WI"), (["USA - Illinois - Chicago"], "Chicago, IL"),
+                (["Dallas, TX", "Dallas, TX - Headquarters"], "Dallas, TX"),
+                (["San Jose - California", "San Jose, CA"], "San Jose, CA"),
+                (["Lehi, UT", "Acme - Headquarters", "Acme - Headquarters (Lehi, UT)"], "Lehi, UT"),
+                (["Waltham Office (POST)", "Waltham, MA"], "Waltham, MA"), (["Remote - Texas"], "Remote - Texas"),
+                (["Irvine, CA Corporate Office (HQ)", "US - VA, Centreville"], "Centreville, VA; Irvine, CA"),
+                (["Irving, Texas - United States of America; Franklin, Tennessee - United States"],
+                 "Franklin, TN; Irving, TX"),
                 (["Headquarters", "Reno, NV"], "Reno, NV"), (["Headquarters"], "Headquarters"),
                 ([], ""), ([""], "")):
             self.assertEqual(shown(places), text)
