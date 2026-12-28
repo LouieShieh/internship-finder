@@ -27,6 +27,13 @@ ARCHIVE_CSV = (
     '2023,"LUCID SOFTWARE INC",3,0,0,0,51\n'
     '2023,"PRICEWATERHOUSECOOPERS LLP",50,0,0,0,54\n'
     '2023,"PWC ADVISORY SERVICES LLC",60,0,0,0,54\n'
+    '2023,"SEAGATE US LLC",60,0,0,0,33\n'
+    '2023,"ARCH CAPITAL SERVICES LLC",26,0,0,0,52\n'
+    '2023,"SMITH & NEPHEW INC",77,0,0,0,33\n'
+    '2023,"COLGATE UNIVERSITY",13,0,0,0,61\n'
+    '2023,"COLGATE PALMOLIVE COMPANY",5,0,0,0,32\n'
+    '2023,"BARNES JEWISH HOSPITAL",24,0,0,0,62\n'
+    '2023,"PLEXUS WORLDWIDE LLC",5,0,0,0,45\n'
 ).encode()
 
 
@@ -57,6 +64,22 @@ class H1BTest(unittest.TestCase):
         self.assertEqual(self.index.lookup("PwC"), (110, "PWC ADVISORY SERVICES LLC", 2))
         self.assertEqual(self.index.lookup("Lucid Motors"), (40, "LUCID USA INC", 1))  # not Lucid Software
         self.assertEqual(self.index.lookup("Lucid Software"), (3, "LUCID SOFTWARE INC", 1))
+
+    def test_last_words_that_the_legal_name_lacks(self):
+        self.assertEqual(self.index.lookup("Seagate Technology"), (60, "SEAGATE US LLC", 1))
+        self.assertEqual(self.index.lookup("Arch Capital Group"), (26, "ARCH CAPITAL SERVICES LLC", 1))
+        self.assertIsNone(self.index.lookup("Arch Group"))  # "arch" alone could be anyone
+        self.assertIsNone(self.index.lookup("Seagate Bakery"))
+
+    def test_other_spellings(self):
+        for name in ("Smith+Nephew", "Smithnephew", "Smith and Nephew"):
+            self.assertEqual(self.index.lookup(name), (77, "SMITH & NEPHEW INC", 1), name)
+
+    def test_same_name_but_another_organisation(self):
+        self.assertEqual(self.index.lookup("Colgate"), (5, "COLGATE PALMOLIVE COMPANY", 1))
+        self.assertEqual(self.index.lookup("Colgate University")[0], 13)
+        self.assertEqual(self.index.lookup("Barnes")[0], 24)  # nothing else has the name
+        self.assertIsNone(self.index.lookup("Plexus"))
 
     def test_years(self):
         self.assertEqual(self.index.describe(), "USCIS H-1B approvals FY2022-FY2023")

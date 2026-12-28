@@ -28,34 +28,57 @@ LEGAL_SUFFIX = {"inc", "incorporated", "llc", "llp", "lp", "ltd", "limited", "co
 # Names people use whose legal name doesn't start with them -> how the legal names start. "=" means exactly that name.
 ALIASES = {
     # Abbreviations
-    "adi": ["analog devices"], "amd": ["advanced micro devices"], "aws": ["amazon web services"],
+    "adi": ["analog devices"], "amd": ["advanced micro devices"], "asm": ["asm america"],
+    "asm international": ["asm america"], "aws": ["amazon web services"],
     "bcg": ["boston consulting group"], "bny": ["bank of new york mellon", "bny mellon"],
-    "bofa": ["bank of america", "bofa"],
-    "cme group": ["chicago mercantile exchange"], "ctc": ["ctc trading group"],
-    "dtcc": ["depository trust clearing", "depository trust and clearing"], "epri": ["electric power research institute"],
+    "bofa": ["bank of america", "bofa"], "bp": ["bp america"],
+    "cme group": ["chicago mercantile exchange"], "crh": ["crh americas"], "ctc": ["ctc trading group"],
+    "drw": ["drw holdings"], "dtcc": ["depository trust clearing", "depository trust and clearing"],
+    "epri": ["electric power research institute"], "esri": ["environmental systems research institute"],
     "ey": ["ernst young", "ernst and young"], "finra": ["financial industry regulatory authority"],
     "gdit": ["general dynamics information technology", "general dynamics info tech"], "gm": ["general motors"],
-    "hp": ["=hp"], "hpe": ["hewlett packard enterprise"], "hrt": ["hudson river trading"],
+    "gm financial": ["general motors financial"], "hcsc": ["health care service"], "hp": ["=hp"],
+    "hpe": ["hewlett packard enterprise"], "hrt": ["hudson river trading"],
     "ibm": ["ibm", "international business machines"],
     "ice": ["intercontinental exchange", "ice mortgage", "ice data", "ice clear"],
     "imc": ["imc americas", "imc markets"], "imc trading": ["imc americas", "imc markets"],
+    "itw": ["illinois tool works", "itw"],
     "lseg": ["london stock exchange", "refinitiv"], "p and g": ["procter and gamble"], "pg": ["procter and gamble"],
-    "pwc": ["pwc", "pricewaterhousecoopers"], "rbc": ["rbc capital markets", "royal bank of canada"],
-    "rtx": ["raytheon"], "sig": ["susquehanna"], "td": ["td bank", "td securities"], "ti": ["texas instruments"],
+    "pwc": ["pwc", "pricewaterhousecoopers"], "q2": ["q2 software"],
+    "rbc": ["rbc capital markets", "royal bank of canada"], "rli": ["rli insurance"], "rtx": ["raytheon"],
+    "sap": ["sap america", "sap labs", "sap industries"], "sas": ["sas institute"], "sig": ["susquehanna"],
+    "td": ["td bank", "td securities"], "tgs": ["tgs nopec", "tgs geological"], "ti": ["texas instruments"],
     "ubs": ["ubs"], "ups": ["united parcel service", "ups worldwide", "ups supply chain"],
+    "wtw": ["willis towers watson"],
     # Brands, and companies that were renamed or file under a subsidiary
-    "alphabet": ["google"], "amtrak": ["national railroad passenger"], "b braun group": ["b braun medical"],
-    "baxter international": ["baxter healthcare"], "bosch home comfort": ["bosch thermotechnology"],
-    "citi": ["citibank", "citigroup", "citicorp"], "cvs health": ["cvs", "caremark", "aetna"],
+    "alphabet": ["google"], "american family insurance": ["american family mutual"],
+    "amtrak": ["national railroad passenger"], "b braun group": ["b braun medical"], "baird": ["robert w baird"],
+    "baxter international": ["baxter healthcare"], "bmw ag": ["bmw"], "bosch home comfort": ["bosch thermotechnology"],
+    "citi": ["citibank", "citigroup", "citicorp"],
+    "cox": ["cox automotive", "cox communications", "cox enterprises"], "cvs health": ["cvs", "caremark", "aetna"],
     "deepmind": ["google"], "freddie mac": ["federal home loan mortgage"], "google deepmind": ["google"],
+    "here": ["here north america"], "honeywell aerospace": ["honeywell"], "inmar intelligence": ["inmar"],
     "jp morgan": ["jpmorgan chase"], "jpmorgan": ["jpmorgan chase"], "jump trading": ["jump operations"],
     "lucid motors": ["=lucid", "lucid group"], "meta": ["meta platforms", "facebook"], "pnc": ["pnc"],
-    "rocket companies": ["rocket central", "rocket mortgage", "rocket homes"],
-    "samsung ai research center": ["samsung research america"], "veradigm": ["allscripts"],
+    "live nation entertainment": ["live nation"], "nissan global": ["nissan north america"],
+    "onsemi": ["semiconductor components"], "oscar health": ["oscar management"],
+    "rocket companies": ["rocket central", "rocket mortgage", "rocket homes"], "rolls royce motorcars": ["bmw"],
+    "samsung ai research center": ["samsung research america"], "scotiabank": ["bank of nova scotia", "scotia capital"],
+    "siemens digital industries software": ["siemens industry software"], "spacex": ["space exploration technologies"],
+    "stanford university": ["leland stanford"], "takeda pharmaceutical": ["takeda"], "veradigm": ["allscripts"],
+    "verizon communications": ["verizon"],
     "walmart": ["wal mart", "walmart"], "walmart global tech": ["wal mart", "walmart"],
     "warner bros discovery": ["discovery communications", "warnermedia", "warner bros"],
     "woven by toyota": ["woven planet"], "youtube": ["google"],
+    # Another company's name starts with theirs: "Plexus Worldwide" sells vitamins, "Shape Security" is software.
+    "medical associates": ["=medical associates"], "plexus": ["=plexus"], "shape": ["=shape"],
 }
+# Last words that a legal name may lack: "Seagate Technology" files as SEAGATE.
+ENDINGS = {"technology", "technologies", "holding", "holdings", "group", "services", "service", "international", "global",
+           "worldwide", "solutions", "labs", "com"}
+# "Colgate University" and "Freeman Health System" have nothing to do with Colgate and Freeman.
+OTHER_KIND = re.compile(r"\b(univ(ersity)?|college|schools?|hosp(itals?)?|clinics?|physicians?|"
+                        r"health (system|center)|healthcare medical|medical (center|group))\b")
 DBA = re.compile(r"\bd[\s./]?b[\s./]?a\b\.?", re.I)  # "X DBA Y", "X D/B/A Y"
 MIN_PREFIX_LENGTH = 4  # shorter names ("EY", "CAI") only match exactly
 
@@ -73,6 +96,11 @@ def normalize(name):
     if words and words[0] == "the":
         words.pop(0)
     return " ".join(words)
+
+
+def _letters(name):
+    """'smith and nephew' -> 'smithnephew'"""
+    return "".join(word for word in name.split() if word != "and")
 
 
 def read_export(data):
@@ -109,6 +137,7 @@ class H1BIndex:
         self.approvals = defaultdict(int)    # normalized employer name -> approvals
         self.display = {}                    # normalized name -> a legal name as USCIS spells it
         self.by_first_word = defaultdict(set)
+        self.by_letters = defaultdict(set)   # the same without spaces and "and": some lists write "Fanniemae"
         self.years = set()
         for fiscal_year, employer, count in rows:
             names = [employer] + re.split(DBA, employer)[1:]  # "X DBA Y" counts for both
@@ -119,6 +148,7 @@ class H1BIndex:
                 self.approvals[key] += count
                 self.display.setdefault(key, raw.strip())
                 self.by_first_word[key.split()[0]].add(key)
+                self.by_letters[_letters(key)].add(key)
             if fiscal_year:
                 self.years.add(fiscal_year)
 
@@ -137,20 +167,36 @@ class H1BIndex:
         return [name for name in self.by_first_word.get(start.split()[0], ())
                 if name == start or (not exact and name.startswith(start + " "))]
 
+    def _find(self, key):
+        """The employers that are probably this company."""
+        if key in ALIASES:
+            return {name for start in (*ALIASES[key], "=" + key) for name in self._names(start)}
+        names = self._names(key if len(key) >= MIN_PREFIX_LENGTH else "=" + key)
+        if names:
+            return set(names) - {name for name in names if OTHER_KIND.search(name[len(key):])} or set(names)
+        if self.by_letters.get(_letters(key)):
+            return self.by_letters[_letters(key)]
+        words = key.split()
+        while len(words) > 1 and words[-1] in ENDINGS:
+            words.pop()
+            start = " ".join(words)
+            if start in ALIASES:
+                return self._find(start)
+            if names := self._names(start if len(words) > 1 else "=" + start):  # one word alone is too vague
+                return set(names)
+        return set()
+
     def lookup(self, company):
         """Return (approvals, matched legal name, number of legal names summed), or None if no match.
 
         Counts every employer whose name starts with the company's full name on a word boundary ("amazon" ->
-        "amazon com services", "amazon web services", ...). Names shorter than four letters must match exactly.
+        "amazon com services", "amazon web services", ...). Names shorter than four letters must match exactly. If
+        nothing starts with the full name, the spelling without spaces and the name without its last words are tried.
         """
-        key = normalize(company)
-        if not key:
-            return None
-        starts = [*ALIASES[key], "=" + key] if key in ALIASES else [key if len(key) >= MIN_PREFIX_LENGTH else "=" + key]
-        matches = {name for start in starts for name in self._names(start)}
+        matches = self._find(normalize(company)) if normalize(company) else ()
         if not matches:
             return None
-        top = max(matches, key=lambda name: self.approvals[name])
+        top = max(matches, key=lambda name: (self.approvals[name], name))
         return sum(self.approvals[name] for name in matches), self.display[top], len(matches)
 
 
