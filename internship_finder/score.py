@@ -159,7 +159,8 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
         add(-6, "hardware side")
     if role.underclass:
         add(20, "program for first/second-years", "young_programs")
-    elif YOUNG.search(text) and not check.labels & {jd.CLASS_YEAR, jd.NOT_YOUR_YEAR}:  # "completed your sophomore year"
+    # Unless it says "completed your sophomore year"
+    elif YOUNG.search(text) and not check.labels & {jd.CLASS_YEAR, jd.JUNIOR_NOW, jd.NOT_YOUR_YEAR}:
         add(8, "open to first/second-years", "young_programs")
     if profile:
         wanted = next((name for name, p in zip(profile.roles, profile.role_patterns) if p.search(role.title)), None)
@@ -197,7 +198,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
                 add(-12, f"the form {label}")
             elif label == jd.CLASS_YEAR:
                 add(-15 if jd.seniors_only(words) else -3, f"class year: {words}")
-            elif label == jd.NOT_YOUR_YEAR:
+            elif label in (jd.NOT_YOUR_YEAR, jd.JUNIOR_NOW):
                 add(-15, label)
             elif label == jd.NOT_OPEN:
                 add(-50, label)

@@ -150,6 +150,30 @@ class ScanTest(unittest.TestCase):
                          [(jd.CLASS_YEAR, "Rising seniors are strongly preferred")])
         self.assertEqual(labels("Open to freshmen, sophomores, juniors or seniors."), [])
 
+    def test_juniors_or_seniors_now(self):
+        def found(text, window=((2028, 12), (2030, 5))):
+            return scan(text, window, 2027).flags
+
+        for text in ("Currently in the junior or senior year of a bachelor's degree in Computer Science.",
+                     "Currently enrolled as a junior, senior, or graduate student pursuing a degree in Data Analytics.",
+                     "Currently enrolled in a Bachelors (junior or senior year), Masters, or PhD program.",
+                     "This internship is for current juniors.", "Junior or senior level student currently enrolled."):
+            self.assertEqual([label for label, _ in found(text)], [jd.JUNIOR_NOW], text)
+            self.assertEqual([label for label, _ in found(text, ((2028, 5), (2030, 5)))], [jd.CLASS_YEAR], text)
+        self.assertEqual(found("You are currently a junior or senior.")[0][1], "You are currently a junior or senior")
+        for text in ("Are you a rising junior, rising senior, or graduate student?", "Current Rising Junior or Senior.",
+                     "Currently enrolled in college, rising junior or senior preferred.",
+                     "Current junior in college, entering senior year in fall.",
+                     "Preferred: open to current college juniors and seniors."):
+            self.assertEqual([label for label, _ in found(text)], [jd.CLASS_YEAR], text)
+        for text in ("We are currently seeking a Senior AI Project Intern.", "Currently a sophomore, junior or senior.",
+                     "Currently a student. You will work with a senior engineer."):
+            self.assertNotIn(jd.JUNIOR_NOW, [label for label, _ in found(text)], text)
+        # One posting for several levels, of which only the highest is for seniors
+        levels = "Level II: two years of relevant coursework. Level III: current enrollment as a senior."
+        self.assertIsNone(scan(levels, ((2028, 12), (2030, 5)), 2027).barred())
+        self.assertIsNotNone(scan(levels[43:], ((2028, 12), (2030, 5)), 2027).barred())
+
     def test_part_time(self):
         self.assertEqual(labels("This is a part-time role, 20 hours per week."), ["part-time/term-time"])
         for text in ("Have you worked here full-time / part-time before?", "Applications are accepted year-round.",

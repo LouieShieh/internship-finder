@@ -244,6 +244,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
 | `longer than a summer` | "6-month internship", "duration: at least six months"; it would run into the fall term<br>长达六个月以上，会和秋季学期冲突 |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
+| `for students who are juniors or seniors now` | "currently in the junior or senior year of a bachelor's degree". Only checked if you graduate later than that; a rising junior is a `class year`<br>现在就得是大三或大四。只有按你的毕业时间还不到大三时才查；要 rising junior 的算上面那一条 |
 | `graduate students preferred` | "PhD students preferred"; undergraduates can still apply<br>优先研究生，本科生也可以投 |
 | `must already live nearby` | "local candidates only", "must live within commuting distance". Not flagged if they let you move there<br>只收住在当地的人。允许你搬过去的不算 |
 | `must live in the U.S. permanently` | "must permanently reside and work in the U.S.". It may only mean that the job isn't done from abroad; ask before you apply<br>要求长期住在美国。也可能只是说不能在国外远程做，投之前先问清楚 |
@@ -421,7 +422,7 @@ the keyword check found it and the AI reading didn't.
 | No skills known, e.g. an unread posting<br>不知道要求什么技能，比如正文没读到 | +11 |
 | [AI reading](#ai-reading-optional--ai-读-jd可选): 4 × (fit − 5), so a posting it hasn't read counts as average<br>AI 读 JD：4 ×（契合度 − 5），没读过的按平均算 | −20 to +20 |
 | Your graduation date fits / doesn't fit (0 if Claude read the posting and found no such rule)<br>毕业时间符合 / 不符合（Claude 读过原文、说没有这条要求的不扣） | +10 / −25 |
-| Seniors only / another class year, or only preferred<br>只要大四 / 要求其他年级，或者只是优先 | −15 / −3 |
+| Seniors only, or juniors and seniors now / rising juniors, or only preferred<br>只要大四，或者现在就得是大三、大四 / 要升大三的，或者只是优先 | −15 / −3 |
 | Closed to your class year, found by the AI reading<br>AI 读出来不收你这个年级 | −15 |
 | Graduate students preferred<br>优先研究生 | −10 |
 | Posting is gone / says it is no longer open, found by the AI reading<br>岗位已经关闭 / AI 读出来写着不再招人 | −100 / −50 |

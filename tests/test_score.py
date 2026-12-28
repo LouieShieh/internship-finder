@@ -135,6 +135,11 @@ class ScoreTest(unittest.TestCase):
         self.assertGreater(clean, wanted)
         self.assertGreater(wanted, required)
 
+    def test_juniors_now_or_next_summer(self):
+        rising, now = (points(role(), STACK + text) for text in (
+            "You are a rising junior or senior.", "You are currently a junior or senior."))
+        self.assertEqual(rising - now, 12)
+
     def test_graduation_dates(self):
         fits = points(role(), STACK + "Graduating between December 2028 and May 2029.")
         self.assertGreater(fits, points(role(), STACK))

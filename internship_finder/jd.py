@@ -18,6 +18,7 @@ VISA, CITIZEN, US_PERSON, GRADUATE = ("no visa holders", "citizenship/clearance"
 NO_SPONSOR, EXPORT, CLASS_YEAR, PART_TIME, SEASON = ("no sponsorship", "may be export-controlled", "class year",
                                                      "part-time/term-time", "season")
 GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
+JUNIOR_NOW = "for students who are juniors or seniors now"
 LOCAL, CAR = "must already live nearby", "needs a car or a driver's license"
 RESIDENT = "must live in the U.S. permanently"
 # Found only on application forms (forms.py).
@@ -29,11 +30,11 @@ GONE, TOO_LATE = "posting is gone", "application deadline is over"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
 CLOSED_TO_YOU = HARD | {RESIDENT, NOT_YOUR_YEAR, GRADUATION, SEASON, LONG, NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
-              CLASS_YEAR: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
+              CLASS_YEAR: {NOT_YOUR_YEAR, JUNIOR_NOW}, JUNIOR_NOW: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
               ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 # Rules that are easily taken for one another. Naming any of a group means the reader saw that something is there.
 ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT, RESIDENT},
-         {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
+         {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, JUNIOR_NOW, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
 
 # Seniority words after "senior"/"junior" that mean a job level, not a class year ("senior engineer").
 NOT_CLASS_YEAR = (r"(?!\s+(?:leader|engineer|manag|staff|exec|develop|direct|vice|team|member|scien|analy|associ|"
@@ -230,7 +231,7 @@ GRAD_WISH = re.compile(r"\bprefer(red|ence)\b(?! (qualifications?|skills?|experi
 OR_GRADUATED = re.compile(r"\bor (?:(?:has|have|recently|just|already) ){0,2}graduated\b[^.;)]{0,120}", re.I)
 MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
-MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?\s*(20[2-3]\d)\b", re.I)
+MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?(?: of)?\s*(20[2-3]\d)\b", re.I)
 OR_LATER = re.compile(r"(20[2-3]\d)\W{0,2}\s*(?:(?:or|and)\s*(?:later|after|beyond)|minimum|at the earliest|onwards?)\b|"
                       r"(?:no (?:earlier|sooner) than|not before|\bafter)[^.;\d]{0,20}(?:\d\d?(?:st|nd|rd|th)?,? )?"
                       r"(20[2-3]\d)", re.I)
@@ -304,6 +305,30 @@ _FROM_JUNIOR = re.compile(r"\bjuniors?\b|\bsophomore year\b|\b(two|2) (full )?(a
 # which a student on CPT doesn't need; "proof of citizenship or permanent residency", which any passport gives.
 NOT_CERTAIN = re.compile(r"\bmay not be able to\b|\bneed for current (visa )?sponsor(?!ship,? (and|or|nor)\b)|"
                          r"\bproof of their (country of )?citizenship\b", re.I)
+
+
+# "Currently in the junior or senior year". "Rising junior" and "completed sophomore year" are about next summer.
+_UPPER = r"(?:junior|senior)s?\b" + NOT_CLASS_YEAR
+YEAR_NOW = re.compile(
+    r"\b(?:currently|presently)\b(?! (?:seeking|looking|hiring|recruiting))[^.;]{0,130}?\b" + _UPPER + r"|"
+    r"\bcurrent (?:(?:college|university|undergrad\w*) )?" + _UPPER + r"|"
+    r"\b(?:enrolled|enrollment) as an? " + _UPPER + r"|"
+    r"\b(?:junior|senior)s?[ ,/]{1,3}(?:(?:or|and) )?(?:(?:junior|senior)s? )?(?:level )?(?:students? )?(?:currently )?"
+    r"enrolled\b", re.I)
+# Said in the same sentence, these make it a wish, or let in more students.
+NOT_JUST_NOW = re.compile(
+    r"rising|entering|upcoming|incoming|\bnext\b|prefer|priorit|\bideal|primarily|a plus|open to|\bor above\b|"
+    r"\bsoph\w+|freshm|\b(first|second)[- ]year|all levels", re.I)
+
+
+def juniors_now(text):
+    """The sentence that only takes students who are juniors or seniors already, or None."""
+    for match in YEAR_NOW.finditer(text):
+        rest = re.split(r"[.;!?•]\s", text[match.end():match.end() + 200])[0]
+        if not NOT_JUST_NOW.search(_sentence(text, match, 120) + rest):
+            rest = rest if len(rest) <= 40 else rest[:40].rpartition(" ")[0]
+            return (_sentence(text, match, 40) + rest).rstrip(" .")
+    return None
 
 
 def seniors_only(words):
@@ -440,6 +465,11 @@ def scan(text, window=None, year=None):
         words = _first_match(pattern, ignore, text)
         if words and not result.labels & IMPLIED_BY.get(label, set()):
             result.flags.append((label, words))
+    if window and year and window[0] > (year + 1, 8):  # you aren't one yet
+        words, asked = juniors_now(text), [said for label, said in result.flags if label == CLASS_YEAR]
+        if words and (not asked or seniors_only(words) == seniors_only(asked[0])):
+            result.flags = [flag for flag in result.flags if flag[0] != CLASS_YEAR]
+            result.flags.append((CLASS_YEAR if seniors_only(words) else JUNIOR_NOW, words))
     if not result.labels & HARD:
         result.takes_opt = _first_match(TAKES_OPT, NEGATED, text) or _first_match(BUT_OPT, None, text) or ""
     if not _first_match(UNDERGRAD, HAS_BACHELOR, text):
