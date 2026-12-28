@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from internship_finder.filters import (INTERN, LIKELY, NO, POSSIBLE, STRONG, UNSURE, grade_title, is_underclass_program,
-                                       load_exclusions)
+                                       load_exclusions, unclear_co_op)
 from internship_finder.links import apply_link, posting_keys, resolve_short_links
 from internship_finder.normalize import (company_key, is_us, job_words, one_letter_apart, same_company, similarity,
                                          tidy_company, title_tokens)
@@ -68,8 +68,8 @@ class NormalizeTest(unittest.TestCase):
 
 class FilterTest(unittest.TestCase):
     def test_other_jobs(self):
-        for title in ("Mechanical Engineering Intern", "PhD Research Intern, ML", "Software Engineer Co-op",
-                      "Marketing Intern", "Hardware Engineering Intern"):
+        for title in ("Mechanical Engineering Intern", "PhD Research Intern, ML", "Marketing Intern",
+                      "Hardware Engineering Intern"):
             self.assertEqual(grade_title(title)[0], NO, title)
 
     def test_a_software_job_counts_in_any_department(self):
@@ -122,6 +122,12 @@ class FilterTest(unittest.TestCase):
         for title in ("Undergraduate Data Science Intern", "Software Intern - Bachelor's/Master's",
                       "Software Engineer Co-op - Summer 2027"):
             self.assertEqual(grade_title(title)[0], STRONG, title)
+
+    def test_co_ops_whose_title_does_not_say_when(self):
+        for title, unclear in (("Software Engineer Co-op", True), ("Software Developer Co-Op 2027", True),
+                               ("Software Engineer Intern/Co-op", False), ("Software Engineer Intern", False),
+                               ("Software Engineer Co-op - Summer 2027", False)):
+            self.assertEqual((grade_title(title)[0], unclear_co_op(title)), (STRONG, unclear), title)
 
     def test_underclass_programs(self):
         self.assertTrue(is_underclass_program("Discovery Day Program"))

@@ -7,7 +7,7 @@ from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.jd import JDCheck
+from internship_finder.jd import JDCheck, check
 from internship_finder.pipeline import (COPY, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied,
                                         first_dates, join_copies, keep, merge, name_employers, refusal_history,
                                         second_look)
@@ -235,6 +235,18 @@ class PipelineTest(unittest.TestCase):
         checks = {roles[0].url: JDCheck(), roles[1].url: JDCheck("blocked")}
         self.assertEqual(second_look(roles, checks), roles[:1])
         self.assertEqual(roles[1].hidden, UNREAD_REFUSAL)
+
+    def test_a_co_op_stays_if_its_posting_describes_a_summer(self):
+        def look(text, status=OK):
+            roles = merge([listing(title="Software Engineer Co-op")], {})
+            kept = second_look(roles, {roles[0].url: check(Posting(status, text), year=2027)},
+                               {roles[0].url: Posting(status, text)})
+            return len(kept), roles[0].hidden
+
+        self.assertEqual(look("Summer 2027 rotation, May 17 to August 6."), (1, ""))
+        for text, status in (("Work six months, January to June.", OK), ("Join our team in Reno.", OK), ("", BLOCKED),
+                             ("The co-op starts in the summer. Duration: at least six months.", OK)):
+            self.assertEqual(look(text, status), (0, "title: co-op during the school year"), text)
 
     def test_a_vague_title_stays_if_its_posting_is_about_software(self):
         def look(status, text):

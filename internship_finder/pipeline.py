@@ -5,7 +5,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
-from .filters import INTERN, NO, POSSIBLE, UNSURE, grade_title, is_underclass_program
+from . import jd
+from .filters import (CO_OP, INTERN, NO, POSSIBLE, SCHOOL_YEAR, UNSURE, grade_title, is_underclass_program,
+                      unclear_co_op)
 from .links import SHORT_LINK, posting_keys
 from .normalize import (company_key, job_words, one_letter_apart, same_company, similarity, tidy_company,
                         title_tokens)
@@ -80,7 +82,8 @@ def keep(listing, today, days, excluded):
     grade, reason = grade_title(listing.title, listing.category)
     if grade == NO:
         return f"title: {reason}"
-    if not listing.season_known and not (INTERN.search(listing.title) or is_underclass_program(listing.title)):
+    if not listing.season_known and not (INTERN.search(listing.title) or CO_OP.search(listing.title)
+                                         or is_underclass_program(listing.title)):
         return "title: not an internship"
     return None
 
@@ -200,9 +203,9 @@ def second_look(roles, checks, postings=None):
 
     A role filed under another season stays only if its posting says summer. One marked "no sponsorship" stays if
     its posting could be read: some of those postings turn every visa holder away, but others only say that the
-    company won't sponsor a visa, which a student on CPT doesn't need, and the score tells the two apart. One whose
-    title doesn't say what the job is stays if its posting describes software work. A posting that couldn't be read
-    proves nothing.
+    company won't sponsor a visa, which a student on CPT doesn't need, and the score tells the two apart. A co-op stays
+    if its posting describes a summer. One whose title doesn't say what the job is stays if its posting describes
+    software work. A posting that couldn't be read proves nothing.
     """
     kept = []
     for role in roles:
@@ -212,6 +215,8 @@ def second_look(roles, checks, postings=None):
             role.hidden = OTHER_SEASON
         elif NO_SPONSORSHIP in role.sponsorship and not readable:
             role.hidden = UNREAD_REFUSAL
+        elif unclear_co_op(role.title) and not (readable and check.summer and jd.LONG not in check.labels):
+            role.hidden = f"title: {SCHOOL_YEAR}"
         elif role.grade == UNSURE and not (readable and software_work(postings[role.url].text)):
             role.hidden = f"title: {grade_title(role.title)[1]}"
         else:

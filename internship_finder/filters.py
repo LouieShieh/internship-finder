@@ -109,6 +109,7 @@ SECURITY_WORK = re.compile(r"\b(operations|risk|compliance|governance|policy)\b"
 ENGINEER = re.compile(r"\bengineer", re.I)
 
 STRONG, LIKELY, POSSIBLE, UNSURE, NO = 4, 3, 2, 1, 0
+SCHOOL_YEAR = "co-op during the school year"
 # "AI/ML/Data" is left out: Simplify files "Patient Experience Intern" and "Energy Intern" under it.
 SOFTWARE_CATEGORIES = re.compile(r"software|security", re.I)
 
@@ -137,10 +138,15 @@ def timing_problem(title):
     summer, other = SUMMER.search(title), OTHER_SEASON.search(title)
     if other and not summer:
         return "not a summer role"
-    # "Co-op - Spring/Summer 2027" runs through the school year; "Intern/Co-op" and "Co-op - Summer 2027" don't have to.
-    if CO_OP.search(title) and (other or not (INTERN.search(title) or summer)):
-        return "co-op during the school year"
+    if CO_OP.search(title) and other:  # "Co-op - Spring/Summer 2027"
+        return SCHOOL_YEAR
     return None
+
+
+def unclear_co_op(title):
+    """True for a "Software Engineer Co-op": most run through the school year, some for a summer, and only the posting
+    says which. "Intern/Co-op" and "Co-op - Summer 2027" are clear enough."""
+    return bool(CO_OP.search(title) and not INTERN.search(title) and not SUMMER.search(title))
 
 
 def grade_title(title, category=""):
