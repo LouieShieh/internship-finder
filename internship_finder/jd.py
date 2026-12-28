@@ -318,7 +318,7 @@ YEAR_NOW = re.compile(
 # Said in the same sentence, these make it a wish, or let in more students.
 NOT_JUST_NOW = re.compile(
     r"rising|entering|upcoming|incoming|\bnext\b|prefer|priorit|\bideal|primarily|a plus|open to|\bor above\b|"
-    r"\bsoph\w+|freshm|\b(first|second)[- ]year|all levels", re.I)
+    r"\bsoph\w+|freshm|\b(first|second)[- ]year|all levels|high school", re.I)
 
 
 def juniors_now(text):

@@ -167,7 +167,8 @@ class ScanTest(unittest.TestCase):
                      "Preferred: open to current college juniors and seniors."):
             self.assertEqual([label for label, _ in found(text)], [jd.CLASS_YEAR], text)
         for text in ("We are currently seeking a Senior AI Project Intern.", "Currently a sophomore, junior or senior.",
-                     "Currently a student. You will work with a senior engineer."):
+                     "Currently a student. You will work with a senior engineer.",
+                     "Graduating high school seniors enrolled in college courses may also apply."):
             self.assertNotIn(jd.JUNIOR_NOW, [label for label, _ in found(text)], text)
         # One posting for several levels, of which only the highest is for seniors
         levels = "Level II: two years of relevant coursework. Level III: current enrollment as a senior."
