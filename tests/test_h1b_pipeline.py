@@ -205,6 +205,11 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, title="Security Intern"), texts=(text, text))), 2)
         self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, place="Reno, NV"), texts=(text, text))), 2)
 
+    def test_an_office_is_where_the_other_roles_say(self):
+        office = listing(title="Robotics Software Intern", url="https://acme.com/2", locations=["Waltham Office"])
+        self.assertEqual(merge([office], {})[0].place, "unknown")
+        self.assertEqual({role.place for role in merge([office, listing(locations=["Waltham, MA"])], {})}, {"us"})
+
     def test_the_employers_own_link_is_shown_first(self):
         links = ["https://www.dreamworkhq.com/job/1", "https://go.vansh.nyc/x", "https://zeta.com/jobs/1"]
         roles = merge([listing(url=url) for url in links], {})

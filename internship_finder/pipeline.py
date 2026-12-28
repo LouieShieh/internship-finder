@@ -11,7 +11,7 @@ from .filters import (CO_OP, INTERN, NO, POSSIBLE, SCHOOL_YEAR, UNSURE, grade_ti
 from .links import SHORT_LINK, posting_keys
 from .normalize import (company_key, job_words, one_letter_apart, same_company, similarity, tidy_company,
                         title_tokens)
-from .places import cities, where
+from .places import cities, where, with_state
 from .readers import OFF_LIMITS, OK
 from .score import software_work
 from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
@@ -192,6 +192,10 @@ def merge(listings, links):
             by_posting.setdefault(posting, role)
     for role in roles:
         role.place = where(role.locations)
+        if role.place == "unknown":
+            offices = {place for other in by_company[company_key(role.company)] for place in other.locations}
+            role.locations |= with_state(role.locations, offices)
+            role.place = where(role.locations)
         role.underclass = is_underclass_program(role.title)
     return roles
 

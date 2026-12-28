@@ -204,6 +204,12 @@ def _names(locations):
             if not known(key) and not (key in ("united states", "usa", "us", "headquarters") and len(found) > 1)}
 
 
+def with_state(locations, others):
+    """"Waltham, MA" for "Waltham Office", if the company's other roles (others) name that town with its state."""
+    towns = {name.partition(", ")[0].lower(): name for name in _names(others).values() if ", " in name}
+    return {towns[_bare(place)] for place in locations if _bare(place) in towns}
+
+
 def cities(locations):
     """The towns in lower case, for comparing two roles: {"austin", "reno"}."""
     return {_bare(key.split(", ")[0]) or key for key in _names(locations)}
