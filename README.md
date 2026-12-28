@@ -74,9 +74,12 @@ International students applying for internships run into the same problems again
 
    **过滤**：只留下美国、最近发布、面向本科生的技术岗。地点或季节写得不清楚的岗位会保留并标出来，不会直接删掉。列表标成别的季节的岗位，只有正文写明是暑期才会放回来。列表标了"不担保"的岗位要读到正文才留下（很多只是说公司不办签证，而 CPT 实习本来就不需要）。光看职位名不知道做什么的（比如 "Development/Programming Intern"），正文写的是软件工作才留下。列表标了"仅限公民"的岗位会去掉。
 3. **Merges duplicates.** Two rows are one role if they share the company and title words, or link to
-   the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first.
+   the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first. After the
+   postings are read, copies under two names of a company, each with its own link, are joined too if the title, the
+   city and the text agree. Names that a list made from a web address ("Gh") are replaced by the one other lists use
+   for the same account ("Guardant Health").
 
-   **合并重复**：公司相同且职位名关键词相同，或者链接指向同一个岗位（在 Workday、Greenhouse、Lever、Ashby 等系统上是同一个职位 ID），就算同一个岗位。短链接会先还原成真实地址。
+   **合并重复**：公司相同且职位名关键词相同，或者链接指向同一个岗位（在 Workday、Greenhouse、Lever、Ashby 等系统上是同一个职位 ID），就算同一个岗位。短链接会先还原成真实地址。读完原帖后，同一家公司用两个名字、两个链接发的同一个岗位也会合并（职位名、城市和正文都要对得上）。有的列表直接拿网址当公司名（比如 "Gh"），会换成其他列表对同一个招聘账号用的名字（"Guardant Health"）。
 4. **Removes roles you applied to**, using your own spreadsheet (CSV or Excel, read-only). A role counts
    as applied if:
    - it links to the same posting as one of your rows, or

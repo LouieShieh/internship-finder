@@ -5,13 +5,28 @@ from pathlib import Path
 from internship_finder.filters import (INTERN, LIKELY, NO, POSSIBLE, STRONG, UNSURE, grade_title, is_underclass_program,
                                        load_exclusions)
 from internship_finder.links import apply_link, posting_keys, resolve_short_links
-from internship_finder.normalize import company_key, is_us, job_words, same_company, similarity, title_tokens
+from internship_finder.normalize import (company_key, is_us, job_words, one_letter_apart, same_company, similarity,
+                                         tidy_company, title_tokens)
 
 
 class NormalizeTest(unittest.TestCase):
     def test_company_key_ignores_legal_words_and_parentheses(self):
         self.assertEqual(company_key("The Walt Disney Company (Parks)"), "waltdisney")
         self.assertEqual(company_key("Capital One, Inc."), company_key("capital one"))
+        self.assertEqual(company_key("Port Authority of NY & NJ"), company_key("Port Authority NY NJ"))
+
+    def test_names_of_accounts_and_web_addresses(self):
+        for name, better in (("sephora.com", "Sephora"), ("Partly.Com", "Partly"),
+                             ("HenryFordHealth1", "Henry Ford Health"), ("BEUMERGroup1", "BEUMER Group"),
+                             ("Wavestone1", "Wavestone"), ("C3.ai", "C3.ai"), ("K1", "K1"),
+                             ("CrowdStrike", "CrowdStrike"), (" Acme ", "Acme")):
+            self.assertEqual(tidy_company(name), better)
+
+    def test_one_letter_apart(self):
+        for one, other, answer in (("evolvetechnology", "evolvtechnology", True), ("acme", "acne", True),
+                                   ("acme", "acmes", True), ("acme", "acme", False), ("acme", "amce", False),
+                                   ("acme", "acmeco", False)):
+            self.assertEqual((one_letter_apart(one, other), one_letter_apart(other, one)), (answer, answer))
 
     def test_names_of_one_company(self):
         for one, other in (("Bosch", "Robert Bosch LLC"), ("Bosch", "Bosch Home Comfort"), ("Rivian", "Rivian and VW"),
@@ -165,6 +180,8 @@ class PostingKeysTest(unittest.TestCase):
         for end in ("home/requisition/2372?c=acme", "requisition/2372/application?c=acme"):
             self.assertEqual(posting_keys(f"https://acme.csod.com/ux/ats/careersite/8/{end}"),
                              ("cornerstone:acme:2372", "cornerstone:acme"))
+        for end in ("externaljobs/JobDetail/531804", "en_US/externaljobs/JobDetail/Software-Intern/531804?a=b"):
+            self.assertEqual(posting_keys(f"https://acme.avature.net/{end}"), ("avature:acme:531804", "avature:acme"))
         for url in ("https://careers.ibm.com/careers/JobDetail?jobId=128824",
                     "https://careers.ibm.com/en_US/careers/JobDetail?jobId=128824&source=SN_LinkedIn"):
             self.assertEqual(posting_keys(url), ("ibm:ibm:128824", "ibm:ibm"))

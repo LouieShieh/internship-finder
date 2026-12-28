@@ -8,8 +8,9 @@ from internship_finder.config import ALL, build_settings, load_config, parse_cou
 from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import JDCheck
-from internship_finder.pipeline import (OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied, first_dates,
-                                        keep, merge, refusal_history, second_look)
+from internship_finder.pipeline import (COPY, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied,
+                                        first_dates, join_copies, keep, merge, name_employers, refusal_history,
+                                        second_look)
 from internship_finder.readers import BLOCKED, OK, Posting
 from internship_finder.sources import Listing
 
@@ -162,6 +163,46 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(roles[0].sources, {"Simplify", "vansh", "Speedy"})
         self.assertEqual(roles[0].posted, date(2026, 11, 17))
         self.assertEqual(roles[0].sponsorship, {"offers"})
+
+    def test_names_that_other_lists_know_better(self):
+        def names(url, *rows):
+            items = [listing(company=name, source=source, url=url) for name, source in rows]
+            name_employers(items, {})
+            return [item.company for item in items]
+
+        gh = "https://gh.wd1.myworkdayjobs.com/gh/job/Palo-Alto-CA/Intern_R-1"
+        self.assertEqual(names(gh, ("Gh", "Boardsweep"), ("Guardant Health", "Simplify")), ["Guardant Health"] * 2)
+        # Kept: a name that most lists use, one that a person wrote, one that other words follow.
+        for rows in ([("Gh", "Boardsweep")] * 2 + [("Guardant Health", "Simplify")],
+                     [("GH", "Boardsweep"), ("Guardant Health", "Simplify")],
+                     [("Gh", "vansh"), ("Guardant Health", "Simplify")]):
+            self.assertEqual(names(gh, *rows)[0], rows[0][0])
+        evolv = "https://apply.workable.com/evolv-technology/j/0A1B2C"
+        self.assertEqual(names(evolv, ("Evolve Technology", "Simplify"), ("Evolve Technology", "vansh"),
+                               ("Evolv Technology", "Boardsweep")), ["Evolv Technology"] * 3)
+        oracle = "https://fa-ewji-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/7"
+        self.assertEqual(names(oracle, ("Fa Ewji Saasfaprod1", "Boardsweep")), ["eClerx"])
+
+    def test_copies_that_only_show_once_the_postings_are_read(self):
+        def role(company, number, title="Data Intern", place="Cary, NC", **fields):
+            return Role(company, title, {place}, {f"https://{number}.com/jobs/1"}, sources={str(number)}, **fields)
+
+        def left(*roles, texts=()):
+            postings = {role.url: Posting(OK, text) for role, text in zip(roles, texts) if text}
+            return [other.company for other in join_copies(list(roles), postings)]
+
+        text = "You will clean data and build reports for the sales team in Python and SQL every week."
+        ours, theirs = role("Acme Foods", 1, posted=date(2026, 12, 2)), role("Acme Foods USA", 2, posted=date(2026, 12, 1))
+        self.assertEqual(left(ours, theirs, texts=(None, text)), ["Acme Foods USA"])  # the one that was read stays
+        self.assertEqual((ours.hidden, theirs.url), (COPY, "https://2.com/jobs/1"))
+        self.assertEqual((theirs.sources, len(theirs.urls), theirs.posted), ({"1", "2"}, 2, date(2026, 12, 1)))
+        # Another company needs the same text; the same company needs it as well if both were read.
+        self.assertEqual(left(role("Acme", 1), role("Zeta", 2), texts=(text, text)), ["Acme"])
+        self.assertEqual(left(role("Acme", 1), role("Zeta", 2), texts=(text,)), ["Acme", "Zeta"])
+        self.assertEqual(left(role("Acme", 1), role("Acme", 2), texts=(text, "Something else.")), ["Acme", "Acme"])
+        # Another title, another city
+        self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, title="Security Intern"), texts=(text, text))), 2)
+        self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, place="Reno, NV"), texts=(text, text))), 2)
 
     def test_the_employers_own_link_is_shown_first(self):
         links = ["https://www.dreamworkhq.com/job/1", "https://go.vansh.nyc/x", "https://zeta.com/jobs/1"]

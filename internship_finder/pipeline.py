@@ -1,13 +1,15 @@
 """The steps from raw list rows to a shortlist. Pure functions over in-memory data, so they can be tested offline."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
 from .filters import INTERN, NO, POSSIBLE, UNSURE, grade_title, is_underclass_program
 from .links import SHORT_LINK, posting_keys
-from .normalize import company_key, job_words, similarity, title_tokens
-from .places import where
+from .normalize import (company_key, job_words, one_letter_apart, same_company, similarity, tidy_company,
+                        title_tokens)
+from .places import cities, where
 from .readers import OFF_LIMITS, OK
 from .score import software_work
 from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
@@ -49,10 +51,12 @@ class Role:
     score: int = 0
     why: str = ""
 
+    chosen: str = ""  # the link to show, if it isn't the first by the rule below
+
     @property
     def url(self):
         """The link to show: the employer's own if any list has it, then a short link, then another site's page."""
-        return min(filter(None, self.urls), default="", key=lambda u: (
+        return self.chosen or min(filter(None, self.urls), default="", key=lambda u: (
             2 if OFF_LIMITS.search(u) else 1 if SHORT_LINK.search(u) else 0, u))
 
 
@@ -60,6 +64,7 @@ OTHER_SEASON = "list gives another season, and the posting doesn't say summer"
 UNREAD_REFUSAL = "list says no sponsorship, and the posting couldn't be read"
 TOO_OLD = "posted more than {days} days ago"
 BARRED = "its posting rules you out: "
+COPY = "the same job as another role here"
 
 
 def keep(listing, today, days, excluded):
@@ -78,6 +83,46 @@ def keep(listing, today, days, excluded):
     if not listing.season_known and not (INTERN.search(listing.title) or is_underclass_program(listing.title)):
         return "title: not an internship"
     return None
+
+
+# These two build names from web addresses: "Gh" for Guardant Health, whose Workday account is gh.
+GUESSED_NAMES = {"Boardsweep", "Automated"}
+ONE_WORD = re.compile(r"\w+|Fa \w{4} Saasfaprod\d")
+# Accounts that only they carry, with a name that nobody could recognize.
+ACCOUNT_NAMES = {"oracle:fa-ewji-saasfaprod1.fa.ocs": "eClerx"}
+
+
+def name_employers(listings, links):
+    """Correct company names in place, before anything is compared by them.
+
+    The lists that carry the same account on a job site vote. That replaces a name that is only the account's, and one
+    that is a letter off ("Evolve Technology", where another list and the account say "Evolv Technology").
+    """
+    def letters_of(text):
+        return re.sub(r"[\W_]", "", text.lower())
+
+    names, accounts = {}, {}
+    for item in listings:
+        item.company = tidy_company(item.company)
+        account = posting_keys(links.get(item.url, item.url))[1]
+        if account:
+            accounts[id(item)] = account
+            names.setdefault(account, Counter())[item.company] += 1
+    for item in listings:
+        account = accounts.get(id(item))
+        if not account:
+            continue
+        letters, written = letters_of(account.partition(":")[2].partition(".")[0]), letters_of(item.company)
+        votes = names[account]
+        others = [name for name, _ in votes.most_common() if letters_of(name) != letters]
+        if account in ACCOUNT_NAMES:
+            item.company = ACCOUNT_NAMES[account]
+        elif written == letters:
+            if (item.source in GUESSED_NAMES and ONE_WORD.fullmatch(item.company) and not item.company.isupper()
+                    and others and votes[others[0]] >= votes[item.company]):
+                item.company = others[0]
+        elif one_letter_apart(written, letters):
+            item.company = next((name for name in votes if letters_of(name) == letters), item.company)
 
 
 def refusal_history(listings):
@@ -173,6 +218,45 @@ def second_look(roles, checks, postings=None):
             role.grade = max(role.grade, POSSIBLE)
             kept.append(role)
     return kept
+
+
+def join_copies(roles, postings):
+    """Put copies of one job together that merge() couldn't recognize: "Chiesi" on one list and "Chiesi Farmaceutici" on
+    another, each with a link of its own. roles come best first; returns the ones that are left.
+
+    The title and a city have to be the same. If both postings were read, their texts decide as well, else the name of
+    the company does.
+    """
+    kept, texts = [], {}
+    for role in roles:
+        posting = postings.get(role.url)
+        texts[id(role)] = set(posting.text.lower().split()) if posting and posting.status == OK else None
+
+    def alike(one, other):
+        if job_words(one.title, one.locations) != job_words(other.title, other.locations):
+            return False
+        if not cities(one.locations) & cities(other.locations):
+            return False
+        ours, theirs = texts[id(one)], texts[id(other)]
+        if ours and theirs:
+            return similarity(ours, theirs) >= (0.85 if same_company(one.company, other.company) else 0.9)
+        return same_company(one.company, other.company)
+
+    for role in sorted(roles, key=lambda role: texts[id(role)] is None):  # those that were read stay
+        first = next((other for other in kept if alike(role, other)), None)
+        if first is None:
+            kept.append(role)
+            continue
+        first.chosen = first.url
+        for name in ("locations", "urls", "sources", "sponsorship", "skills"):
+            getattr(first, name).update(getattr(role, name))
+        for name in ("posted", "first_listed"):
+            setattr(first, name, min(filter(None, (getattr(first, name), getattr(role, name))), default=None))
+        first.salary = first.salary or role.salary
+        first.alike = first.alike or role.alike
+        first.applied_at_company = max(first.applied_at_company, role.applied_at_company)
+        role.hidden = COPY
+    return [role for role in roles if not role.hidden]
 
 
 def drop_barred(roles, checks, sponsorship=False, today=None):

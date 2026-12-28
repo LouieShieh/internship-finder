@@ -70,6 +70,10 @@ class SpeedyApplyTest(unittest.TestCase):
         self.assertEqual((acme.company, acme.salary, acme.posted), ("Acme", "", date(2026, 10, 21)))
         self.assertEqual(acme.locations, ["Remote in US"])
 
+    def test_a_town_that_is_not_one(self):
+        rows = parse_speedyapply(self.README.replace("San Francisco, CA", "Post, TX"), TODAY)
+        self.assertEqual(rows[0].locations, [])
+
 
 class BoardsweepTest(unittest.TestCase):
     PAGE = "\n".join([
@@ -116,7 +120,7 @@ class DreamWorkTest(unittest.TestCase):
         ]}, 2027)
         self.assertEqual((rows[0].posted, rows[0].season_known), (date(2026, 11, 15), True))
         self.assertEqual(rows[0].url, "https://www.dreamworkhq.com/job/1")
-        self.assertEqual([row.company for row in rows], ["Acme", "Beta"])
+        self.assertEqual([row.company for row in rows], ["Acme", "Beta1"])
         self.assertEqual(hourly_pay(rows[0].salary), 40)
         self.assertEqual((rows[1].posted, rows[1].salary, rows[1].locations), (date(2026, 11, 16), "", [""]))
 

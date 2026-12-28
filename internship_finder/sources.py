@@ -106,7 +106,9 @@ def parse_vansh(items, year):
 
 
 def parse_speedyapply(markdown, today):
-    """speedyapply README tables: | Company | Position | Location | [Salary] | Posting | Age |"""
+    """speedyapply README tables: | Company | Position | Location | [Salary] | Posting | Age |
+
+    It takes the "POST" in Boston Dynamics' "Waltham Office (POST)" for the town of Post, Texas."""
     rows = []
     for line in markdown.splitlines():
         if not line.startswith("| <a"):
@@ -119,7 +121,8 @@ def parse_speedyapply(markdown, today):
         age = re.match(r"(\d+)\s*(d|mo)", cells[-1])
         days = int(age.group(1)) * (30 if age.group(2) == "mo" else 1) if age else 0
         rows.append(Listing(
-            company=company, title=re.sub(r"<[^>]+>", "", cells[1]).strip(), locations=[cells[2]],
+            company=company, title=re.sub(r"<[^>]+>", "", cells[1]).strip(),
+            locations=[cells[2]] if cells[2] != "Post, TX" else [],
             url=link.group(1) if link else "", posted=today - timedelta(days=days), source="Speedy",
             salary=cells[3] if len(cells) == 6 else "",
         ))
@@ -206,8 +209,7 @@ def parse_dreamwork(data, year):
             posted = None
         top = item.get("salaryMax") or item.get("salaryMin")
         rows.append(Listing(
-            # Some names are Workday account names: "Wavestone1".
-            company=re.sub(r"(?<=[a-z]{3})1$", "", item.get("company") or ""), title=item.get("title") or "",
+            company=item.get("company") or "", title=item.get("title") or "",
             locations=[item.get("location") or ""], url=(item.get("url") or "").split("?")[0],
             posted=posted, source="DreamWork",
             salary=f"${top}/{item['salaryPeriod']}" if top and item.get("salaryPeriod") else "",

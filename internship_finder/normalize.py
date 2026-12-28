@@ -5,7 +5,8 @@ from functools import lru_cache
 
 from .places import where
 
-LEGAL_WORDS = re.compile(r"\b(inc|llc|llp|ltd|corp|corporation|co|company|the|group|technologies|holdings)\b")
+# Words that one list writes in a company name and another leaves out.
+LEGAL_WORDS = re.compile(r"\b(inc|llc|llp|ltd|corp|corporation|co|company|the|of|and|group|technologies|holdings)\b")
 # Words that say nothing about which job a title is, so they are ignored when comparing titles.
 NOISE = {"intern", "internship", "summer", "the", "and", "of", "for", "us", "usa", "-", "–", "program", "university",
          "students", "student", "opportunities", "undergraduate", "undergrad"}
@@ -25,6 +26,16 @@ SAME_WORD = {"engineering": "engineer", "engineers": "engineer", "developer": "d
 def _company_words(name):
     name = ONE_WORD_TECHNOLOGY.sub(r"\1", re.sub(r"\(.*?\)", " ", (name or "").lower()))
     return re.findall(r"[a-z0-9]+", LEGAL_WORDS.sub(" ", name))
+
+
+def tidy_company(name):
+    """"sephora.com" -> "Sephora", "HenryFordHealth1" -> "Henry Ford Health": some lists show a web address or the name
+    of an account on a job site."""
+    name = (name or "").strip()
+    if re.fullmatch(r"\w*[a-z]{3}1", name):
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", name[:-1])
+    site = re.fullmatch(r"(?i)([\w-]{3,})\.com", name)
+    return site[1][:1].upper() + site[1][1:] if site else name
 
 
 @lru_cache(maxsize=None)
@@ -61,6 +72,15 @@ def title_tokens(title, locations=()):
 def job_words(title, locations=()):
     """title_tokens with different forms of a word made equal, for titles that are probably the same job already."""
     return {SAME_WORD.get(word, word) for word in title_tokens(title, locations)}
+
+
+def one_letter_apart(one, other):
+    """True for "evolve" and "evolv", or "raythoen" and "raythoan": one letter more, less or different."""
+    short, long = sorted((one, other), key=len)
+    if len(long) - len(short) > 1 or short == long:
+        return False
+    same = next((n for n, (a, b) in enumerate(zip(short, long)) if a != b), len(short))
+    return short[same + (len(short) == len(long)):] == long[same + 1:]
 
 
 def similarity(a, b):

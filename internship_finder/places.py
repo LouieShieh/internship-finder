@@ -184,9 +184,9 @@ SAME_CITY = {"nyc": "New York, NY", "new york city": "New York, NY", "new york c
              "san francisco": "San Francisco, CA", "dc": "Washington, DC", "washington dc": "Washington, DC"}
 
 
-def shown(locations, limit=4):
-    """The places as text, each one once: "Austin, Texas, United States" and "Austin, TX" are the same."""
-    cities = {}
+def _names(locations):
+    """{lower case: how to write it} for the places, each one once."""
+    found = {}
     for place in locations:
         place = re.sub(r"\s+", " ", place).strip()
         name = re.sub(r",\s*(United States( of America)?|U\.S\.A?\.?|USA?)$|\s*\+\s*\d+$", "", place)
@@ -194,8 +194,22 @@ def shown(locations, limit=4):
         head, comma, state = name.rpartition(", ")
         code = next((code for code, full in STATES.items() if full == state.lower()), state)
         name = SAME_CITY.get(name.lower(), f"{head}, {code}" if comma else name)
-        cities.setdefault(name.lower(), name)
-    # "Seattle" next to "Seattle, WA", and "United States" next to any other place, say nothing new.
-    names = sorted(name for key, name in cities.items() if not any(other.startswith(key + ", ") for other in cities)
-                   and not (key in ("united states", "usa", "us") and len(cities) > 1))
+        found.setdefault(name.lower(), name)
+
+    # "Seattle" or "Seattle Office" next to "Seattle, WA", and "United States" next to any other place, say nothing new.
+    def known(key):
+        return any(other.startswith(city + ", ") for city in {key, _bare(key)} - {""} for other in found)
+
+    return {key: name for key, name in found.items()
+            if not known(key) and not (key in ("united states", "usa", "us", "headquarters") and len(found) > 1)}
+
+
+def cities(locations):
+    """The towns in lower case, for comparing two roles: {"austin", "reno"}."""
+    return {_bare(key.split(", ")[0]) or key for key in _names(locations)}
+
+
+def shown(locations, limit=4):
+    """The places as text: "Austin, Texas, United States" and "Austin, TX" are the same."""
+    names = sorted(_names(locations).values())
     return "; ".join(names[:limit]) + (f"; +{len(names) - limit} more" if len(names) > limit else "")

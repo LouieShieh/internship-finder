@@ -16,8 +16,9 @@ from .filters import load_exclusions
 from .h1b import load_index
 from .links import posting_keys, resolve_short_links
 from .normalize import company_key
-from .pipeline import (BARRED, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, drop_barred,
-                       first_dates, keep, merge, refusal_history, second_look, split_unread)
+from .pipeline import (BARRED, COPY, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, drop_barred,
+                       first_dates, join_copies, keep, merge, name_employers, refusal_history, second_look,
+                       split_unread)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
@@ -238,6 +239,7 @@ def main(argv=None):
                                 settings.cache_dir / "url_cache.json")
     finder = careers.Finder(settings.cache_dir / "own_sites.json", today)
     links.update(finder.links)
+    name_employers(listings, links)
     history, applied = refusal_history(listings), AppliedIndex(applied_rows, links)
 
     def put_together():
@@ -275,7 +277,8 @@ def main(argv=None):
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
     jd.add_company_rules(shortlist, checks)
-    shortlist = score_roles(second_look(shortlist, checks, postings), today, profile, postings, checks)
+    shortlist = join_copies(second_look(shortlist, checks, postings), postings)
+    shortlist = score_roles(shortlist, today, profile, postings, checks)
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         readings = read_with_ai(reader, shortlist, postings, checks)
         checks.update({url: jd.with_reading(checks[url], reading, settings.grad_window, settings.year)
@@ -284,7 +287,7 @@ def main(argv=None):
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor, today)
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
-        if reason in (OTHER_SEASON, UNREAD_REFUSAL) or reason.startswith((BARRED, "title: ")):
+        if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY) or reason.startswith((BARRED, "title: ")):
             hidden[reason] = count
     hidden_roles = [role for role in roles if role.hidden]
     add_h1b(hidden_roles, h1b_index)

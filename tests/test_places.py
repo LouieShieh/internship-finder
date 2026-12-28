@@ -1,6 +1,6 @@
 import unittest
 
-from internship_finder.places import shown, where
+from internship_finder.places import cities, shown, where
 
 
 class WhereTest(unittest.TestCase):
@@ -38,8 +38,14 @@ class ShownTest(unittest.TestCase):
                 (["Remote", "United States"], "Remote"), (["United States"], "United States"),
                 (["Seattle", "Seattle, WA"], "Seattle, WA"), (["Remote in USA"], "Remote in USA"),
                 (["E, TX", "B, TX", "D, TX", "A, TX", "C, TX", "F, TX"], "A, TX; B, TX; C, TX; D, TX; +2 more"),
+                (["Waltham Office", "Waltham, MA"], "Waltham, MA"), (["Waltham Office"], "Waltham Office"),
+                (["Headquarters", "Reno, NV"], "Reno, NV"), (["Headquarters"], "Headquarters"),
                 ([], ""), ([""], "")):
             self.assertEqual(shown(places), text)
+
+    def test_towns(self):
+        self.assertEqual(cities(["Austin, TX", "Austin, Texas, United States", "Reno Office"]), {"austin", "reno"})
+        self.assertEqual(cities(["Remote"]), {"remote"})
 
 
 if __name__ == "__main__":

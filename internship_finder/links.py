@@ -25,6 +25,8 @@ ATS_LINKS = [
     ("oracle", re.compile(r"//([^/]+)\.oraclecloud\.com/hcmUI/CandidateExperience/[^?#]*/job/(\d+)", re.I)),
     ("workable", re.compile(r"apply\.workable\.com/([^/?#]+)/j/([0-9a-f]+)", re.I)),
     ("smartrecruiters", re.compile(r"jobs\.smartrecruiters\.com/([^/?#]+)/(\d+)", re.I)),
+    ("avature", re.compile(r"//([a-z0-9-]+)\.avature\.net/(?:[a-z]{2}_[a-z]{2}/)?[^/?#]+/JobDetail/(?:[^/?#]+/)?(\d+)",
+                           re.I)),
     ("cornerstone", re.compile(r"//([a-z0-9-]+)\.csod\.com/ux/ats/careersite/\d+/(?:home/)?requisition/(\d+)", re.I)),
     ("successfactors", re.compile(r"(?=.*[?&]company=([^&#]+))(?=.*[?&]career_job_req_id=(\d+))", re.I)),
     ("amazon", re.compile(r"(amazon)\.jobs/(?:[a-z]{2}/)?jobs/(\d+)", re.I)),
