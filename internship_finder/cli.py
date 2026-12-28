@@ -276,6 +276,7 @@ def main(argv=None):
              for url, posting in postings.items() if posting.form}
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
+    jd.add_school_rule(shortlist, checks, postings, settings.schools)
     jd.add_company_rules(shortlist, checks)
     shortlist = join_copies(second_look(shortlist, checks, postings), postings)
     shortlist = score_roles(shortlist, today, profile, postings, checks)

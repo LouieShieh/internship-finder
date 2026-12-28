@@ -16,6 +16,9 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # 用来排序。程序不认识的技能，会按你写的原样去匹配。
 # skills = ["Python", "Java", "React", "PostgreSQL", "Docker"]
 # roles = ["full stack", "machine learning", "security"]     # words you like to see in a title / 你希望职位名里出现的词
+# Your school, by every name it goes by. Jobs that another school keeps for its own students are then taken out.
+# 你的学校，把各种叫法都写上。写了以后，别的学校只招自己学生的校内岗就会拿掉。
+# schools = ["University of Maryland", "UMD"]
 
 [weights]
 # Makes a part of the score count for more or less: 2 is double, 0 leaves it out. The rest of the ranking stays the same.

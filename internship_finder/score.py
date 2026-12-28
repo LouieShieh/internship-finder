@@ -208,7 +208,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
             rule, count, read = check.elsewhere
             add(-round(40 * count / read), f"other postings there: {rule}")
         for label, words in check.flags:
-            if label in jd.HARD:
+            if label in jd.HARD or label == jd.OTHER_SCHOOL:
                 add(-45, label)
             elif label == jd.NO_SPONSOR:
                 add(-3 if check.takes_opt else -12, label + (", but takes CPT/OPT" if check.takes_opt else ""))

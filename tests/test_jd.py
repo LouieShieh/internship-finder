@@ -483,6 +483,39 @@ class CompanyRulesTest(unittest.TestCase):
         self.assertFalse(any(checks[number].elsewhere for number in "2345"))
 
 
+class SchoolRuleTest(unittest.TestCase):
+    def flagged(self, text, company="Acme", schools=("University of Maryland", "UMD")):
+        role = Role(company=company, title="Data Intern", urls={"1"})
+        checks = {"1": scan(text)}
+        jd.add_school_rule([role], checks, {"1": Posting(OK, text)}, schools)
+        return dict(checks["1"].flags).get(jd.OTHER_SCHOOL)
+
+    def test_jobs_for_one_schools_own_students(self):
+        for text in ("Candidates must be eligible students enrolled at Rice University.",
+                     "Enrolled in a degree seeking program at UNM, at least half-time.",
+                     "Current student at the University of South Florida."):
+            self.assertTrue(self.flagged(text), text)
+            self.assertEqual(self.flagged(text, schools=()), None)  # no school given: nothing to compare with
+        for text in ("Enrolled at an accredited four-year college or university in the United States.",
+                     "Students enrolled at the University of Maryland.", "Enrolled at UMD or at Towson University.",
+                     "We prefer students enrolled at Rice University.", "Open to students from any College or University.",
+                     "Our founders met as students. Write Python."):
+            self.assertEqual(self.flagged(text), None, text)
+
+    def test_part_time_jobs_on_a_campus(self):
+        text = "Can you work 15 hours during the school year?"
+        self.assertEqual(self.flagged(text, "Oregon State University"), "during the school year")
+        for company in ("Acme", "University of Maryland"):
+            self.assertEqual(self.flagged(text, company), None)
+        self.assertEqual(self.flagged("A paid summer job in our lab.", "Purdue University"), None)
+
+    def test_it_closes_the_job(self):
+        role, text = Role(company="Acme", title="Data Intern", urls={"1"}), "Students enrolled at Rice University."
+        checks = {"1": scan(text)}
+        jd.add_school_rule([role], checks, {"1": Posting(OK, text)}, ["UMD"])
+        self.assertEqual(checks["1"].barred(), (jd.OTHER_SCHOOL, "Students enrolled at Rice University"))
+
+
 class WithReadingTest(unittest.TestCase):
     """What the AI found, added to what the keywords found."""
 

@@ -21,6 +21,7 @@ GRADUATE_FIRST, LONG = "graduate students preferred", "longer than a summer"
 JUNIOR_NOW = "for students who are juniors or seniors now"
 LOCAL, CAR = "must already live nearby", "needs a car or a driver's license"
 RESIDENT = "must live in the U.S. permanently"
+OTHER_SCHOOL = "for another school's own students"
 # Found only on application forms (forms.py).
 COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.S. person"
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
@@ -28,7 +29,7 @@ NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "gra
                                                "no longer open")
 GONE, TOO_LATE = "posting is gone", "application deadline is over"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
-CLOSED_TO_YOU = HARD | {RESIDENT, NOT_YOUR_YEAR, GRADUATION, SEASON, LONG, NOT_OPEN}  # no point in applying
+CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, GRADUATION, SEASON, LONG, NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
               CLASS_YEAR: {NOT_YOUR_YEAR, JUNIOR_NOW}, JUNIOR_NOW: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
               ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
@@ -307,6 +308,17 @@ NOT_CERTAIN = re.compile(r"\bmay not be able to\b|\bneed for current (visa )?spo
                          r"\bproof of their (country of )?citizenship\b", re.I)
 
 
+UNIVERSITY = re.compile(r"\b(university|college)\b", re.I)
+# "Enrolled in a degree program at UNM", "students enrolled at Rice University"; not "at an Accredited University".
+AT_ONE_SCHOOL = re.compile(
+    r"\b(?:[Ee]nrolled|[Ee]nrollment|[Rr]egistered|[Mm]atriculated|[Aa]ttending|[Ss]tudents?|"
+    r"[Uu]ndergraduates?|[Oo]pen to)\b[^.;•]{0,70}?\b(?:at|in|of|from|to|with) (?:the )?"
+    r"(?:University of (?:the )?[A-Z]\w+(?:,? [A-Z]\w+){0,2}|(?:MIT|Georgia Tech|Virginia Tech|Caltech)\b|"
+    r"(?!Accredited|An? |Any|Four|Community|American|US |U\.S|United|Local|Regional|Major|State |Bachelor|Junior|Senior|"
+    r"Your|Our|High|This|Associate|Master|Undergraduate|Graduate|Technical|Current)"
+    r"(?:[A-Z][\w&'’-]+ ){1,3}(?:University|College)\b)|"
+    r"\b[Ee]nrolled\b[^.;•]{0,60}? at (?:the )?[A-Z]{3,5}\b")
+JUST_A_WISH = re.compile(r"prefer|encourag|such as|\be\.g|for example|\bincluding\b", re.I)
 # "Currently in the junior or senior year". "Rising junior" and "completed sophomore year" are about next summer.
 _UPPER = r"(?:junior|senior)s?\b" + NOT_CLASS_YEAR
 YEAR_NOW = re.compile(
@@ -526,6 +538,29 @@ def add_company_rules(roles, checks):
         found = [rule for rule in rules if rule]
         if check and found and check.status not in (OK, CLOSED):
             check.elsewhere = (found[0], len(found), len(rules))
+
+
+def add_school_rule(roles, checks, postings, schools):
+    """Flag the jobs that a school keeps for its own students, unless it is one of yours (names as in `schools`).
+
+    Some postings say so ("must be enrolled at Rice University"). A part-time job at a university is one as well, since
+    nobody from another campus can work there between classes.
+    """
+    yours = re.compile("|".join(rf"\b{re.escape(name)}\b" for name in schools), re.I)
+    for role in roles if schools else ():
+        check = checks.get(role.url)
+        if not (check and check.readable) or OTHER_SCHOOL in check.labels:
+            continue
+        text = postings[role.url].text
+        for match in AT_ONE_SCHOOL.finditer(text):
+            around = text[max(0, match.start() - 60):match.end() + 160]
+            if not yours.search(around) and not JUST_A_WISH.search(text[max(0, match.start() - 60):match.end() + 30]):
+                check.flags.append((OTHER_SCHOOL, match[0]))
+                break
+        else:
+            part_time = [words for label, words in check.flags if label == PART_TIME]
+            if part_time and UNIVERSITY.search(role.company) and not yours.search(role.company):
+                check.flags.append((OTHER_SCHOOL, part_time[0]))
 
 
 def with_form(check, form):

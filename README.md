@@ -105,12 +105,11 @@ International students applying for internships run into the same problems again
 
    **读 JD 正文**：从最有希望的岗位开始读，标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。读过的正文保存三天，同一天再跑一次，只会去取新的和上次没读到的。
 7. **Takes out the roles you can't have**, going by each role's own posting: no visa holders, citizens or graduate
-   students only, seniors only, a graduation date that leaves yours out, not in summer, no longer open, or past the
-   deadline. The page lists
-   them at the end with the sentence that says so. `[filters] hide_no_sponsorship = true` also takes out postings that only
+   students only, seniors only, a graduation date that leaves yours out, not in summer, for another school's own
+   students, no longer open, or past the deadline. The page lists them at the end with the sentence that says so. `[filters] hide_no_sponsorship = true` also takes out postings that only
    say "we don't sponsor visas".
 
-   **拿掉投不了的岗位**，只看每个岗位自己的正文：不收签证持有者、只要公民或研究生、只要大四、毕业时间对不上、不在暑期、已经关闭，或者过了截止日。网页最下面会列出它们，并附上原文里的那句话。设 `[filters] hide_no_sponsorship = true`，只写了"不担保签证"的也会拿掉。
+   **拿掉投不了的岗位**，只看每个岗位自己的正文：不收签证持有者、只要公民或研究生、只要大四、毕业时间对不上、不在暑期、只招别的学校的在校生、已经关闭，或者过了截止日。网页最下面会列出它们，并附上原文里的那句话。设 `[filters] hide_no_sponsorship = true`，只写了"不担保签证"的也会拿掉。
 8. **Ranks** the rest with a score that explains itself (see [Ranking](#ranking--排序)).
 
    **排序**：给剩下的岗位打分，并写明每一分是怎么来的（见[排序](#ranking--排序)）。
@@ -254,6 +253,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `must live in the U.S. permanently` | "must permanently reside and work in the U.S.". It may only mean that the job isn't done from abroad; ask before you apply<br>要求长期住在美国。也可能只是说不能在国外远程做，投之前先问清楚 |
 | `needs a car or a driver's license` | "valid driver's license", "reliable transportation"<br>要驾照或者自己有车 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |
+| `for another school's own students` | "students enrolled at Rice University", or a part-time job at a university. Only checked if `schools` in `[profile]` names your school<br>只招别的学校的在校生，或者是别的大学里的兼职校内岗。在 `[profile]` 的 `schools` 里写了你的学校才会查 |
 | graduation years | Years mentioned near "graduating" / "class of". With `--grad-window`, a ⚠ means the posting's range leaves you out, for example "graduating by June 2028" when you graduate in December 2028<br>毕业年份："graduating" / "class of" 附近出现的年份。设置了 `--grad-window` 时，⚠ 表示岗位要求的毕业时间不包括你，比如岗位写 "graduating by June 2028"，而你 2028 年 12 月毕业 |
 
 Application-form questions such as "Will you now or in the future require sponsorship? Yes / No" are
