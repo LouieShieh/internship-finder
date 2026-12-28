@@ -211,7 +211,8 @@ A page that is still open in a tab loads the new chart when you come back to it.
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `ai_fit`, `ai_note` | How well the work fits you, from 0 to 10, and why. Empty unless the [AI reading](#ai-reading-optional--ai-读-jd可选) is on<br>工作内容有多适合你（0 到 10 分）和理由。没开 [AI 读 JD](#ai-reading-optional--ai-读-jd可选) 就是空的 |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
-| `company`, `title`, `locations`, `posted`, `salary` | From the lists. `posted` is the earliest date among the rows kept<br>来自列表。`posted` 取留下的几条记录里最早的日期 |
+| `company`, `title`, `locations`, `posted` | From the lists. `posted` is the earliest date among the rows kept<br>来自列表。`posted` 取留下的几条记录里最早的日期 |
+| `salary` | From the lists, else the first pay the posting states<br>来自列表；列表没写就取原帖里写的第一个薪资 |
 | `first_listed` | Filled in when a list or the employer showed the same posting even earlier: it has been open for a while, or was opened again<br>同一个岗位更早就在列表里出现过，或者公司更早就发布了，才有值：说明它已经开放很久，或者是重新开放的 |
 | `closes` | Last day to apply, if the job site or the posting gives one. No date doesn't mean no deadline<br>申请截止日，招聘网站或正文写了才有。空着不代表没有截止日 |
 | `h1b_approvals` | H-1B petitions USCIS approved for this employer in the loaded years. Blank means no name match, not zero<br>已加载年份里 USCIS 为这家雇主批准的 H-1B 数量。空白表示名字没匹配上，不等于零 |

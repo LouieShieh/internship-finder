@@ -187,6 +187,8 @@ def score_roles(roles, today, profile, postings=None, checks=None, readings=None
         role.ai_fit, role.ai_note = (reading.fit, reading.note) if reading else (None, "")
         role.jd = check.summary() if check else ""
         role.form = check.form.summary() if check and check.form else ""
+        if posting and not role.salary:  # most lists don't give any
+            role.salary = score.stated_pay(posting.text)
         if check:
             role.closes = check.closes
             role.first_listed = min(filter(None, (role.first_listed, check.published)), default=None)

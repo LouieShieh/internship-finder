@@ -63,10 +63,15 @@ def _link(role):
     return role.url if role.url.lower().startswith(("http://", "https://")) else ""
 
 
-def row(role, cells):
+def _pay(role, brief):
+    """The pay as a list gave it, else as the posting states it, else as it was copied for the introduction."""
+    return role.salary or (brief.pay if brief else "")
+
+
+def row(role, cells, brief=None):
     """One line for a spreadsheet, cells separated by tabs. {pay|-} puts "-" where the pay isn't known.
     {today} and {today+14} stay as they are: the page fills them in on the day you press the button."""
-    known = {"company": role.company, "title": role.title, "url": _link(role), "pay": role.salary,
+    known = {"company": role.company, "title": role.title, "url": _link(role), "pay": Words().pay(_pay(role, brief)),
              "location": shown(role.locations), "posted": f"{role.posted:%Y/%m/%d}" if role.posted else "",
              "closes": f"{role.closes:%Y/%m/%d}" if role.closes else ""}
 
@@ -107,7 +112,7 @@ def _warnings(role, check, words):
 
 def _facts(role, brief, today, words):
     """[(name, value)]: what you want to know before reading on."""
-    yield words("pay"), words.pay(role.salary or (brief.pay if brief else "")) or words("unknown")
+    yield words("pay"), words.pay(_pay(role, brief)) or words("unknown")
     yield words("place"), words.places(shown(role.locations), 4) or words("unknown")
     yield words("dates"), (brief.dates if brief else "") or words("unknown")
     yield words("posted"), words.day(role.posted) if role.posted else words("unknown")
@@ -167,7 +172,7 @@ def _sheet(number, last, role, posting, check, brief, today, words, cells, warni
         acts = _tag("a", words("apply_long"), class_="pill main", href=form, target="_blank", rel="noopener")
         if form != link:
             acts += _tag("a", words("original"), class_="pill", href=link, target="_blank", rel="noopener")
-    acts += _tag("button", words("copy"), class_="pill copy", data_row=row(role, cells), data_done=words("copied"),
+    acts += _tag("button", words("copy"), class_="pill copy", data_row=row(role, cells, brief), data_done=words("copied"),
                  data_failed=words("not_copied"))
     acts += _tag("button", words("remove"), class_="pill remove", data_away=words("remove"), data_back=words("restore"))
     facts = "".join(f"<div>{_tag('dt', name)}{_tag('dd', value)}</div>"
@@ -201,7 +206,7 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
     readable = bool(posting and posting.status == OK)
     marks = {"fresh": memory and not role.seen, "soon": role.closes and 0 <= (role.closes - today).days <= SOON,
              "clear": readable and not warnings}
-    pay = words.pay(role.salary or (brief.pay if brief else ""))
+    pay = words.pay(_pay(role, brief))
     firm = [role.company, words.places(shown(role.locations)), pay if len(pay) <= 30 else ""]
     if role.underclass:
         firm.append(words("young"))

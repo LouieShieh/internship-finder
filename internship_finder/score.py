@@ -61,20 +61,42 @@ GOVERNMENT_WORK = re.compile(r"\bdod\b|department of (defense|war|energy|homelan
                              r"contractor|customer|program|sector|technology)|national security|\bclassified (work|"
                              r"program|information|environment)", re.I)
 
-_MONEY = r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s?(k\b)?"
-PAY = re.compile(_MONEY + r"(?:[^$\d.]{0,25}?" + _MONEY + r")?[^$.;]{0,40}?"
-                 r"(?:\b(?:per|an?|/)\s?|/\s?)?(hour|hr|week|wk|month|mo\b|year|yr|annual)", re.I)
-HOURS = {"hour": 1, "hr": 1, "week": 40, "wk": 40, "month": 173, "mo": 173, "year": 2080, "yr": 2080, "annual": 2080}
+_AMOUNT = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?k\b)?"
+# "$25", "$25 - 40", "$25.00 to $35.00", "$25 for a sophomore, $35"
+_RANGE = rf"\$\s?{_AMOUNT}(?:\s?(?:-|–|—|\bto\b)\s?{_AMOUNT}|[^$\d.]{{0,30}}?\$\s?{_AMOUNT})?"
+PAY = re.compile(rf"(?P<hourly>\bhourly\b[^$;]{{0,60}}?)?(?P<range>{_RANGE})"
+                 r"(?:[^$.;]{0,40}?(?:\b(?:per|an?|/)\s?|/\s?)?(?P<unit>hour|hr|week|wk|month|mo\b|year|yr|annual))?", re.I)
+UNITS = {"hour": "hour", "hr": "hour", "week": "week", "wk": "week", "month": "month", "mo": "month", "year": "year",
+         "yr": "year", "annual": "year"}
+HOURS = {"hour": 1, "week": 40, "month": 173, "year": 2080}
+
+
+def _first_pay(text):
+    """(the amounts as written, their unit, the last of them per hour) for the first pay a text states, or None."""
+    for match in PAY.finditer(text or ""):
+        unit = "hour" if match["hourly"] and not match["unit"] else UNITS.get((match["unit"] or "").lower())
+        amounts = re.findall(_AMOUNT, match["range"], re.I)
+        own = re.search(r"\b(hour|hr|week|wk|month|mo|year|yr|annual)\b", match["range"], re.I)
+        if own and UNITS[own[1].lower()] != unit:  # "$5,000 per month, $40 per hour" are two different things
+            amounts, unit = amounts[:1], UNITS[own[1].lower()]
+        number = re.sub(r"[,k\s]", "", amounts[-1], flags=re.I)
+        # "$50-60K"
+        top = float(number) * (1000 if "k" in "".join(amounts).lower() else 1) / HOURS[unit] if unit else 0
+        if 10 <= top <= 250:  # outside this it is a stipend, a revenue figure or a benefit
+            return amounts, unit, top
+    return None
 
 
 def hourly_pay(text):
     """The top of the first pay range a posting states, per hour: "$1,610/week" -> 40. None if it states none."""
-    for low, low_k, high, high_k, unit in PAY.findall(text or ""):
-        amount = float((high or low).replace(",", "")) * (1000 if (high_k or low_k) else 1)
-        pay = amount / HOURS[unit.lower()]
-        if 10 <= pay <= 250:  # outside this it is a stipend, a revenue figure or a benefit
-            return round(pay)
-    return None
+    found = _first_pay(text)
+    return round(found[2]) if found else None
+
+
+def stated_pay(text):
+    """The same range in plain words: "$25.00 - $40.00 per hour". "" if the posting states none."""
+    found = _first_pay(text)
+    return " - ".join(f"${amount}" for amount in dict.fromkeys(found[0])) + f" per {found[1]}" if found else ""
 
 
 def _pattern(name):

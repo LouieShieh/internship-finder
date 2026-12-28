@@ -184,6 +184,8 @@ class Words:
         if len(found) != 1:
             return text
         low, high = (_amount(found[0][name]) for name in ("low", "high"))
+        if low == "0":  # "$0.00 - $0.00 Per Hour": a field that nobody filled in
+            return ""
         per = ""
         if unit := _UNIT.search(text):
             letter = (unit[1] or unit[2])[0].lower()

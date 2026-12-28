@@ -7,7 +7,8 @@ from internship_finder.filters import LIKELY, POSSIBLE, STRONG
 from internship_finder.pipeline import Role
 from internship_finder.questions import YES_NO, Question
 from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
-from internship_finder.score import Profile, explain, hourly_pay, rank, score, skill_names, skills_in, software_work
+from internship_finder.score import (Profile, explain, hourly_pay, rank, score, skill_names, skills_in, software_work,
+                                     stated_pay)
 
 TODAY = date(2026, 12, 23)
 WINDOW = ((2028, 12), (2030, 5))
@@ -70,8 +71,19 @@ class PayTest(unittest.TestCase):
     def test_pay_per_hour(self):
         for text, pay in (("$1,610/week", 40), ("$25.00 - $35.00 per hour", 35), ("$42.50 an hour", 42),
                           ("$95,000 - $120,000 per year", 58), ("$9,000 monthly", 52), ("$50k - $60K annually", 29),
-                          ("raised $450 million last year", None), ("a $1000 signing bonus", None), ("", None)):
+                          ("raised $450 million last year", None), ("a $1000 signing bonus", None), ("", None),
+                          ("$25 - 40/hr", 40), ("The hourly range for this position is $18.00 to $50.00.", 50),
+                          ("Hourly Pay Range $62 — $62 USD", 62), ("up to $5,000 per month, $40 per hour", 29),
+                          ("$18 per hour for sophomores, $22 per hour for juniors", 22)):
             self.assertEqual(hourly_pay(text), pay, text)
+
+    def test_the_pay_that_a_posting_states(self):
+        for text, pay in (("We manage $22 billion. Pay: $25.00-$35.00 per hour", "$25.00 - $35.00 per hour"),
+                          ("LEVEL HOURLY RATE Sophomore $18.00 Junior $22.00 Senior $22.00", "$18.00 - $22.00 per hour"),
+                          ("Hourly Rate: $24.00", "$24.00 per hour"), ("$20.00 - $20.00 an hour", "$20.00 per hour"),
+                          ("$5,690.00 - $11,210.00 per month", "$5,690.00 - $11,210.00 per month"),
+                          ("$0.00 - $0.00 Per Hour", ""), ("Competitive pay", "")):
+            self.assertEqual(stated_pay(text), pay, text)
 
 
 class ScoreTest(unittest.TestCase):

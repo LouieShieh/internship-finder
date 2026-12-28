@@ -58,6 +58,9 @@ class PageTest(unittest.TestCase):
         self.assertEqual(report.row(role, cells),
                          "-\tAcme\tData Intern today\t$30/hr\t?\t2026/12/20\t{today+14}")
         self.assertIn('data-row="Acme\tData Intern\thttps://acme.com/1\t{today}"', self.page(self.role()))
+        for pay, cell in (("$18–\u2060$35/hr", "$18–35/hr"), ("$25.00 - $40.00 per hour", "$25–40/hr"), ("", "?")):
+            self.assertEqual(report.row(self.role(salary=pay), ["{pay|?}"]), cell)
+        self.assertEqual(report.row(self.role(), ["{pay|?}"], Brief(pay="$30 per hour")), "$30/hr")
         self.assertIn('data-row="&lt;&quot;Acme"', self.page(self.role(), cells=['<"{company}']))
 
     def test_a_role(self):
@@ -190,7 +193,7 @@ class WordsTest(unittest.TestCase):
                                ("The range is $18.00 per hour - $35.50 per hour.", "$18–35.50/小时"),
                                ("$32-$37 hourly", "$32–37/小时"), ("$25 - $40 USD / Hour", "$25–40/小时"),
                                ("Hourly Rate: $24.00 to $28.00", "$24–28/小时"), ("$80k - $95k a year", "$80k–95k/年"),
-                               ("$41,600 - $65,000 Annual", "$41,600–65,000/年"),
+                               ("$41,600 - $65,000 Annual", "$41,600–65,000/年"), ("$0.00 - $0.00 Per Hour", ""),
                                ("IT: $22/hour Legal: $25/hour", "IT: $22/hour Legal: $25/hour")):
             with self.subTest(text=text):
                 self.assertEqual(chinese.pay(text), expected)
