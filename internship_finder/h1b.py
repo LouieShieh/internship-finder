@@ -30,7 +30,7 @@ ALIASES = {
     # Abbreviations
     "adi": ["analog devices"], "amd": ["advanced micro devices"], "asm": ["asm america"],
     "asm international": ["asm america"], "aws": ["amazon web services"],
-    "bcg": ["boston consulting group"], "bny": ["bank of new york mellon", "bny mellon"],
+    "bcg": ["boston consulting group"], "bmw group": ["bmw"], "bny": ["bank of new york mellon", "bny mellon"],
     "bofa": ["bank of america", "bofa"], "bp": ["bp america"],
     "cme group": ["chicago mercantile exchange"], "crh": ["crh americas"], "ctc": ["ctc trading group"],
     "drw": ["drw holdings"], "dtcc": ["depository trust clearing", "depository trust and clearing"],

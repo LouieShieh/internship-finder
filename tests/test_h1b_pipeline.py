@@ -182,6 +182,7 @@ class PipelineTest(unittest.TestCase):
                                ("Evolv Technology", "Boardsweep")), ["Evolv Technology"] * 3)
         oracle = "https://fa-ewji-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/7"
         self.assertEqual(names(oracle, ("Fa Ewji Saasfaprod1", "Boardsweep")), ["eClerx"])
+        self.assertEqual(names("https://jobs.bmwgroup.com/job/1", ("Rolls-Royce Motorcars", "Simplify")), ["BMW Group"])
 
     def test_copies_that_only_show_once_the_postings_are_read(self):
         def role(company, number, title="Data Intern", place="Cary, NC", **fields):

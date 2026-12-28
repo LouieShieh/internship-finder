@@ -91,8 +91,8 @@ def keep(listing, today, days, excluded):
 # These two build names from web addresses: "Gh" for Guardant Health, whose Workday account is gh.
 GUESSED_NAMES = {"Boardsweep", "Automated"}
 ONE_WORD = re.compile(r"\w+|Fa \w{4} Saasfaprod\d")
-# Accounts that only they carry, with a name that nobody could recognize.
-ACCOUNT_NAMES = {"oracle:fa-ewji-saasfaprod1.fa.ocs": "eClerx"}
+# Sites that the lists give a wrong name, or one that nobody could recognize.
+SITE_NAMES = {"//fa-ewji-saasfaprod1.fa.ocs.": "eClerx", "//jobs.bmwgroup.com/": "BMW Group"}
 
 
 def name_employers(listings, links):
@@ -106,8 +106,9 @@ def name_employers(listings, links):
 
     names, accounts = {}, {}
     for item in listings:
-        item.company = tidy_company(item.company)
-        account = posting_keys(links.get(item.url, item.url))[1]
+        link = links.get(item.url, item.url)
+        item.company = next((name for site, name in SITE_NAMES.items() if site in link), tidy_company(item.company))
+        account = posting_keys(link)[1]
         if account:
             accounts[id(item)] = account
             names.setdefault(account, Counter())[item.company] += 1
@@ -118,9 +119,7 @@ def name_employers(listings, links):
         letters, written = letters_of(account.partition(":")[2].partition(".")[0]), letters_of(item.company)
         votes = names[account]
         others = [name for name, _ in votes.most_common() if letters_of(name) != letters]
-        if account in ACCOUNT_NAMES:
-            item.company = ACCOUNT_NAMES[account]
-        elif written == letters:
+        if written == letters:
             if (item.source in GUESSED_NAMES and ONE_WORD.fullmatch(item.company) and not item.company.isupper()
                     and others and votes[others[0]] >= votes[item.company]):
                 item.company = others[0]
