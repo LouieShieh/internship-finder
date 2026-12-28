@@ -115,6 +115,18 @@ class ReaderTest(unittest.TestCase):
         posting = self.read("https://jobs.example.com/job/1", {"https://jobs.example.com": page})
         self.assertEqual((posting.text, posting.from_api), (LONG + "Use Python", True))
 
+    def test_cornerstone_sites(self):
+        form = "https://acme.csod.com/ux/ats/careersite/8/requisition/2372/application?c=acme"
+        page = "https://acme.csod.com/ux/ats/careersite/8/home/requisition/2372?c=acme"
+        data = json.dumps({"@type": "JobPosting", "Title": "Data Intern", "Description": f"<p>{LONG}</p>",
+                           "DatePosted": "2026-12-01T00:00:00", "ValidThrough": "2027-02-01T23:59:59"})
+        for url in (form, page):
+            posting = self.read(url, {page: f'<script type="application/ld+json">{data}</script>'})
+            self.assertEqual((posting.text, posting.from_api), (
+                LONG + "First published: 2026-12-01. Application deadline: 2027-02-01.", True))
+            self.assertEqual(self.requests, [page])
+        self.assertEqual(self.read(form, {"https://acme.csod.com": "<div id='cs-root'></div>"}).status, UNREADABLE)
+
     def test_directemployers_sites(self):
         job = "D872CCCFE882429EB9753BB824E57D05"
         url = f"https://jobs.acme.com/mason-oh/software-intern/{job}/job/"

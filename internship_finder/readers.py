@@ -288,6 +288,15 @@ def _dejobs(match):
     return _join(data.get("html_description") or data.get("description"))
 
 
+def _cornerstone(match):
+    # The lists link to the form (/requisition/2372/application). The posting is one address further, and only for search
+    # engines: the page itself is filled in by a script.
+    account, site, job = match.groups()
+    page = _page(f"https://{account}.csod.com/ux/ats/careersite/{site}/home/requisition/{job}?c={account}")
+    data = next(_job_postings(page), {})
+    return _dated(_join(data.get("description")), data.get("dateposted"), data.get("validthrough"))
+
+
 def _find(data, name):
     """Every value stored under this key, anywhere in nested JSON."""
     if isinstance(data, dict):
@@ -326,6 +335,7 @@ READERS = [(re.compile(pattern, re.I), reader) for pattern, reader in (
     (r"https://jobs\.dayforcehcm\.com/[^?#]+/jobs/\d+", _dayforce),
     (r"https://www\.comeet\.com/jobs/[^?#]+", _comeet),
     (r"https://jobs\.apple\.com/[a-z-]+/details/\d+[^?#]*", _apple),
+    (r"https://([a-z0-9-]+)\.csod\.com/ux/ats/careersite/(\d+)/(?:home/)?requisition/(\d+)", _cornerstone),
     (r"https://([^/]+)/[^/]+/[^/]+/([0-9A-F]{32})/job\b", _dejobs),
 )]
 WITH_FORM = re.compile(r"greenhouse\.io/([^/]+/jobs|embed/job_app)|jobs\.ashbyhq\.com/|jobs\.lever\.co/|"
@@ -333,7 +343,7 @@ WITH_FORM = re.compile(r"greenhouse\.io/([^/]+/jobs|embed/job_app)|jobs\.ashbyhq
 GREENHOUSE_ID = re.compile(r"[?&]gh_jid=(\d+)")
 GREENHOUSE_BOARD = re.compile(r"greenhouse\.io/(?:embed/[^\"'\s]*[?&;]for=|v1/boards/)([a-z0-9_-]+)", re.I)
 LD_JSON = re.compile(r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>")
-LD_FIELDS = ("description", "responsibilities", "qualifications", "educationRequirements", "experienceRequirements",
+LD_FIELDS = ("description", "responsibilities", "qualifications", "educationrequirements", "experiencerequirements",
              "skills")
 
 
@@ -348,7 +358,7 @@ class _Microdata(HTMLParser):
         if self.depth:
             self.depth += tag == self.tag  # count only the same tag: pages leave <p> and <li> open
             self.parts.append(" ")
-        elif dict(attrs).get("itemprop") in LD_FIELDS and tag != "meta":
+        elif (dict(attrs).get("itemprop") or "").lower() in LD_FIELDS and tag != "meta":
             self.tag, self.depth = tag, 1
 
     def handle_endtag(self, tag):
@@ -361,11 +371,9 @@ class _Microdata(HTMLParser):
             self.parts.append(data)
 
 
-def embedded_posting(page):
-    """The JobPosting data (schema.org) that a page carries for search engines, as text; "" if there is none.
-
-    It comes as a block of JSON or, on SAP SuccessFactors sites, as marks on the visible text.
-    """
+def _job_postings(page):
+    """The JobPosting objects (schema.org) in the JSON that a page carries for search engines. Their names are in lower
+    case here, because some sites write "Description"."""
     for block in LD_JSON.findall(page):
         try:
             data = json.loads(block.strip(), strict=False)
@@ -378,8 +386,17 @@ def embedded_posting(page):
                 nodes.extend(node)
             elif isinstance(node, dict):
                 if "JobPosting" in str(node.get("@type")):
-                    return _join(*(node.get(name) for name in LD_FIELDS if isinstance(node.get(name), str)))
+                    yield {name.lower(): value for name, value in node.items()}
                 nodes.extend(value for value in node.values() if isinstance(value, (list, dict)))
+
+
+def embedded_posting(page):
+    """The posting that a page carries for search engines, as text; "" if there is none.
+
+    It comes as a block of JSON or, on SAP SuccessFactors sites, as marks on the visible text.
+    """
+    for data in _job_postings(page):
+        return _join(*(data.get(name) for name in LD_FIELDS if isinstance(data.get(name), str)))
     if "schema.org/JobPosting" in page and "itemprop=" in page:
         parser = _Microdata()
         parser.feed(page)

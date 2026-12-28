@@ -276,6 +276,7 @@ posting API where there is one:
 - Rippling
 - ADP
 - Dayforce
+- Cornerstone (`csod.com`; its rules ask for 10 seconds between two requests / 它要求两次请求间隔 10 秒)
 - Breezy, Comeet, DirectEmployers, Dover, saashr
 - SAP SuccessFactors (from the marks in the page / 读页面里的标记)
 - Apple

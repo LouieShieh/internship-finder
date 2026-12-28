@@ -162,6 +162,9 @@ class PostingKeysTest(unittest.TestCase):
         self.assertEqual(posting_keys(f"https://jobs.lever.co/zoox/{uuid}")[0], f"lever:{uuid}")
         self.assertEqual(posting_keys("https://careers-acme.icims.com/jobs/12345/intern/job")[0],
                          "icims:careers-acme:12345")
+        for end in ("home/requisition/2372?c=acme", "requisition/2372/application?c=acme"):
+            self.assertEqual(posting_keys(f"https://acme.csod.com/ux/ats/careersite/8/{end}"),
+                             ("cornerstone:acme:2372", "cornerstone:acme"))
         for url in ("https://careers.ibm.com/careers/JobDetail?jobId=128824",
                     "https://careers.ibm.com/en_US/careers/JobDetail?jobId=128824&source=SN_LinkedIn"):
             self.assertEqual(posting_keys(url), ("ibm:ibm:128824", "ibm:ibm"))

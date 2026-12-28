@@ -33,8 +33,9 @@ MAX_WAIT = 30  # seconds; a longer Retry-After is treated as "not now"
 # Sites that share one front door are paced together, whatever the company's subdomain is.
 SITE_GROUPS = (("myworkdayjobs.com", "workday"), ("myworkdaysite.com", "workday"), ("icims.com", "icims"),
                ("ultipro.com", "ukg"), ("ukg.net", "ukg"), ("oraclecloud.com", "oracle"), ("adp.com", "adp"),
-               ("lever.co", "lever"))
-GAPS = {"workday": 2.0, "lever": 1.0}  # seconds between requests to one site; Lever asks for this in robots.txt
+               ("lever.co", "lever"), ("csod.com", "cornerstone"))
+# Seconds between requests to one site. Lever and Cornerstone ask for theirs in robots.txt.
+GAPS = {"workday": 2.0, "lever": 1.0, "cornerstone": 10.0}
 DEFAULT_GAP = 0.12
 # Each browser check makes the gap 1.5 times as long, up to this; answers bring it back down. Asked every 12 seconds,
 # Workday answered 46 of 81 links in a quarter of an hour before it refused six in a row.
