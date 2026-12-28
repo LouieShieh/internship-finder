@@ -16,9 +16,9 @@ from .filters import load_exclusions
 from .h1b import load_index
 from .links import posting_keys, resolve_short_links
 from .normalize import company_key
-from .pipeline import (BARRED, COPY, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b, compare_with_applied, drop_barred,
-                       first_dates, join_copies, keep, merge, name_employers, refusal_history, second_look,
-                       split_unread)
+from .pipeline import (APPLIED_COPY, BARRED, COPY, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b,
+                       compare_with_applied, drop_barred, first_dates, join_copies, keep, maybe_applied, merge,
+                       name_employers, refusal_history, second_look, split_unread)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
@@ -271,14 +271,15 @@ def main(argv=None):
 
     # Rank once on what the lists say, read the postings in that order, then rank again on what they say.
     shortlist = score_roles(shortlist, today, profile)
-    postings = read_postings(shortlist, settings)
+    applied_before = maybe_applied(roles, shortlist)
+    postings = read_postings(shortlist + applied_before, settings)
     asked = {url: forms.check(posting.form, settings.grad_window, settings.year)
              for url, posting in postings.items() if posting.form}
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
     jd.add_school_rule(shortlist, checks, postings, settings.schools)
     jd.add_company_rules(shortlist, checks)
-    shortlist = join_copies(second_look(shortlist, checks, postings), postings)
+    shortlist = join_copies(second_look(shortlist, checks, postings), postings, applied_before)
     shortlist = score_roles(shortlist, today, profile, postings, checks)
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         readings = read_with_ai(reader, shortlist, postings, checks)
@@ -288,7 +289,7 @@ def main(argv=None):
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor, today)
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
-        if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY) or reason.startswith((BARRED, "title: ")):
+        if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY, APPLIED_COPY) or reason.startswith((BARRED, "title: ")):
             hidden[reason] = count
     hidden_roles = [role for role in roles if role.hidden]
     add_h1b(hidden_roles, h1b_index)

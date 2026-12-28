@@ -84,11 +84,12 @@ International students applying for internships run into the same problems again
    as applied if:
    - it links to the same posting as one of your rows, or
    - its title is similar to one of yours at the same company, unless both links are on the same job site and give
-     different job numbers. Then it is another opening, so it stays and the page names the one it is like.
+     different job numbers. Then it is another opening, so it stays and the page names the one it is like. If its
+     text turns out to be the same as well, and the city, it is one job with two numbers and counts as applied.
 
    **去掉已投的岗位**：读你自己的投递表（CSV 或 Excel，只读）。满足以下任一条件，就算已经投过：
    - 链接和你表里某一行指向同一个岗位；
-   - 同一家公司下，职位名和你投过的某个岗位相似。如果两个链接在同一个招聘网站上、职位编号不同，那就是另一个岗位，会留下，网页上会写明它和你投过的哪个相似。
+   - 同一家公司下，职位名和你投过的某个岗位相似。如果两个链接在同一个招聘网站上、职位编号不同，那就是另一个岗位，会留下，网页上会写明它和你投过的哪个相似。读完原帖，如果正文和城市也一样，那就是同一个岗位挂了两个编号，算已经投过。
 
    Your other applications at a company are only counted and shown. They neither hide a role nor lower its score.
    Employers that take a few applications per season start counting anew at some point, and no list says when, so that

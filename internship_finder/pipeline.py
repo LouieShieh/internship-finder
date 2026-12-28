@@ -67,6 +67,8 @@ UNREAD_REFUSAL = "list says no sponsorship, and the posting couldn't be read"
 TOO_OLD = "posted more than {days} days ago"
 BARRED = "its posting rules you out: "
 COPY = "the same job as another role here"
+APPLIED = "already applied"
+APPLIED_COPY = f"{APPLIED} (the same text under another job number)"
 
 
 def keep(listing, today, days, excluded):
@@ -228,29 +230,44 @@ def second_look(roles, checks, postings=None):
     return kept
 
 
-def join_copies(roles, postings):
+def _same_title_and_town(one, other):
+    return (job_words(one.title, one.locations) == job_words(other.title, other.locations)
+            and bool(cities(one.locations) & cities(other.locations)))
+
+
+def maybe_applied(roles, shortlist):
+    """The roles you applied to that a role on the shortlist could be a copy of. Their postings settle it."""
+    return [role for role in roles if role.hidden.startswith(APPLIED)
+            and any(_same_title_and_town(role, other) for other in shortlist)]
+
+
+def join_copies(roles, postings, applied=()):
     """Put copies of one job together that merge() couldn't recognize: "Chiesi" on one list and "Chiesi Farmaceutici" on
     another, each with a link of its own. roles come best first; returns the ones that are left.
 
     The title and a city have to be the same. If both postings were read, their texts decide as well, else the name of
-    the company does.
+    the company does. A role with the text of one you applied to (applied) is hidden too, whatever its job number.
     """
     kept, texts = [], {}
-    for role in roles:
+    for role in [*roles, *applied]:
         posting = postings.get(role.url)
         texts[id(role)] = set(posting.text.lower().split()) if posting and posting.status == OK else None
 
     def alike(one, other):
-        if job_words(one.title, one.locations) != job_words(other.title, other.locations):
-            return False
-        if not cities(one.locations) & cities(other.locations):
+        if not _same_title_and_town(one, other):
             return False
         ours, theirs = texts[id(one)], texts[id(other)]
         if ours and theirs:
             return similarity(ours, theirs) >= (0.85 if same_company(one.company, other.company) else 0.9)
         return same_company(one.company, other.company)
 
-    for role in sorted(roles, key=lambda role: texts[id(role)] is None):  # those that were read stay
+    for role in roles:
+        ours = texts[id(role)]
+        if ours and any(_same_title_and_town(role, other) and similarity(ours, texts[id(other)] or set()) >= 0.95
+                        for other in applied):
+            role.hidden = APPLIED_COPY
+    remaining = [role for role in roles if not role.hidden]
+    for role in sorted(remaining, key=lambda role: texts[id(role)] is None):  # those that were read stay
         first = next((other for other in kept if alike(role, other)), None)
         if first is None:
             kept.append(role)
@@ -303,7 +320,7 @@ def compare_with_applied(roles, index):
         if not status:
             shortlist.append(role)
             continue
-        role.hidden = f"already applied ({status})"
+        role.hidden = f"{APPLIED} ({status})"
         reasons[role.hidden] += 1
         # Would the company name alone have caught it? If not, the job-site link did.
         if not index.check(role.company, role.title, ())[1]:

@@ -9,8 +9,8 @@ from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import JDCheck, check
 from internship_finder.pipeline import (COPY, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied,
-                                        first_dates, join_copies, keep, merge, name_employers, refusal_history,
-                                        second_look)
+                                        first_dates, join_copies, keep, maybe_applied, merge, name_employers,
+                                        refusal_history, second_look)
 from internship_finder.readers import BLOCKED, OK, Posting
 from internship_finder.sources import Listing
 
@@ -204,6 +204,20 @@ class PipelineTest(unittest.TestCase):
         # Another title, another city
         self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, title="Security Intern"), texts=(text, text))), 2)
         self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, place="Reno, NV"), texts=(text, text))), 2)
+
+    def test_a_copy_of_a_job_you_applied_to(self):
+        def role(company, number, title="Data Intern", hidden=""):
+            return Role(company, title, {"Cary, NC"}, {f"https://{number}.com/jobs/1"}, hidden=hidden)
+
+        text = "You will clean data and build reports for the sales team in Python and SQL every week."
+        done, copy = role("Acme", 1, hidden="already applied (same posting)"), role("Acme Home", 2)
+        other, team = role("Acme", 3, title="Security Intern"), role("Acme", 4)
+        self.assertEqual(maybe_applied([done, copy, other], [other]), [])
+        self.assertEqual(maybe_applied([done, copy, team], [copy, team]), [done])
+        postings = {role.url: Posting(OK, text) for role in (done, copy, other)}
+        postings[team.url] = Posting(OK, text.replace("sales", "security").replace("clean data", "write tools"))
+        self.assertEqual(join_copies([copy, other, team], postings, [done]), [other, team])
+        self.assertEqual(copy.hidden, "already applied (the same text under another job number)")
 
     def test_an_office_is_where_the_other_roles_say(self):
         office = listing(title="Robotics Software Intern", url="https://acme.com/2", locations=["Waltham Office"])
