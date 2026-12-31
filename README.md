@@ -244,8 +244,8 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `citizenship/clearance` | "must be a U.S. citizen", "ability to obtain a security clearance"<br>公民身份 / 安全许可：必须是美国公民、能拿到安全许可 |
 | `U.S. person/export control` | "U.S. person", ITAR, export licenses. These matter for some nationalities, so read the wording<br>U.S. Person / 出口管制：U.S. person、ITAR、出口许可。对部分国籍有影响，要读原文 |
 | `may be export-controlled` | "positions may involve technology subject to export controls". Weaker than the row above: it depends on the team and on your nationality<br>可能涉及出口管制。比上一行弱：要看具体团队和你的国籍 |
-| `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
-| `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
+| `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students, or "MS/PhD" in the employer's own title, which the lists sometimes leave out<br>只收研究生：只写了硕士或博士，没有提到本科生；或者公司自己的标题里写着 "MS/PhD"（列表有时会漏掉） |
+| `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027"), or the employer's own title says "Spring 2027"<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"），或者公司自己的标题里写着 "Spring 2027" |
 | `for a later summer` | "2028 Summer Analyst Program", with no mention of the summer you are looking for<br>招的是更晚一年的暑假：正文只写了 2028 年暑假，没提你要找的那个暑假 |
 | `longer than a summer` | "6-month internship", "duration: at least six months"; it would run into the fall term<br>长达六个月以上，会和秋季学期冲突 |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |

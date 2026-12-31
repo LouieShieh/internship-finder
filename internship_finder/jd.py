@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 
 from . import places
+from .filters import for_graduates
 from .normalize import company_key
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE
 
@@ -254,6 +255,7 @@ OTHER_START = re.compile(
     r"\b(jan|feb|mar|sep|oct|nov|dec|q1|q4)(uary|ruary|ch|t|tember|ober|ember)?\b\.?[^.;]{0,20}?20[2-3]\d|"
     r"\bfrom (early |mid[- ]|late )?(january|february|march|september|october)\b[^.;]{0,25}20[2-3]\d|"
     r"\b(january|february|september|october) (to|through|until|-|–) (early |mid[- ]|late )?[a-z]{3,9} 20[2-3]\d", re.I)
+SUMMER_WORD = re.compile(r"\bsummer\b", re.I)
 THIS_SUMMER = r"\b(may|june?|july?|aug(ust)?)\b[^.;]{{0,12}}\b{year}\b"  # "from June 7 to August 13, 2027"
 NOT_THE_JOB = re.compile(
     r"(appl(y|ication)|interview|recruit|posting|posted|review|offers?|hiring|deadline|benefits)[^.;]{0,60}", re.I)
@@ -473,6 +475,11 @@ def _first_match(pattern, ignore, text):
     return None
 
 
+def seasons(text):
+    """{"summer 2027", "fall 2027"}: the seasons a text names together with their year."""
+    return {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(text)}
+
+
 def scan(text, window=None, year=None):
     """Search a job description for restrictions. Returns a JDCheck."""
     text = html.unescape(text or "").replace("\xa0", " ")
@@ -521,7 +528,7 @@ def scan(text, window=None, year=None):
 
     # The season is read outside the graduation sentences ("graduating Spring 2028" isn't when the job is).
     rest = GRAD.sub(" ", SCHOOL_TERM.sub(" ", text))
-    found = {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(rest)}
+    found = seasons(rest)
     result.seasons = sorted(found)
     if year and found and not any(season.startswith("summer") for season in found) and not SUMMER_TOO.search(rest):
         result.flags.append((SEASON, ", ".join(result.seasons)))
@@ -584,6 +591,19 @@ def add_school_rule(roles, checks, postings, schools):
             part_time = [words for label, words in check.flags if label == PART_TIME]
             if part_time and UNIVERSITY.search(role.company) and not yours.search(role.company):
                 check.flags.append((OTHER_SCHOOL, part_time[0]))
+
+
+def add_title_rule(roles, checks, postings, year=None):
+    """Judge by the employer's own title too. The lists shorten some: "2027 Engineering Intern - MS/PhD - Infrastructure"
+    was "Engineer Intern - Infrastructure" there, and nothing in its text says that it is for graduate students. A season
+    needs its year: "Silver Spring" is a town, and "Class of Spring 2029" is after this year."""
+    for role in roles:
+        check, posting = checks.get(role.url), postings.get(role.url)
+        if check and check.readable and GRADUATE not in check.labels and for_graduates(posting.title):
+            check.flags.append((GRADUATE, posting.title))
+        named = seasons(posting.title) if check and check.readable and SEASON not in check.labels else ()
+        if year and named and not SUMMER_WORD.search(posting.title) and max(int(name[-4:]) for name in named) <= year:
+            check.flags.append((SEASON, posting.title))
 
 
 def add_distance_rule(roles, checks, near):

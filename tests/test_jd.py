@@ -426,6 +426,23 @@ class BarredTest(unittest.TestCase):
             self.assertIsNone(self.barred(text), text)
         self.assertIsNone(JDCheck(UNREADABLE).barred(True))
 
+    def test_the_employers_title(self):
+        def rule(title, text="Python."):
+            check = scan(text, WINDOW, 2027)
+            jd.add_title_rule([SimpleNamespace(url="1")], {"1": check}, {"1": Posting(OK, text, title=title)}, 2027)
+            return check.barred()
+
+        title = "2027 Engineering Intern – MS/PhD – Infrastructure (Data Foundry)"
+        self.assertEqual(rule(title), (jd.GRADUATE, title))
+        for title in ("", "2027 Engineering Intern", "BS/MS Software Intern", "Undergraduate or Graduate Intern",
+                      "Mastercard Launch Intern"):
+            self.assertIsNone(rule(title), title)
+        title = "College Intern - Spring 2027 - AI Engineering"
+        self.assertEqual(rule(title, "You will grow throughout the entire summer."), (jd.SEASON, title))
+        for title in ("Software Intern - Silver Spring, MD", "Software Intern (Graduating Spring 2029)",
+                      "Software Intern - Spring/Summer 2027", "Intern - Summer 2027 or Fall 2027"):
+            self.assertIsNone(rule(title), title)
+
     def test_two_rules_that_fit_only_one_at_a_time(self):
         both = "Completed at least 2 years at a university by the start of the internship and graduating in 2030."
         self.assertEqual(scan(both, WINDOW, 2027).barred(),

@@ -288,6 +288,7 @@ def main(argv=None):
         jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     jd.add_distance_rule(shortlist, checks, settings.near)
+    jd.add_title_rule(shortlist, checks, postings, settings.year)
     shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor, today)
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
         if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY, APPLIED_COPY) or reason.startswith((BARRED, "title: ")):

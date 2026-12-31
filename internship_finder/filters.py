@@ -122,10 +122,14 @@ UNDERCLASS = re.compile(
 )
 
 
+def for_graduates(title):
+    """True for "MS/PhD Intern", not for "BS/MS Intern"."""
+    return bool(GRADUATE.search(title) and not UNDERGRAD.search(title) and not UNDERGRAD_ANY.search(title))
+
+
 def timing_problem(title):
     """Why an undergraduate can't take this role next summer, judged from the title alone, or None."""
-    undergrad = UNDERGRAD.search(title) or UNDERGRAD_ANY.search(title)
-    if GRADUATE.search(title) and not undergrad:
+    if for_graduates(title):
         return "for graduate students"
     if re.search(r"\bhigh school\b", title, re.I):
         return "for high school students"
