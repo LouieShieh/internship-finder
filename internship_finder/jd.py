@@ -30,7 +30,7 @@ NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "gra
                                                "no longer open")
 GONE, TOO_LATE = "posting is gone", "application deadline is over"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
-CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, GRADUATION, SEASON, LATER_SUMMER, LONG,
+CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, JUNIOR_NOW, GRADUATION, SEASON, LATER_SUMMER, LONG,
                         NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
               CLASS_YEAR: {NOT_YOUR_YEAR, JUNIOR_NOW}, JUNIOR_NOW: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
@@ -335,8 +335,8 @@ YEAR_NOW = re.compile(
     r"enrolled\b", re.I)
 # Said in the same sentence, these make it a wish, or let in more students.
 NOT_JUST_NOW = re.compile(
-    r"rising|entering|upcoming|incoming|\bnext\b|prefer|priorit|\bideal|primarily|a plus|open to|\bor above\b|"
-    r"\bsoph\w+|freshm|\b(first|second)[- ]year|all levels|high school", re.I)
+    r"rising|entering|upcoming|incoming|approaching|\bnext\b|prefer|desired|priorit|\bideal|primarily|a plus|open to|"
+    r"\bor above\b|\bsoph\w+|freshm|\b(first|second)[- ]year|all levels|high school", re.I)
 
 
 def juniors_now(text):

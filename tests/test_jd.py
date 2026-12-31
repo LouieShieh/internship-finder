@@ -170,6 +170,9 @@ class ScanTest(unittest.TestCase):
                      "Currently a student. You will work with a senior engineer.",
                      "Graduating high school seniors enrolled in college courses may also apply."):
             self.assertNotIn(jd.JUNIOR_NOW, [label for label, _ in found(text)], text)
+        for text in ("Currently at the junior or senior level, or approaching it.",
+                     "DESIRED CAPABILITIES - Currently enrolled in an undergraduate program as a junior or senior."):
+            self.assertNotIn(jd.JUNIOR_NOW, [label for label, _ in found(text)], text)
         # One posting for several levels, of which only the highest is for seniors
         levels = "Level II: two years of relevant coursework. Level III: current enrollment as a senior."
         self.assertIsNone(scan(levels, ((2028, 12), (2030, 5)), 2027).barred())
@@ -405,6 +408,7 @@ class BarredTest(unittest.TestCase):
     def test_rules_that_leave_no_chance(self):
         for text, rule in (("We cannot consider OPT or CPT.", jd.VISA), ("You must be a U.S. citizen.", jd.CITIZEN),
                            ("You must be a rising senior.", jd.CLASS_YEAR), ("Class of 2027 only.", jd.GRADUATION),
+                           ("You are currently a junior or senior.", jd.JUNIOR_NOW),
                            ("To be considered for the 2028 Summer Analyst Program, apply by 01/15/2027.", jd.LATER_SUMMER)):
             self.assertEqual(self.barred(text), rule, text)
         self.assertEqual(JDCheck(CLOSED).barred(), (jd.GONE, ""))

@@ -430,7 +430,7 @@ the keyword check found it and the AI reading didn't.
 | No skills known, e.g. an unread posting<br>不知道要求什么技能，比如正文没读到 | +11 |
 | [AI reading](#ai-reading-optional--ai-读-jd可选): 4 × (fit − 5), so a posting it hasn't read counts as average<br>AI 读 JD：4 ×（契合度 − 5），没读过的按平均算 | −20 to +20 |
 | Your graduation date fits / doesn't fit (0 if Claude read the posting and found no such rule)<br>毕业时间符合 / 不符合（Claude 读过原文、说没有这条要求的不扣） | +10 / −25 |
-| Seniors only, or juniors and seniors now / rising juniors, or only preferred<br>只要大四，或者现在就得是大三、大四 / 要升大三的，或者只是优先 | −15 / −3 |
+| Seniors only / rising juniors, or only preferred<br>只要大四 / 要升大三的，或者只是优先 | −15 / −3 |
 | Closed to your class year, found by the AI reading<br>AI 读出来不收你这个年级 | −15 |
 | Graduate students preferred<br>优先研究生 | −10 |
 | Posting is gone / says it is no longer open, found by the AI reading<br>岗位已经关闭 / AI 读出来写着不再招人 | −100 / −50 |
