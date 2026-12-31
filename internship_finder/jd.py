@@ -22,6 +22,7 @@ JUNIOR_NOW = "for students who are juniors or seniors now"
 LOCAL, CAR = "must already live nearby", "needs a car or a driver's license"
 RESIDENT = "must live in the U.S. permanently"
 OTHER_SCHOOL = "for another school's own students"
+LATER_SUMMER = "for a later summer"
 # Found only on application forms (forms.py).
 COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.S. person"
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
@@ -29,10 +30,11 @@ NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "gra
                                                "no longer open")
 GONE, TOO_LATE = "posting is gone", "application deadline is over"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
-CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, GRADUATION, SEASON, LONG, NOT_OPEN}  # no point in applying
+CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, GRADUATION, SEASON, LATER_SUMMER, LONG,
+                        NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
               CLASS_YEAR: {NOT_YOUR_YEAR, JUNIOR_NOW}, JUNIOR_NOW: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
-              ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
+              SEASON: {LATER_SUMMER}, ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 # Rules that are easily taken for one another. Naming any of a group means the reader saw that something is there.
 ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT, RESIDENT},
          {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, JUNIOR_NOW, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
@@ -250,6 +252,7 @@ OTHER_START = re.compile(
     r"\b(jan|feb|mar|sep|oct|nov|dec|q1|q4)(uary|ruary|ch|t|tember|ober|ember)?\b\.?[^.;]{0,20}?20[2-3]\d|"
     r"\bfrom (early |mid[- ]|late )?(january|february|march|september|october)\b[^.;]{0,25}20[2-3]\d|"
     r"\b(january|february|september|october) (to|through|until|-|–) (early |mid[- ]|late )?[a-z]{3,9} 20[2-3]\d", re.I)
+THIS_SUMMER = r"\b(may|june?|july?|aug(ust)?)\b[^.;]{{0,12}}\b{year}\b"  # "from June 7 to August 13, 2027"
 NOT_THE_JOB = re.compile(
     r"(appl(y|ication)|interview|recruit|posting|posted|review|offers?|hiring|deadline|benefits)[^.;]{0,60}", re.I)
 OR_SUMMER = re.compile(r"\bor (in |early |mid[- ]|late )?(may|june?)\b[^.;]{0,12}20[2-3]\d", re.I)
@@ -514,7 +517,12 @@ def scan(text, window=None, year=None):
         start = _first_match(OTHER_START, NOT_THE_JOB, rest)
         if start:
             result.flags.append((SEASON, start))
-    another_year = any(season.startswith("summer") for season in found) and f"summer {year}" not in found
+    # Banks and funds hire two summers ahead: "2028 Summer Analyst Program" is on the lists for 2027. An earlier year is
+    # mostly a line left over from the last posting. The AI reading has no rule for this, so it can't dispute the flag.
+    summers = [int(season[-4:]) for season in found if season.startswith("summer")]
+    if year and summers and min(summers) > year and not re.search(THIS_SUMMER.format(year=year), rest, re.I):
+        result.flags.append((LATER_SUMMER, f"summer {min(summers)}"))
+    another_year = bool(summers) and year not in summers
     result.summer = SEASON not in result.labels and not another_year and bool(SUMMER.search(rest))
     return result
 

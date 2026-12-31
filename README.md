@@ -246,6 +246,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `may be export-controlled` | "positions may involve technology subject to export controls". Weaker than the row above: it depends on the team and on your nationality<br>可能涉及出口管制。比上一行弱：要看具体团队和你的国籍 |
 | `graduate students only` | "pursuing a Master's or PhD", with no mention of bachelor's students<br>只收研究生：只写了硕士或博士，没有提到本科生 |
 | `season` | The posting names only other seasons ("Fall 2027") or a start outside the summer ("Start date: January 2027")<br>季节不对：正文只写了别的季节（"Fall 2027"），或者开始时间不在暑假（"Start date: January 2027"） |
+| `for a later summer` | "2028 Summer Analyst Program", with no mention of the summer you are looking for<br>招的是更晚一年的暑假：正文只写了 2028 年暑假，没提你要找的那个暑假 |
 | `longer than a summer` | "6-month internship", "duration: at least six months"; it would run into the fall term<br>长达六个月以上，会和秋季学期冲突 |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
 | `for students who are juniors or seniors now` | "currently in the junior or senior year of a bachelor's degree". Only checked if you graduate later than that; a rising junior is a `class year`<br>现在就得是大三或大四。只有按你的毕业时间还不到大三时才查；要 rising junior 的算上面那一条 |

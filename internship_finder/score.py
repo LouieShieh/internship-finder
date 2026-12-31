@@ -232,7 +232,7 @@ def score(role, today, profile=None, posting=None, check=None, reading=None):
                 add(-15, label)
             elif label == jd.CAR:
                 add(-4, label)
-            elif label == jd.SEASON:
+            elif label in (jd.SEASON, jd.LATER_SUMMER):
                 add(-30, f"not summer: {words}")
             elif label == jd.LONG and jd.SEASON not in check.labels:
                 add(-30, f"{label}: {words}")

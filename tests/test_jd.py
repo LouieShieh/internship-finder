@@ -404,7 +404,8 @@ class BarredTest(unittest.TestCase):
 
     def test_rules_that_leave_no_chance(self):
         for text, rule in (("We cannot consider OPT or CPT.", jd.VISA), ("You must be a U.S. citizen.", jd.CITIZEN),
-                           ("You must be a rising senior.", jd.CLASS_YEAR), ("Class of 2027 only.", jd.GRADUATION)):
+                           ("You must be a rising senior.", jd.CLASS_YEAR), ("Class of 2027 only.", jd.GRADUATION),
+                           ("To be considered for the 2028 Summer Analyst Program, apply by 01/15/2027.", jd.LATER_SUMMER)):
             self.assertEqual(self.barred(text), rule, text)
         self.assertEqual(JDCheck(CLOSED).barred(), (jd.GONE, ""))
 
@@ -419,6 +420,16 @@ class BarredTest(unittest.TestCase):
                      "Graduating by May 2028, but will consider candidates with later dates."):
             self.assertIsNone(self.barred(text), text)
         self.assertIsNone(JDCheck(UNREADABLE).barred(True))
+
+    def test_a_later_summer(self):
+        self.assertEqual(scan("Our Summer 2028 Investment Analyst Internship.", WINDOW, 2027).barred(),
+                         (jd.LATER_SUMMER, "summer 2028"))
+        for text in ("Summer 2027 internship. The best interns come back in summer 2028.",
+                     "From June 7 to August 13, 2027. You may return in summer 2028.",
+                     "The Opportunity (Summer 2026 AI Internship)", "Graduating in summer 2029."):
+            self.assertIsNone(self.barred(text), text)
+        check = jd.with_reading(scan("The 2028 Summer Analyst Program.", WINDOW, 2027), Reading(8), WINDOW, 2027)
+        self.assertEqual(check.barred()[0], jd.LATER_SUMMER)  # the AI reading named no rule
 
     def test_the_sentence_with_the_graduation_date(self):
         for text, words in (
