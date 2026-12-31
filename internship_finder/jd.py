@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field, replace
 from datetime import date
 
+from . import places
 from .normalize import company_key
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE
 
@@ -23,6 +24,7 @@ LOCAL, CAR = "must already live nearby", "needs a car or a driver's license"
 RESIDENT = "must live in the U.S. permanently"
 OTHER_SCHOOL = "for another school's own students"
 LATER_SUMMER = "for a later summer"
+TOO_FAR = "only for people who live there already"
 # Found only on application forms (forms.py).
 COUNTS_OPT, ASKS_STATUS = "counts CPT/OPT as sponsorship", "asks if you are a U.S. person"
 # Found only by the AI reading (ai.py). The keyword check handles these in other ways.
@@ -30,11 +32,11 @@ NOT_YOUR_YEAR, GRADUATION, NO_PAY, NOT_OPEN = ("closed to your class year", "gra
                                                "no longer open")
 GONE, TOO_LATE = "posting is gone", "application deadline is over"
 HARD = {VISA, CITIZEN, US_PERSON, GRADUATE}
-CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, JUNIOR_NOW, GRADUATION, SEASON, LATER_SUMMER, LONG,
+CLOSED_TO_YOU = HARD | {RESIDENT, OTHER_SCHOOL, NOT_YOUR_YEAR, JUNIOR_NOW, GRADUATION, SEASON, LATER_SUMMER, LONG, TOO_FAR,
                         NOT_OPEN}  # no point in applying
 IMPLIED_BY = {NO_SPONSOR: {VISA}, EXPORT: {CITIZEN, US_PERSON}, GRADUATE_FIRST: {GRADUATE},
               CLASS_YEAR: {NOT_YOUR_YEAR, JUNIOR_NOW}, JUNIOR_NOW: {NOT_YOUR_YEAR}, COUNTS_OPT: {VISA},
-              SEASON: {LATER_SUMMER}, ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
+              SEASON: {LATER_SUMMER}, LOCAL: {TOO_FAR}, ASKS_STATUS: {CITIZEN, US_PERSON}}  # the stronger flag is enough
 # Rules that are easily taken for one another. Naming any of a group means the reader saw that something is there.
 ALIKE = [{VISA, CITIZEN, US_PERSON, NO_SPONSOR, EXPORT, RESIDENT},
          {GRADUATE, GRADUATE_FIRST, CLASS_YEAR, JUNIOR_NOW, NOT_YOUR_YEAR, GRADUATION}, {SEASON, LONG, PART_TIME}]
@@ -314,6 +316,8 @@ NOT_CERTAIN = re.compile(r"\bmay not be able to\b|\bneed for current (visa )?spo
                          r"\bproof of their (country of )?citizenship\b", re.I)
 
 
+# "Must already be located within commuting distance"; not "expected to live near the office", which you could.
+THERE_ALREADY = re.compile(r"\b(already|currently|local (candidates|applicants|students)|be local)\b", re.I)
 UNIVERSITY = re.compile(r"\b(university|college)\b", re.I)
 # "Enrolled in a degree program at UNM", "students enrolled at Rice University"; not "at an Accredited University".
 AT_ONE_SCHOOL = re.compile(
@@ -580,6 +584,15 @@ def add_school_rule(roles, checks, postings, schools):
             part_time = [words for label, words in check.flags if label == PART_TIME]
             if part_time and UNIVERSITY.search(role.company) and not yours.search(role.company):
                 check.flags.append((OTHER_SCHOOL, part_time[0]))
+
+
+def add_distance_rule(roles, checks, near):
+    """Take "local candidates only" for a rule that shuts you out where the job is in none of your states (near)."""
+    for role in roles if near else ():
+        check, states = checks.get(role.url), places.states(role.locations)
+        if check and states and not states & set(near):
+            check.flags = [(TOO_FAR if label == LOCAL and THERE_ALREADY.search(words) else label, words)
+                           for label, words in check.flags]
 
 
 def with_form(check, form):

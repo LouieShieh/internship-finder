@@ -23,6 +23,7 @@ class Settings:
     skills: list = field(default_factory=list)
     roles: list = field(default_factory=list)
     schools: list = field(default_factory=list)  # names of your school, for jobs kept for a school's own students
+    near: list = field(default_factory=list)  # the states you live in or near, for "local candidates only"
     weights: dict = field(default_factory=dict)  # {"h1b": 2}: that part of the score counts double
     sources: list = field(default_factory=lambda: list(SOURCE_URLS))
     source_urls: dict = field(default_factory=dict)  # override a list's URL, e.g. for another cycle
@@ -86,7 +87,7 @@ def parse_window(values):
 CONFIG_KEYS = {
     "search": {"year": "year", "days": "days", "check_jd": "check_jd", "read_minutes": "read_minutes",
                "sources": "sources", "source_urls": "source_urls"},
-    "profile": {"skills": "skills", "roles": "roles", "schools": "schools"},
+    "profile": {"skills": "skills", "roles": "roles", "schools": "schools", "near": "near"},
     "applied": {"path": "applied", "sheet": "applied_sheet", "header_row": "applied_header_row",
                 "first_data_row": "applied_first_data_row", "columns": "applied_columns"},
     "filters": {"exclude_files": "exclude_files", "default_exclusions": "default_exclusions",

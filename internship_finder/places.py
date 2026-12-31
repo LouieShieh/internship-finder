@@ -226,6 +226,11 @@ def with_state(locations, others):
     return {towns[_bare(place)] for place in locations if _bare(place) in towns}
 
 
+def states(locations):
+    """The states as abbreviations, as far as the places name them: {"TX", "NV"}."""
+    return {name.rpartition(", ")[2] for name in _names(locations).values()} & set(STATES)
+
+
 def cities(locations):
     """The towns in lower case, for comparing two roles: {"austin", "reno"}."""
     return {_bare(key.split(", ")[0]) or key for key in _names(locations)}

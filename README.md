@@ -253,6 +253,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `for students who are juniors or seniors now` | "currently in the junior or senior year of a bachelor's degree". Only checked if you graduate later than that; a rising junior is a `class year`<br>现在就得是大三或大四。只有按你的毕业时间还不到大三时才查；要 rising junior 的算上面那一条 |
 | `graduate students preferred` | "PhD students preferred"; undergraduates can still apply<br>优先研究生，本科生也可以投 |
 | `must already live nearby` | "local candidates only", "must live within commuting distance". Not flagged if they let you move there<br>只收住在当地的人。允许你搬过去的不算 |
+| `only for people who live there already` | The same, where the words leave no doubt ("must already be located within commuting distance") and the job is in none of your states. Only checked if `near` in `[profile]` names them<br>同上，但原文写死了（"must already be located within commuting distance"），而且岗位不在你附近的州。在 `[profile]` 的 `near` 里写了州才会查 |
 | `must live in the U.S. permanently` | "must permanently reside and work in the U.S.". It may only mean that the job isn't done from abroad; ask before you apply<br>要求长期住在美国。也可能只是说不能在国外远程做，投之前先问清楚 |
 | `needs a car or a driver's license` | "valid driver's license", "reliable transportation"<br>要驾照或者自己有车 |
 | `part-time/term-time` | part-time, year-round, "during the school year", 10–29 hours a week. F-1 students generally can't work off campus during the term<br>兼职 / 学期中：兼职、全年、学期中工作、每周 10–29 小时。F-1 学生学期中一般不能在校外工作 |

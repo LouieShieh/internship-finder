@@ -19,6 +19,9 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # Your school, by every name it goes by. Jobs that another school keeps for its own students are then taken out.
 # 你的学校，把各种叫法都写上。写了以后，别的学校只招自己学生的校内岗就会拿掉。
 # schools = ["University of Maryland", "UMD"]
+# The states you live in or near. "Local candidates only" then takes out the jobs in all the others.
+# 你住的州和附近的州。写了以后，别的州里写明"只收当地人"的岗位就会拿掉。
+# near = ["MD", "DC", "VA"]
 
 [weights]
 # Makes a part of the score count for more or less: 2 is double, 0 leaves it out. The rest of the ranking stays the same.

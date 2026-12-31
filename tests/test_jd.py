@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from types import SimpleNamespace
 
 from internship_finder import jd
 from internship_finder.ai import Reading
@@ -442,6 +443,19 @@ class BarredTest(unittest.TestCase):
             self.assertIsNone(self.barred(text), text)
         check = jd.with_reading(scan("The 2028 Summer Analyst Program.", WINDOW, 2027), Reading(8), WINDOW, 2027)
         self.assertEqual(check.barred()[0], jd.LATER_SUMMER)  # the AI reading named no rule
+
+    def test_only_people_who_live_there_already(self):
+        def rule(text, place, near=("MD", "DC")):
+            check = scan(text, WINDOW, 2027)
+            jd.add_distance_rule([SimpleNamespace(url="1", locations={place})], {"1": check}, near)
+            return check.barred()
+
+        for text in ("Local candidates only.", "Applicants must already be located within commuting distance of Reno."):
+            self.assertEqual(rule(text, "Reno, NV")[0], jd.TOO_FAR, text)
+            self.assertIsNone(rule(text, "Baltimore, MD"), text)
+            self.assertIsNone(rule(text, "Remote"), text)
+            self.assertIsNone(rule(text, "Reno, NV", near=()), text)
+        self.assertIsNone(rule("You are expected to reside within a reasonable commuting distance.", "Reno, NV"))
 
     def test_the_sentence_with_the_graduation_date(self):
         for text, words in (
