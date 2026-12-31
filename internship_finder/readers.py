@@ -33,7 +33,6 @@ OFF_LIMITS = re.compile(r"^https?://(www\.)?dreamworkhq\.com/", re.I)
 OK, CLOSED, BLOCKED, UNREADABLE = "ok", "closed", "blocked", "unreadable"
 SKIPPED = "skipped"  # nothing heard in this run: the site was refusing requests or not answering, or the time was up
 PAUSE = 20           # seconds to leave a refusing site alone before its second round
-PACED_FRESH_DAYS = 7  # text from sites that have to be read slowly is kept longer
 
 # What a page says when the job is gone, or only visible to employees.
 GONE = re.compile(r"no longer (accepting (applications|candidates)|available|open|active|posted)|"
@@ -513,9 +512,10 @@ def read_posting(url):
 class PostingCache:
     """Posting text on disk, one small file per link, so an interrupted run loses nothing."""
 
-    def __init__(self, folder, fresh_days=3, today=None):
+    def __init__(self, folder, fresh_days=3, paced_days=7, today=None):
         self.folder = Path(folder)
         self.fresh_days = fresh_days
+        self.paced_days = paced_days  # for sites that have to be read slowly
         self.today = today or date.today()
 
     def _path(self, url):
@@ -552,7 +552,7 @@ def read_cached(url, cache=None, reader=read_posting):
     if known and known.status == CLOSED:
         if cache.is_fresh(known):  # looked at again sooner than a text, in case the site was wrong
             return known
-    elif known and cache.is_fresh(known, PACED_FRESH_DAYS if site_of(url) in GAPS else None) \
+    elif known and cache.is_fresh(known, cache.paced_days if site_of(url) in GAPS else None) \
             and not (known.form is None and WITH_FORM.search(url)):  # kept by a version that didn't look at forms
         return known
     posting = reader(url)

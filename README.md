@@ -101,10 +101,11 @@ International students applying for internships run into the same problems again
 
    **补充 H-1B 记录**：USCIS 为这家公司批准过多少份 H-1B 申请。
 6. **Reads the job descriptions**, most promising roles first, and flags restrictive wording (see
-   [Job description check](#job-description-check--jd-检查)). Text is kept for three days, so a second run
-   the same day only fetches what is new or failed before.
+   [Job description check](#job-description-check--jd-检查)). Text is kept for three days (a week for
+   sites that have to be read slowly), so a second run the same day only fetches what is new or failed before. The best
+   roles are looked at again every day, so that a job filled since then leaves the chart.
 
-   **读 JD 正文**：从最有希望的岗位开始读，标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。读过的正文保存三天，同一天再跑一次，只会去取新的和上次没读到的。
+   **读 JD 正文**：从最有希望的岗位开始读，标出限制性的措辞（见 [JD 检查](#job-description-check--jd-检查)）。读过的正文保存三天（要慢慢读的网站保存一周），同一天再跑一次，只会去取新的和上次没读到的。排在最前面的岗位每天都会重看一遍，这几天里招满了的就会从榜上拿掉。
 7. **Takes out the roles you can't have**, going by each role's own posting: no visa holders, citizens or graduate
    students only, seniors only, a graduation date that leaves yours out, not in summer, for another school's own
    students, no longer open, or past the deadline. The page lists them at the end with the sentence that says so. `[filters] hide_no_sponsorship = true` also takes out postings that only

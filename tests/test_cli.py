@@ -12,7 +12,7 @@ from unittest import mock
 from internship_finder import brief, claude, cli, daily, jd
 from internship_finder.ai import Reading
 from internship_finder.questions import Question
-from internship_finder.readers import BLOCKED, OK, SKIPPED, Posting
+from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, Posting
 from internship_finder.senders import API
 from internship_finder.sources import Listing
 
@@ -47,7 +47,7 @@ class RunTest(unittest.TestCase):
         BOARD + "6": Posting(BLOCKED),
     }
 
-    def run_cli(self, *flags, reader=None, earlier=None):
+    def run_cli(self, *flags, reader=None, earlier=None, read_all=None):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         folder = Path(folder.name)
@@ -61,13 +61,13 @@ class RunTest(unittest.TestCase):
             (folder / "out" / "shortlist_2026-01-02.csv").write_text(earlier, encoding="utf-8-sig")
         self.asked = []
 
-        def read_all(urls, cache, progress=None, minutes=None):
+        def canned(urls, cache, progress=None, minutes=None):
             self.asked = list(urls)
             return {url: self.POSTINGS[url] for url in urls}
 
         printed, self.warned = io.StringIO(), io.StringIO()
         with mock.patch.object(cli, "load_all", lambda settings, today: (self.LISTINGS, {"Simplify": 6})), \
-                mock.patch.object(cli, "read_all", read_all), \
+                mock.patch.object(cli, "read_all", read_all or canned), \
                 mock.patch.object(claude, "Reader", reader or READER), \
                 contextlib.redirect_stdout(printed), contextlib.redirect_stderr(self.warned):
             cli.main(["--config", str(folder / "config.toml"), *flags])
@@ -103,6 +103,25 @@ class RunTest(unittest.TestCase):
         chart, left_out = self.page.split('<details class="out">')
         self.assertNotIn("Acme", chart)
         self.assertIn("Acme", left_out)
+
+    def test_the_best_roles_are_looked_at_again(self):
+        """Text kept from an earlier day can be out of date: the job may be filled by now."""
+        texts, rounds = {"1": "Write Python services.", "2": "Build React pages.", "6": "Train models."}, []
+        kept = {BOARD + number: Posting(OK, text, read_on="2026-01-05") for number, text in texts.items()}
+        now = {BOARD + "1": Posting(CLOSED), BOARD + "2": Posting(OK, texts["2"], title="MS/PhD Software Intern"),
+               BOARD + "6": Posting(BLOCKED)}
+
+        def read_all(urls, cache, progress=None, minutes=None):
+            rounds.append((sorted(urls), cache.fresh_days, cache.paced_days))
+            return {url: (kept if len(rounds) == 1 else now)[url] for url in urls}
+
+        with mock.patch.dict(self.POSTINGS, kept):
+            tables, _ = self.run_cli(read_all=read_all)
+        self.assertEqual(rounds, [(sorted(kept), 3, 7), (sorted(kept), 1, 1)])
+        self.assertEqual([row["company"] for row in tables["shortlist"]], ["Tapped"])
+        reasons = {row["company"]: row["reason"] for row in tables["dropped"]}
+        self.assertEqual(reasons["Acme"], "its posting rules you out: posting is gone")
+        self.assertEqual(reasons["Beta"], "its posting rules you out: graduate students only")
 
     def test_postings_left_for_the_next_run_are_counted_for_the_daily_one(self):
         with mock.patch.dict(self.POSTINGS, {BOARD + "2": Posting(SKIPPED)}):

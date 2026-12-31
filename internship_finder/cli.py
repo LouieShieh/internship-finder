@@ -169,6 +169,23 @@ def read_postings(roles, settings):
                     minutes=settings.read_minutes)
 
 
+def look_again(roles, postings, checks, settings, today):
+    """Ask once more for the best roles whose posting was read on an earlier day: a job filled since then has no place on
+    the chart. Other changes to a text count from the next run on."""
+    rows = settings.report_rows * 6 // 5  # some leave the chart, and others move up
+    urls = [role.url for role in roles[:rows] if role.url in postings and postings[role.url].status == OK
+            and "" < postings[role.url].read_on < today.isoformat()]
+    if not urls:
+        return
+    print(f"looking again at {len(urls)} of the best roles...", file=sys.stderr)
+    cache = PostingCache(settings.cache_dir / "postings", fresh_days=1, paced_days=1, today=today)
+    for url, posting in read_all(urls, cache, minutes=settings.read_minutes / 2).items():
+        if posting.status == CLOSED:
+            postings[url], checks[url] = posting, jd.check(posting)
+        else:
+            postings[url].title = posting.title
+
+
 def read_with_ai(reader, roles, postings, checks):
     """Let Claude read the postings that could be downloaded. Returns {url: ai.Reading}."""
     jobs = [(role, postings[role.url]) for role in roles if role.url in checks and checks[role.url].readable]
@@ -288,8 +305,13 @@ def main(argv=None):
         jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     jd.add_distance_rule(shortlist, checks, settings.near)
-    jd.add_title_rule(shortlist, checks, postings, settings.year)
-    shortlist, barred = drop_barred(shortlist, checks, settings.need_sponsor, today)
+    barred = []
+    for again in (False, True):
+        if again:
+            look_again(shortlist, postings, checks, settings, today)
+        jd.add_title_rule(shortlist, checks, postings, settings.year)
+        shortlist, out = drop_barred(shortlist, checks, settings.need_sponsor, today)
+        barred += out
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
         if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY, APPLIED_COPY) or reason.startswith((BARRED, "title: ")):
             hidden[reason] = count
