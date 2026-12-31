@@ -421,6 +421,14 @@ class BarredTest(unittest.TestCase):
             self.assertIsNone(self.barred(text), text)
         self.assertIsNone(JDCheck(UNREADABLE).barred(True))
 
+    def test_two_rules_that_fit_only_one_at_a_time(self):
+        both = "Completed at least 2 years at a university by the start of the internship and graduating in 2030."
+        self.assertEqual(scan(both, WINDOW, 2027).barred(),
+                         (jd.NOT_YOUR_YEAR, "Completed at least 2 years, and graduating in 2030"))
+        for text in ("Completed at least 2 years at a university and graduating in 2029.", "Graduating in 2030.",
+                     "Completed at least 2 years at a university.", "Rising juniors preferred. Graduating in 2030."):
+            self.assertIsNone(self.barred(text), text)
+
     def test_a_later_summer(self):
         self.assertEqual(scan("Our Summer 2028 Investment Analyst Internship.", WINDOW, 2027).barred(),
                          (jd.LATER_SUMMER, "summer 2028"))

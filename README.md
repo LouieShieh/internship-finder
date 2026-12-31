@@ -249,6 +249,7 @@ The tool reads every shortlisted posting by default (`--check-jd N` reads only t
 | `for a later summer` | "2028 Summer Analyst Program", with no mention of the summer you are looking for<br>招的是更晚一年的暑假：正文只写了 2028 年暑假，没提你要找的那个暑假 |
 | `longer than a summer` | "6-month internship", "duration: at least six months"; it would run into the fall term<br>长达六个月以上，会和秋季学期冲突 |
 | `class year` | "rising seniors", "junior or senior standing", "final-year students"<br>年级：只招升大四、要求大三或大四、毕业年级学生 |
+| `closed to your class year` | Two rules that can't both fit you: "completed at least 2 years" and "graduating in 2030" for a job in summer 2027. The AI reading finds others<br>不收你这个年级：两条要求不可能同时满足，比如 2027 年暑假的岗位既要读完两年、又要 2030 年毕业。其他情况由 AI 读出来 |
 | `for students who are juniors or seniors now` | "currently in the junior or senior year of a bachelor's degree". Only checked if you graduate later than that; a rising junior is a `class year`<br>现在就得是大三或大四。只有按你的毕业时间还不到大三时才查；要 rising junior 的算上面那一条 |
 | `graduate students preferred` | "PhD students preferred"; undergraduates can still apply<br>优先研究生，本科生也可以投 |
 | `must already live nearby` | "local candidates only", "must live within commuting distance". Not flagged if they let you move there<br>只收住在当地的人。允许你搬过去的不算 |

@@ -507,6 +507,14 @@ def scan(text, window=None, year=None):
     result.grad_mismatch = graduation_mismatch(segments, result.grad_years, window)
     result.grad_fit = bool(window and result.grad_years and not result.grad_mismatch)
 
+    # "Completed at least 2 years, graduating in 2030": each half can fit you, both together can't. Whoever has two years
+    # behind them by that summer graduates within the next two.
+    asked = next((said for label, said in result.flags if label == CLASS_YEAR), "")
+    if year and result.grad_fit and min(result.grad_years) > year + 2 and takes_juniors(asked) \
+            and not JUST_A_WISH.search(asked):
+        result.flags = [flag for flag in result.flags if flag[0] != CLASS_YEAR]
+        result.flags.append((NOT_YOUR_YEAR, f"{asked}, and graduating in {', '.join(map(str, result.grad_years))}"))
+
     # The season is read outside the graduation sentences ("graduating Spring 2028" isn't when the job is).
     rest = GRAD.sub(" ", SCHOOL_TERM.sub(" ", text))
     found = {f"{(a or d).lower()} {b or c}" for a, b, c, d in SEASON_YEAR.findall(rest)}
