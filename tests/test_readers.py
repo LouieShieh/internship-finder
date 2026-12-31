@@ -154,6 +154,19 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(self.read(url, {url: f"<p>{LONG}</p>"}).status, OK)
         self.assertEqual(self.read(url, {url: "<title>Jobs | Acme</title><div id='root'></div>"}).status, UNREADABLE)
 
+    def test_the_employers_own_title(self):
+        title = "2027 Engineering Intern - MS/PhD - Infrastructure"
+        api = "https://boards-api.greenhouse.io/v1/boards/acme/jobs/1"
+        for url, address, page in (
+                ("https://boards.greenhouse.io/acme/jobs/1", api, json.dumps({"content": LONG, "title": title})),
+                ("https://acme.com/open-positions/?gh_jid=1#/1", api, json.dumps({"content": LONG, "title": title})),
+                ("https://acme.icims.com/jobs/7/intern/job", "https://acme.icims.com/jobs/7/job?in_iframe=1",
+                 f"<title>{title} | Careers at Acme</title><p>{LONG}</p>"),
+                ("https://jobs.acme.com/7", "https://jobs.acme.com/7",
+                 f"<title>\n{title} | Acme</title><p>Requirements: {LONG}</p>")):
+            self.assertEqual(self.read(url, {address: page}).title, title, url)
+        self.assertEqual(self.read("https://boards.greenhouse.io/acme/jobs/1", {api: json.dumps({"content": LONG})}).title, "")
+
     def test_closed_and_internal_postings(self):
         greenhouse = "https://job-boards.greenhouse.io/acme/jobs/1"
         self.assertEqual(self.read(greenhouse, {"https://boards-api": http_error(404)}).status, CLOSED)

@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 
 from . import questions
@@ -53,6 +54,14 @@ class Posting:
     from_api: bool = False  # the text is the posting itself, not a whole web page
     read_on: str = ""       # ISO date the text was downloaded
     form: list | None = None  # the questions.Question list of its application form; None if there was no way to look
+    title: str = ""         # the employer's own title; the lists shorten some
+
+
+class Found(NamedTuple):
+    """What a reader got from its job site."""
+    text: str
+    title: str | None = ""
+    form: list | None = None  # only where the form is public
 
 
 class Gone(Exception):
@@ -96,7 +105,6 @@ def _join(*parts):
 
 
 # --- One reader per job site ---------------------------------------------------------------------------------
-# A reader returns the text of the posting, or (text, questions of the application form) where the form is public.
 
 def _dated(text, opened=None, closes=None):
     """Add the dates a job site gives next to the text, in fixed words that jd.py looks for."""
@@ -129,7 +137,7 @@ def _workday_posting(host, tenant, site, path):
             raise Gone from error
         raise
     info = data["jobPostingInfo"]
-    return _dated(_join(info["jobDescription"]), info.get("startDate"), info.get("endDate"))
+    return Found(_dated(_join(info["jobDescription"]), info.get("startDate"), info.get("endDate")), info.get("title"))
 
 
 def _workday(match):
@@ -154,21 +162,21 @@ def _ashby(match):
     text = _dated(_join(job.get("descriptionPlain") or job.get("descriptionHtml")), job.get("publishedAt"))
     asked = {"operationName": "ApiJobPosting", "query": ASHBY_FORM,
              "variables": {"company": unquote(match.group(1)), "job": match.group(2)}}
-    return text, _form(questions.ashby, lambda: _post(
-        "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting", asked))
+    return Found(text, job.get("title"), _form(questions.ashby, lambda: _post(
+        "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting", asked)))
 
 
 def _lever(match):
     data = _json(f"https://api.lever.co/v0/postings/{match.group(1)}/{match.group(2)}")
     lists = [f"{item.get('text', '')} {item.get('content', '')}" for item in data.get("lists", [])]
     text = _join(data.get("descriptionPlain"), *lists, data.get("additionalPlain"))
-    return text, _form(questions.lever, lambda: _page(match.group(0) + "/apply"))
+    return Found(text, data.get("text"), _form(questions.lever, lambda: _page(match.group(0) + "/apply")))
 
 
 def _greenhouse_posting(board, job_id):
     data = _json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{job_id}?questions=true")
     text = _dated(_join(data.get("content")), data.get("first_published"), data.get("application_deadline"))
-    return text, _form(questions.greenhouse, lambda: data)
+    return Found(text, data.get("title"), _form(questions.greenhouse, lambda: data))
 
 
 def _greenhouse(match):
@@ -178,8 +186,8 @@ def _greenhouse(match):
 def _smartrecruiters(match):
     data = _json(f"https://api.smartrecruiters.com/v1/companies/{match.group(1)}/postings/{match.group(2)}")
     sections = data.get("jobAd", {}).get("sections", {})
-    return _dated(_join(*(part.get("text") for part in sections.values() if isinstance(part, dict))),
-                  data.get("releasedDate"))
+    text = _join(*(part.get("text") for part in sections.values() if isinstance(part, dict)))
+    return Found(_dated(text, data.get("releasedDate")), data.get("name"))
 
 
 def _oracle(match):
@@ -188,9 +196,10 @@ def _oracle(match):
                   f"?expand=all&onlyData=true&finder=ById;Id=%22{job_id}%22,siteNumber={site}")["items"]
     if not items:
         raise Gone
-    return _dated(_join(*(items[0].get(name) for name in
-                          ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr"))),
-                  items[0].get("ExternalPostedStartDate"), items[0].get("ExternalPostedEndDate"))
+    text = _join(*(items[0].get(name) for name in
+                   ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr")))
+    return Found(_dated(text, items[0].get("ExternalPostedStartDate"), items[0].get("ExternalPostedEndDate")),
+                 items[0].get("Title"))
 
 
 EIGHTFOLD_DOMAINS = {"explore.jobs.netflix.net": "netflix.com", "careers.qualcomm.com": "qualcomm.com",
@@ -200,82 +209,89 @@ EIGHTFOLD_DOMAINS = {"explore.jobs.netflix.net": "netflix.com", "careers.qualcom
 def _eightfold(match):
     host, tenant, job_id = match.groups()
     domain = EIGHTFOLD_DOMAINS.get(host, f"{tenant}.com")
-    return _join(_json(f"https://{host}/api/apply/v2/jobs/{job_id}?domain={domain}").get("job_description"))
+    data = _json(f"https://{host}/api/apply/v2/jobs/{job_id}?domain={domain}")
+    return Found(_join(data.get("job_description")), data.get("name"))
 
 
 def _ukg(match):
     page = _page(match.group(0))
     start = page.index("CandidateOpportunityDetail(") + len("CandidateOpportunityDetail(")
     data, _ = json.JSONDecoder().raw_decode(page[start:].lstrip())
-    return _join(data.get("Description"))
+    return Found(_join(data.get("Description")), data.get("Title"))
 
 
 def _bamboohr(match):
     data = _json(f"https://{match.group(1)}.bamboohr.com/careers/{match.group(2)}/detail")
     result = data.get("result", {})
-    return (_join(result.get("jobOpening", {}).get("description")),
-            _form(questions.bamboohr, lambda: result.get("formFields")))
+    job = result.get("jobOpening", {})
+    return Found(_join(job.get("description")), job.get("jobOpeningName"),
+                 _form(questions.bamboohr, lambda: result.get("formFields")))
 
 
 def _icims(match):
     # The normal iCIMS page loads the posting in an iframe; in_iframe=1 serves the posting itself.
-    return plain_text(_page(match.group(1) + "/job?in_iframe=1"))
+    page = _page(match.group(1) + "/job?in_iframe=1")
+    return Found(plain_text(page), _page_title(page))
 
 
 def _workable(match):
     data = _json(f"https://apply.workable.com/api/v2/accounts/{match.group(1)}/jobs/{match.group(2)}")
-    return (_join(data.get("description"), data.get("requirements"), data.get("benefits")),
-            _form(questions.workable, lambda: _json(f"https://apply.workable.com/api/v1/jobs/{match.group(2)}/form")))
+    return Found(_join(data.get("description"), data.get("requirements"), data.get("benefits")), data.get("title"),
+                 _form(questions.workable,
+                       lambda: _json(f"https://apply.workable.com/api/v1/jobs/{match.group(2)}/form")))
 
 
 def _rippling(match):
     data = _json(f"https://api.rippling.com/platform/api/ats/v1/board/{match.group(1)}/jobs/{match.group(2)}")
     description = data.get("description") or {}
-    return _join(*(description.values() if isinstance(description, dict) else [description]))
+    return Found(_join(*(description.values() if isinstance(description, dict) else [description])), data.get("name"))
 
 
 def _breezy(match):
-    return plain_text(_page(match.group(1)))  # without /apply, which shows only the form
+    page = _page(match.group(1))  # without /apply, which shows only the form
+    return Found(plain_text(page), _page_title(page))
 
 
 def _adp(match):
     client, job_id = match.group("cid"), match.group("job")
     data = _json("https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions/"
                  f"{job_id}?cid={client}&lang=en_US&locale=en_US")
-    return _join(data.get("requisitionDescription"))
+    return Found(_join(data.get("requisitionDescription")), data.get("requisitionTitle"))
 
 
 def _saashr(match):
     host, company, job_id = match.groups()
     data = _json(f"https://{host}/ta/rest/ui/recruitment/companies/%7C{company}/job-requisitions/{job_id}?lang=en-US")
-    return _join(data.get("job_description"), data.get("job_requirement"))
+    return Found(_join(data.get("job_description"), data.get("job_requirement")), data.get("job_title"))
 
 
 def _dover(match):
     data = _json(f"https://app.dover.com/api/v1/inbound/application-portal-job/{match.group(1)}")
-    return _join(data.get("user_provided_description"))
+    return Found(_join(data.get("user_provided_description")), data.get("title"))
 
 
 def _dayforce(match):
     page = _page(match.group(0))
     data = json.loads(re.search(r'(?s)<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page).group(1))
     content = next(_find(data, "jobPostingContent"))
-    return _join(*(content.get(name) for name in ("jobDescriptionHeader", "jobDescription", "jobDescriptionFooter")))
+    text = _join(*(content.get(name) for name in ("jobDescriptionHeader", "jobDescription", "jobDescriptionFooter")))
+    return Found(text, next(_find(data, "jobData"), {}).get("jobTitle"))
 
 
 def _comeet(match):
     page = _page(match.group(0))
     data, _ = json.JSONDecoder().raw_decode(page[re.search(r"POSITION_DATA\s*=\s*", page).end():])
     details = data.get("custom_fields", {}).get("details", [])
-    return _join(*(f"{part.get('name')}: {part.get('value')}" for part in details))
+    return Found(_join(*(f"{part.get('name')}: {part.get('value')}" for part in details)), data.get("name"))
 
 
 def _apple(match):
     page = _page(match.group(0))
     raw = re.search(r'(?s)__staticRouterHydrationData = JSON\.parse\(("(?:[^"\\]|\\.)*")\)', page).group(1)
     job = next(_find(json.loads(json.loads(raw)), "jobsData"))
-    return _join(*(job.get(name) for name in ("jobSummary", "description", "responsibilities", "minimumQualifications",
+    text = _join(*(job.get(name) for name in ("jobSummary", "description", "responsibilities", "minimumQualifications",
                                               "preferredQualifications", "educationAndExperience")))
+    return Found(text, job.get("postingTitle"))
 
 
 def _dejobs(match):
@@ -285,7 +301,7 @@ def _dejobs(match):
         data = _json(f"https://microsites.dejobs.org/{host.replace('.', '-')}/data/{job_id.upper()}.json")
     except urllib.error.HTTPError as error:
         raise ValueError("not a DirectEmployers site") from error  # so a 404 here doesn't mean the job is gone
-    return _join(data.get("html_description") or data.get("description"))
+    return Found(_join(data.get("html_description") or data.get("description")), data.get("title"))
 
 
 def _cornerstone(match):
@@ -294,7 +310,14 @@ def _cornerstone(match):
     account, site, job = match.groups()
     page = _page(f"https://{account}.csod.com/ux/ats/careersite/{site}/home/requisition/{job}?c={account}")
     data = next(_job_postings(page), {})
-    return _dated(_join(data.get("description")), data.get("dateposted"), data.get("validthrough"))
+    return Found(_dated(_join(data.get("description")), data.get("dateposted"), data.get("validthrough")),
+                 data.get("title"))
+
+
+def _page_title(page):
+    """"AI Engineer Intern" for a page called "AI Engineer Intern | Acme Careers"."""
+    title = PAGE_TITLE.search(page)
+    return plain_text(title.group(1)).split(" | ")[0] if title else ""
 
 
 def _find(data, name):
@@ -342,6 +365,7 @@ WITH_FORM = re.compile(r"greenhouse\.io/([^/]+/jobs|embed/job_app)|jobs\.ashbyhq
                        r"apply\.workable\.com/|\.bamboohr\.com/careers/", re.I)
 GREENHOUSE_ID = re.compile(r"[?&]gh_jid=(\d+)")
 GREENHOUSE_BOARD = re.compile(r"greenhouse\.io/(?:embed/[^\"'\s]*[?&;]for=|v1/boards/)([a-z0-9_-]+)", re.I)
+PAGE_TITLE = re.compile(r"(?is)<title[^>]*>(.*?)</title>")
 LD_JSON = re.compile(r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>")
 LD_FIELDS = ("description", "responsibilities", "qualifications", "educationrequirements", "experiencerequirements",
              "skills")
@@ -410,7 +434,7 @@ def _read_with(url):
     if match is None:
         return None
     try:
-        found = reader(match)
+        text, title, form = reader(match)
     except Gone:
         return Posting(CLOSED)
     except urllib.error.HTTPError as error:
@@ -419,9 +443,8 @@ def _read_with(url):
         raise
     except Exception:  # the endpoint changed shape or failed; the page itself may still work
         return None
-    text, form = found if isinstance(found, tuple) else (found, None)
     # A reader that returns a whole page (iCIMS) can still get an empty shell.
-    return Posting(OK, text, True, form=form) if len(text) >= 200 else None
+    return Posting(OK, text, True, form=form, title=title or "") if len(text) >= 200 else None
 
 
 def _greenhouse_by_name(url):
@@ -436,11 +459,11 @@ def _greenhouse_by_name(url):
     name = (urlsplit(url).hostname or "").split(".")[-2:][0]
     for board in dict.fromkeys((name, re.sub(r"^weare|(careers|jobs)$", "", name))):
         try:
-            text, form = _greenhouse_posting(board, job.group(1))
+            text, title, form = _greenhouse_posting(board, job.group(1))
         except Exception:
             continue
         if text:
-            return Posting(OK, text, True, form=form)
+            return Posting(OK, text, True, form=form, title=title or "")
     return None
 
 
@@ -456,13 +479,14 @@ def _read_page(url):
         posting = _read_with(f"https://boards.greenhouse.io/{board.group(1)}/jobs/{job.group(1)}")
         if posting:
             return posting
-    text = embedded_posting(page)
+    text, title = embedded_posting(page), _page_title(page)
     if text:
-        return Posting(OK, text, True)
+        return Posting(OK, text, True, title=title)
     text = plain_text(page)
     if (GONE.search(text) and len(text) < 20_000) or (NOT_FOUND.search(text) and len(text) < 500):
         return Posting(CLOSED)
-    return Posting(OK, text) if len(text) <= MAX_PAGE_TEXT and JD_WORDS.search(text) else Posting(UNREADABLE)
+    readable = len(text) <= MAX_PAGE_TEXT and JD_WORDS.search(text)
+    return Posting(OK, text, title=title) if readable else Posting(UNREADABLE)
 
 
 def read_posting(url):
