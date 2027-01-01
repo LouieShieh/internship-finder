@@ -7,7 +7,7 @@ from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.jd import GRADUATE, JDCheck, check
+from internship_finder.jd import CITIZEN, GRADUATE, JDCheck, check
 from internship_finder.pipeline import (COPY, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied,
                                         drop_barred, first_dates, join_copies, keep, maybe_applied, merge,
                                         name_employers, refusal_history, second_look, switch_versions, versions)
@@ -219,6 +219,11 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(role.url, unread)
         self.assertEqual(switch_versions([role], {**checks, undergraduates: fine}), [role])
         self.assertEqual((role.url, drop_barred([role], {undergraduates: fine})[0]), (undergraduates, [role]))
+        # What a company says about visas holds for its other postings too, unless they were read.
+        citizens = {**checks, undergraduates: JDCheck(flags=[(CITIZEN, "US citizens only")])}
+        self.assertEqual(switch_versions([role], citizens), [])
+        self.assertEqual(switch_versions([role], {**citizens, unread: fine}), [role])
+        role.chosen = undergraduates
         # If every posting rules you out, the link stays, and the role goes.
         gone = {graduates: closed, undergraduates: JDCheck("closed"), unread: closed}
         self.assertEqual((switch_versions([role], gone), role.url), ([], undergraduates))

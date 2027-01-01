@@ -297,7 +297,10 @@ def versions(role):
 
 def switch_versions(roles, checks, sponsorship=False, today=None):
     """Where the posting a role shows rules you out or is gone, show another one of its postings that doesn't. Returns the
-    roles that changed. One that could be read is better than one that couldn't; otherwise the link stays."""
+    roles that changed. One that could be read is better than one that couldn't; otherwise the link stays.
+
+    Who may work in the US is mostly the same for all jobs of a company (jd.add_company_rules), so only a posting that
+    was read can take the place of one that shuts out visa holders."""
     def trouble(url):
         check = checks.get(url)
         if check and check.barred(sponsorship, today):
@@ -307,9 +310,11 @@ def switch_versions(roles, checks, sponsorship=False, today=None):
     changed = []
     for role in roles:
         best = min(versions(role), key=trouble, default=role.url)
-        if best != role.url:
-            role.chosen = best
-            changed.append(role)
+        rule = checks[role.url].barred(sponsorship, today) if role.url in checks else None
+        if best == role.url or rule and rule[0] in jd.ABOUT_STATUS and trouble(best):
+            continue
+        role.chosen = best
+        changed.append(role)
     return changed
 
 
