@@ -18,7 +18,7 @@ from .links import posting_keys, resolve_short_links
 from .normalize import company_key
 from .pipeline import (APPLIED_COPY, BARRED, COPY, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b,
                        compare_with_applied, drop_barred, first_dates, join_copies, keep, maybe_applied, merge,
-                       name_employers, refusal_history, second_look, split_unread)
+                       name_employers, refusal_history, second_look, split_unread, switch_versions, versions)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
@@ -155,8 +155,8 @@ def dropped_rows(dropped, hidden):
 
 
 def read_postings(roles, settings):
-    """Download the postings of the most promising roles. Returns {url: Posting}."""
-    urls = [role.url for role in roles[: settings.check_jd] if role.url]
+    """Download the postings of the most promising roles, every version of each. Returns {url: Posting}."""
+    urls = [url for role in roles[: settings.check_jd] for url in versions(role)]
     if not urls:
         return {}
 
@@ -294,6 +294,7 @@ def main(argv=None):
              for url, posting in postings.items() if posting.form}
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
+    switch_versions(shortlist, checks, settings.need_sponsor, today)
     jd.add_school_rule(shortlist, checks, postings, settings.schools)
     jd.add_company_rules(shortlist, checks)
     shortlist = join_copies(second_look(shortlist, checks, postings), postings, applied_before)

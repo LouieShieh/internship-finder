@@ -77,9 +77,10 @@ International students applying for internships run into the same problems again
    the same posting (same job ID on Workday, Greenhouse, Lever, Ashby, ...). Short links are followed first. After the
    postings are read, copies under two names of a company, each with its own link, are joined too if the title, the
    city and the text agree. Names that a list made from a web address ("Gh") are replaced by the one other lists use
-   for the same account ("Guardant Health").
+   for the same account ("Guardant Health"). If a role covers several postings, such as one for undergraduates and
+   one for graduate students, all of them are read, and it shows one that you can apply to.
 
-   **合并重复**：公司相同且职位名关键词相同，或者链接指向同一个岗位（在 Workday、Greenhouse、Lever、Ashby 等系统上是同一个职位 ID），就算同一个岗位。短链接会先还原成真实地址。读完原帖后，同一家公司用两个名字、两个链接发的同一个岗位也会合并（职位名、城市和正文都要对得上）。有的列表直接拿网址当公司名（比如 "Gh"），会换成其他列表对同一个招聘账号用的名字（"Guardant Health"）。
+   **合并重复**：公司相同且职位名关键词相同，或者链接指向同一个岗位（在 Workday、Greenhouse、Lever、Ashby 等系统上是同一个职位 ID），就算同一个岗位。短链接会先还原成真实地址。读完原帖后，同一家公司用两个名字、两个链接发的同一个岗位也会合并（职位名、城市和正文都要对得上）。有的列表直接拿网址当公司名（比如 "Gh"），会换成其他列表对同一个招聘账号用的名字（"Guardant Health"）。一个岗位下面如果有好几个职位（比如本科生一个、研究生一个），每个都会读，显示你能投的那个。
 4. **Removes roles you applied to**, using your own spreadsheet (CSV or Excel, read-only). A role counts
    as applied if:
    - it links to the same posting as one of your rows, or

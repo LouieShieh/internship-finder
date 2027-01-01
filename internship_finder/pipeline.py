@@ -284,6 +284,35 @@ def join_copies(roles, postings, applied=()):
     return [role for role in roles if not role.hidden]
 
 
+def versions(role):
+    """The links of the different postings that a role covers, the one it shows first. An employer can have one title open
+    several times: for undergraduates and for graduate students, or once for each city."""
+    links = {}
+    for url in filter(None, [role.url, *sorted(filter(None, role.urls))]):
+        posting, _ = posting_keys(url)
+        if url == role.url or posting and not OFF_LIMITS.search(url):
+            links.setdefault(posting or url, url)
+    return list(links.values())
+
+
+def switch_versions(roles, checks, sponsorship=False, today=None):
+    """Where the posting a role shows rules you out or is gone, show another one of its postings that doesn't. Returns the
+    roles that changed. One that could be read is better than one that couldn't; otherwise the link stays."""
+    def trouble(url):
+        check = checks.get(url)
+        if check and check.barred(sponsorship, today):
+            return 2
+        return 0 if check and check.readable else 1
+
+    changed = []
+    for role in roles:
+        best = min(versions(role), key=trouble, default=role.url)
+        if best != role.url:
+            role.chosen = best
+            changed.append(role)
+    return changed
+
+
 def drop_barred(roles, checks, sponsorship=False, today=None):
     """Split off the roles you can't take, going by their own postings: (roles left, [(role, (rule, its words))])."""
     kept, barred = [], []

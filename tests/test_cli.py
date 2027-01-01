@@ -123,6 +123,22 @@ class RunTest(unittest.TestCase):
         self.assertEqual(reasons["Acme"], "its posting rules you out: posting is gone")
         self.assertEqual(reasons["Beta"], "its posting rules you out: graduate students only")
 
+    def twice(self, first, second, **options):
+        """Run with Acme's job open under two numbers. Returns the chart's link for it, or the reason it was left out."""
+        with mock.patch.object(self, "LISTINGS", [*self.LISTINGS, listing("Acme", "Software Engineer Intern", 7)]), \
+                mock.patch.dict(self.POSTINGS, {BOARD + "1": first, BOARD + "7": second}):
+            tables, _ = self.run_cli(*options.pop("flags", ()), **options)
+        return next((row["url"] if "url" in row and "reason" not in row else row["reason"]
+                     for row in tables["shortlist"] + tables["dropped"] if row["company"] == "Acme"), None)
+
+    def test_a_title_open_for_graduates_and_for_undergraduates(self):
+        graduates = Posting(OK, "Currently pursuing a Master's degree. Graduate students only.")
+        undergraduates = Posting(OK, "You will write Python. For undergraduate students.")
+        self.assertEqual(self.twice(graduates, undergraduates), BOARD + "7")
+        self.assertEqual(self.twice(undergraduates, graduates), BOARD + "1")
+        self.assertEqual(self.twice(Posting(CLOSED), undergraduates), BOARD + "7")
+        self.assertEqual(self.twice(graduates, Posting(CLOSED)), "its posting rules you out: graduate students only")
+
     def test_postings_left_for_the_next_run_are_counted_for_the_daily_one(self):
         with mock.patch.dict(self.POSTINGS, {BOARD + "2": Posting(SKIPPED)}):
             _, printed = self.run_cli()

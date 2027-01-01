@@ -7,10 +7,10 @@ from internship_finder.applied import AppliedIndex
 from internship_finder.config import ALL, build_settings, load_config, parse_count
 from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
-from internship_finder.jd import JDCheck, check
+from internship_finder.jd import GRADUATE, JDCheck, check
 from internship_finder.pipeline import (COPY, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied,
-                                        first_dates, join_copies, keep, maybe_applied, merge, name_employers,
-                                        refusal_history, second_look)
+                                        drop_barred, first_dates, join_copies, keep, maybe_applied, merge,
+                                        name_employers, refusal_history, second_look, switch_versions, versions)
 from internship_finder.readers import BLOCKED, OK, Posting
 from internship_finder.sources import Listing
 
@@ -204,6 +204,25 @@ class PipelineTest(unittest.TestCase):
         # Another title, another city
         self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, title="Security Intern"), texts=(text, text))), 2)
         self.assertEqual(len(left(role("Acme", 1), role("Acme", 2, place="Reno, NV"), texts=(text, text))), 2)
+
+    def test_a_title_that_is_open_twice(self):
+        board = "https://boards.greenhouse.io/acme/jobs/"
+        graduates, undergraduates, unread = (f"{board}{number}" for number in (1, 2, 3))
+        rows = [listing(url=url) for url in (undergraduates, graduates, unread)]
+        rows += [listing(url=url) for url in (graduates + "?gh_src=x", "https://www.dreamworkhq.com/job/1")]
+        role, = merge(rows, {})
+        self.assertEqual(versions(role), [graduates, undergraduates, unread])  # one link for each posting
+        closed, fine, blocked = JDCheck(flags=[(GRADUATE, "Master's students")]), JDCheck(), JDCheck("blocked")
+        self.assertEqual(switch_versions([role], {graduates: fine, undergraduates: fine}), [])
+        checks = {graduates: closed, undergraduates: closed, unread: blocked}
+        self.assertEqual(switch_versions([role], checks), [role])
+        self.assertEqual(role.url, unread)
+        self.assertEqual(switch_versions([role], {**checks, undergraduates: fine}), [role])
+        self.assertEqual((role.url, drop_barred([role], {undergraduates: fine})[0]), (undergraduates, [role]))
+        # If every posting rules you out, the link stays, and the role goes.
+        gone = {graduates: closed, undergraduates: JDCheck("closed"), unread: closed}
+        self.assertEqual((switch_versions([role], gone), role.url), ([], undergraduates))
+        self.assertEqual(drop_barred([role], gone)[0], [])
 
     def test_a_copy_of_a_job_you_applied_to(self):
         def role(company, number, title="Data Intern", hidden=""):
