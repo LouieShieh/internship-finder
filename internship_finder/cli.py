@@ -299,10 +299,16 @@ def main(argv=None):
     jd.add_company_rules(shortlist, checks)
     shortlist = join_copies(second_look(shortlist, checks, postings), postings, applied_before)
     shortlist = score_roles(shortlist, today, profile, postings, checks)
-    if reader:  # in this order, so that a run that reaches its limit has read the best roles
-        readings = read_with_ai(reader, shortlist, postings, checks)
+    readings = {}
+
+    def ask_ai(roles):
+        found = read_with_ai(reader, roles, postings, checks)
+        readings.update(found)
         checks.update({url: jd.with_reading(checks[url], reading, settings.grad_window, settings.year)
-                       for url, reading in readings.items()})
+                       for url, reading in found.items()})
+
+    if reader:  # in this order, so that a run that reaches its limit has read the best roles
+        ask_ai(shortlist)
         jd.add_company_rules(shortlist, checks)
         shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
     jd.add_distance_rule(shortlist, checks, settings.near)
@@ -311,6 +317,16 @@ def main(argv=None):
         if again:
             look_again(shortlist, postings, checks, settings, today)
         jd.add_title_rule(shortlist, checks, postings, settings.year)
+        switched = False
+        while changed := switch_versions(shortlist, checks, settings.need_sponsor, today):
+            switched = True
+            if reader:
+                ask_ai(changed)
+            jd.add_school_rule(changed, checks, postings, settings.schools)
+            jd.add_distance_rule(changed, checks, settings.near)
+            jd.add_title_rule(changed, checks, postings, settings.year)
+        if switched:
+            shortlist = score_roles(shortlist, today, profile, postings, checks, readings)
         shortlist, out = drop_barred(shortlist, checks, settings.need_sponsor, today)
         barred += out
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():

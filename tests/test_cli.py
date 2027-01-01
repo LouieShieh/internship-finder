@@ -138,6 +138,39 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.twice(undergraduates, graduates), BOARD + "1")
         self.assertEqual(self.twice(Posting(CLOSED), undergraduates), BOARD + "7")
         self.assertEqual(self.twice(graduates, Posting(CLOSED)), "its posting rules you out: graduate students only")
+        # The employer's own title says it, which is checked last.
+        by_title = Posting(OK, "You will write Python.", title="Software Engineer Intern - MS/PhD")
+        self.assertEqual(self.twice(by_title, undergraduates), BOARD + "7")
+
+    def test_another_version_when_the_first_was_filled_since(self):
+        rounds = []
+
+        def read_all(urls, cache, progress=None, minutes=None):
+            rounds.append(urls)
+            read = {url: replace(self.POSTINGS[url], read_on="2026-01-05") for url in urls}
+            return read if len(rounds) == 1 else {**read, BOARD + "1": Posting(CLOSED)}
+
+        text = "You will write Python."
+        self.assertEqual(self.twice(Posting(OK, text), Posting(OK, text), read_all=read_all), BOARD + "7")
+        self.assertIn(BOARD + "7", rounds[0])
+
+    def test_another_version_when_the_ai_finds_a_rule(self):
+        asked = []
+
+        class Reader(READER):
+            def __init__(self, settings):
+                super().__init__(settings, connect=lambda: None)
+
+            def read(self, jobs, tell):
+                if self.task.parse == brief.parse:
+                    return {}
+                asked.append([role.url for role, _ in jobs])
+                rules = {BOARD + "1": [(jd.VISA, "no visa holders")]}
+                return {role.url: Reading(5, rules=rules.get(role.url, [])) for role, _ in jobs}
+
+        text = "You will write Python."
+        link = self.twice(Posting(OK, text), Posting(OK, text), flags=["--ai"], reader=Reader)
+        self.assertEqual((link, len(asked), asked[1]), (BOARD + "7", 2, [BOARD + "7"]))
 
     def test_postings_left_for_the_next_run_are_counted_for_the_daily_one(self):
         with mock.patch.dict(self.POSTINGS, {BOARD + "2": Posting(SKIPPED)}):
