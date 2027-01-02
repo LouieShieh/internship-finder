@@ -75,7 +75,8 @@ class FilterTest(unittest.TestCase):
     def test_a_software_job_counts_in_any_department(self):
         for title in ("Software Engineer Intern - HR Platform", "Linux Software Development Intern",
                       "Finance AI Engineering Intern", "Software Engineering Intern/Co-op",
-                      "Data Scientist Intern - Marketing", "Hardware and Software Engineering Intern"):
+                      "Data Scientist Intern - Marketing", "Hardware and Software Engineering Intern",
+                      "Software Engineering Intern – AI Tools for Hardware Engineering"):
             self.assertEqual(grade_title(title)[0], STRONG, title)
 
     def test_grades(self):
@@ -99,7 +100,9 @@ class FilterTest(unittest.TestCase):
                               ("Development/Programming Intern", "no technical word in the title"),
                               ("2027 Summer Internship Program", "no technical word in the title"),
                               ("Design Automation Development Intern", "business role"),
-                              ("Sales Analytics Intern", "business role")):
+                              ("Sales Analytics Intern", "business role"),
+                              ("Design Technologist Intern", "business role"),
+                              ("Technical Program Manager Intern", "business role")):
             self.assertEqual(grade_title(title), (UNSURE, reason), title)
 
     def test_banks_have_summer_analysts(self):
@@ -110,6 +113,7 @@ class FilterTest(unittest.TestCase):
         for title, reason in (("HR Intern", "business role"),
                               ("UX Design Intern", "another kind of job"),
                               ("Product Manager Intern, AI", "another kind of job"),
+                              ("Data Science Program Manager Intern", "another kind of job"),
                               ("ASIC Design Engineer Intern", "another engineering field"),
                               ("Software Engineer Graduate Intern", "for graduate students"),
                               ("Rising Senior Software Intern", "for juniors or seniors only"),
@@ -131,6 +135,7 @@ class FilterTest(unittest.TestCase):
 
     def test_underclass_programs(self):
         self.assertTrue(is_underclass_program("Discovery Day Program"))
+        self.assertFalse(is_underclass_program("Research Engineer, Discovery"))
         self.assertFalse(is_underclass_program("Machine Learning Scientist Intern - AI for Drug Discovery"))
         self.assertTrue(is_underclass_program("STEP Intern 2027"))
         self.assertTrue(is_underclass_program("Threat Intelligence Launch Intern"))

@@ -122,6 +122,8 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(keep(row, self.today, 14, set()))
         row.season_known = False
         self.assertEqual(keep(row, self.today, 14, set()), "title: not an internship")
+        row.title = "Quality Assurance Engineer, Summer US 2027"
+        self.assertIsNone(keep(row, self.today, 14, set()))
 
     def test_many_applications_at_a_company_hide_nothing(self):
         applied = AppliedIndex([("Acme", f"{team} Intern", "") for team in ("Data", "QA", "Hardware", "Finance", "Legal")])

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import jd
-from .filters import (CO_OP, INTERN, NO, POSSIBLE, SCHOOL_YEAR, UNSURE, grade_title, is_underclass_program,
+from .filters import (CO_OP, INTERN, NO, POSSIBLE, SCHOOL_YEAR, SUMMER, UNSURE, grade_title, is_underclass_program,
                       unclear_co_op)
 from .links import SHORT_LINK, posting_keys
 from .normalize import (company_key, job_words, one_letter_apart, same_company, similarity, tidy_company,
@@ -85,7 +85,7 @@ def keep(listing, today, days, excluded):
     if grade == NO:
         return f"title: {reason}"
     if not listing.season_known and not (INTERN.search(listing.title) or CO_OP.search(listing.title)
-                                         or is_underclass_program(listing.title)):
+                                         or SUMMER.search(listing.title) or is_underclass_program(listing.title)):
         return "title: not an internship"
     return None
 

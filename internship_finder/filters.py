@@ -60,7 +60,7 @@ CORE = re.compile(
     r"\bforward deployed\b|\bresearch engineer|\bperception\b|\bslam\b|\bvulnerability\b", re.I)
 # Words that make it plausible: worth keeping, ranked lower.
 RELATED = re.compile(
-    r"\bIT\b|\binformation (technology|systems|security)|\btechnolog(y|ies)\b|\btech\b|\banalytics\b|"
+    r"\bIT\b|\binformation (technology|systems|security)|\btechnolog(y|ies|ists?)\b|\btech\b|\banalytics\b|"
     r"\bbusiness intelligence\b|\bBI\b|\bapplications? delivery\b|"
     r"\bengineer(ing)?\b|\bsystems?\b|\bembedded\b|\bfirmware\b|\bautomation\b|"
     r"\bqa\b|\bquality assurance\b|\bnetwork(ing)?\b|\breliability\b|\bresearch(er)?\b|\b(bio)?informatics\b|"
@@ -94,7 +94,7 @@ BUSINESS = re.compile(
     r"real estate|mortgage|treasury|\bgis\b|geographic information|pricing|\bsupport\b|enablement|presales", re.I)
 # Jobs that are never software, even with "AI" or "data" in the title.
 NEVER = re.compile(
-    r"\bproduct (management|manager)|\b(program|project) (management|manager)|\baccount (manager|executive)|"
+    r"\bproduct (management|manager)|(?<!technical )\b(program|project) (management|manager)|\baccount (manager|executive)|"
     r"\bsoftware (sales|presales|product manage)|\bsales (intern|representative|associate)|\brecruiter\b|"
     r"\b(ux|ui|product|graphic|instructional) design(er)?\b(?!.*(software|develop|engineer))|"
     r"\btechnical (writer|recruit)|"
@@ -107,6 +107,7 @@ SECURITY = re.compile(r"\bcyber|\bsecurity\b", re.I)
 SECURITY_WORK = re.compile(r"\b(operations|risk|compliance|governance|policy)\b", re.I)
 
 ENGINEER = re.compile(r"\bengineer", re.I)
+FOR = re.compile(r"\bintern(ship)?s?\b|\bfor\b", re.I)
 
 STRONG, LIKELY, POSSIBLE, UNSURE, NO = 4, 3, 2, 1, 0
 SCHOOL_YEAR = "co-op during the school year"
@@ -114,7 +115,7 @@ SCHOOL_YEAR = "co-op during the school year"
 SOFTWARE_CATEGORIES = re.compile(r"software|security", re.I)
 
 UNDERCLASS = re.compile(
-    r"explore|first play|ignite|(?<!drug )(?<!business )(?<!e-)discovery|"
+    r"explore|first play|ignite|(?<!drug )(?<!business )(?<!e-)discovery (days?|weeks?|program|intern|summit|summer|series|experience)|"
     r"freshm|sophomore|first.year|1st.year|underclass|\bstep\b|exploratory|"
     r"early insight|insight program|launch program|"
     r"(?<!product )(?<!vehicle )launch intern\b|emerging talent|\bjunior developer program|\bjr\.? developer program",
@@ -163,9 +164,11 @@ def grade_title(title, category=""):
     reason = timing_problem(title)
     if reason:
         return NO, reason
-    if NEVER.search(title):
-        return NO, "another kind of job"
     software, core = SOFTWARE_JOB.search(title), CORE.search(title)
+    never = NEVER.search(title)
+    # "Software Engineering Intern - AI Tools for Hardware Engineering" is a software job for another department.
+    if never and not (software and FOR.search(title, software.end(), never.start())):
+        return NO, "another kind of job"
     other = OTHER_ENGINEERING.search(title)
     business = BUSINESS.search(SECURITY_WORK.sub(" ", title) if SECURITY.search(title) else title)
     if software:
