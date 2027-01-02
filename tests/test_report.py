@@ -5,6 +5,7 @@ from pathlib import Path
 
 from internship_finder import ai, jd, report, words
 from internship_finder.brief import Brief
+from internship_finder.employers import Site
 from internship_finder.pipeline import Role
 from internship_finder.readers import BLOCKED, CLOSED, OK, Posting
 
@@ -158,6 +159,35 @@ class PageTest(unittest.TestCase):
         alike = self.page(self.role(applied_at_company=2, alike="Platform Intern"))
         self.assertIn('<span class="sent">2 sent there, one of them like this</span></p>', alike)
         self.assertIn("with another job number</b><q>Platform Intern</q>", alike)
+
+    def test_two_charts(self):
+        """The companies you watch have a chart of their own, with its own places, counts and list of what was left out."""
+        def giant(number, **fields):
+            return self.role(**{"company": "Giant", "title": f"Giant {number}", "watched": True,
+                                "urls": [f"https://giant.com/{number}"], "seen": TODAY, **fields})
+
+        posting = Posting(OK, DUTIES)
+        ranked, low = [giant(1, place_before=2), giant(2)], [giant(4, score=5)]
+        unread = [giant(3, seen=None)]
+        others = [self.role(title=f"Other {n}", urls=[f"https://acme.com/{n}"]) for n in range(2)]
+        sites = [Site("Giant", [], True, TODAY), Site("Quiet", [], False, date(2026, 12, 23))]
+        page = report.page(others, {role.url: posting for role in ranked + low + others}, {}, NOW, language="zh",
+                           barred=[(giant(5), (jd.GRADUATE, "PhD")), (self.role(title="Barred"), (jd.VISA, "no OPT"))],
+                           watched=report.Watched(ranked, unread, low, sites, ["Shy"]))
+        self.assertIn('<div class="tabs"><button value="watched" aria-pressed="true">大厂榜</button>'
+                      '<button value="daily" aria-pressed="false">每日榜</button></div>', page)
+        watched, daily = page.split('<section class="view" id="daily">')
+        for text in ("大厂里你能投的 3 个", "今天新上榜 1 个", "↑1", "还有 1 个没读到原文", "另外 1 个不太对口", "Giant 5", "投不了的 1 个",
+                     "Quiet 官网今天没查全，缺的用了 12 月 23 日的结果", "只能靠网上名单的：Shy", "没有你能投的：Quiet、Shy"):
+            self.assertIn(text, watched)
+        for text in ("今天最值得投的 2 个实习", "从 2 个还在招的岗位里", "今天新上榜 2 个", "Barred", "投不了的 1 个"):
+            self.assertIn(text, daily)
+        self.assertNotIn("Giant", daily)
+        self.assertEqual(re.findall(r'<li id="no(\d+)"', page), ["3", "4", "5", "6", "1", "2"])
+        # "Previous" and "next" stay on the same chart.
+        self.assertEqual([daily.count('class="pill back"'), daily.count('class="pill on"')], [1, 1])
+        self.assertEqual([watched.count('class="pill back"'), watched.count('class="pill on"')], [3, 3])
+        self.assertNotIn('class="tabs"', self.page(self.role()))  # without companies to watch there is only one
 
 
 

@@ -358,9 +358,12 @@ def main(argv=None):
     memory.mark(shortlist)
     watched = [role for role in shortlist if role.watched]
     chart, unread = split_unread([role for role in shortlist if not role.watched], postings)
-    # Those that would not make it onto the chart are shown as well, but folded up.
+    # The companies you watch have a chart of their own. Roles there that would not make it onto the other one are shown
+    # as well, but folded up.
     bar = chart[:settings.report_rows][-1].score if settings.report_rows and len(chart) >= settings.report_rows else None
-    watched_well = [role for role in watched if bar is None or role.score >= bar]
+    watched_well, watched_low = [[role for role in watched if (bar is None or role.score >= bar) == well]
+                                 for well in (True, False)]
+    watched_chart, watched_unread = split_unread(watched_well, postings)
     out = folder / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
@@ -372,7 +375,8 @@ def main(argv=None):
             briefs = read_with_ai(writer, watched_well + chart[:settings.report_rows], postings, checks)
         text = report.page(chart, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
                            settings.copy_row, briefs, settings.language, barred, unread,
-                           report.Watched(watched, bar, own_sites, employers.without_site(settings.watch))
+                           report.Watched(watched_chart, watched_unread, watched_low, own_sites,
+                                          employers.without_site(settings.watch))
                            if settings.watch else None)
         for path in (out_page, folder / "index.html"):  # the second one always is the latest
             path.write_text(text, encoding="utf-8")

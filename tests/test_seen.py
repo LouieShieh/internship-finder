@@ -51,6 +51,14 @@ class SeenTest(unittest.TestCase):
         self.assertEqual([r.place_before for r in roles], [1, None, 2])
         self.assertTrue(all(r.seen for r in roles))
 
+    def test_the_two_charts_have_places_of_their_own(self):
+        (self.folder / "shortlist_2026-12-10.csv").write_text(
+            f"rank,watched,company,title,url\n1,yes,Acme,Data Intern,{BOARD}1\n1,,Beta,AI Intern,{BOARD}2\n", encoding="utf-8-sig")
+        roles = [role("Acme", "Data Intern", 1), role("Beta", "AI Intern", 2), role("Beta", "AI Intern", 2)]
+        roles[0].watched = roles[2].watched = True  # Beta wasn't watched yet at that time
+        Seen(self.folder, today=date(2026, 12, 20)).mark(roles)
+        self.assertEqual([r.place_before for r in roles], [1, 1, None])
+
     def test_links_in_your_notes(self):
         (self.folder / "picks_2026-12-04.md").write_text(f"1. [Acme]({BOARD}1), closes soon\n2. {BOARD}2.\n",
                                                          encoding="utf-8")

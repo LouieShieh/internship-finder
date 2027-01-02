@@ -106,7 +106,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("Acme", left_out)
 
     def test_companies_you_watch(self):
-        """What is on their own sites stays however old it is, has its own part of the page, and is read first."""
+        """What is on their own sites stays however old it is, is on a chart of its own, and is read first."""
         old = date.today() - timedelta(days=90)
         rows = [replace(listing("Tapped", title, number), posted=old, source=OWN_SITE, locations=[place])
                 for title, number, place in (("Robotics Software Intern", 7, "Austin, TX"), ("AI Developer Intern", 8, "Shanghai"),
@@ -118,16 +118,17 @@ class RunTest(unittest.TestCase):
             tables, printed = self.run_cli(settings='[watch]\ncompanies = ["Tapped", "Beta", "Broken"]\nabroad = ["China"]\n')
         watched = {row["title"]: row["rank"] for row in tables["shortlist"] if row["watched"]}
         # The Machine Learning Intern of a list is not on the company's site, and its posting couldn't be read.
-        self.assertEqual(watched, {"Robotics Software Intern": "", "AI Developer Intern": "", "Software Engineer Intern": ""})
-        self.assertEqual([row["company"] for row in tables["shortlist"] if row["rank"]], ["Acme"])
+        self.assertEqual(watched, {"Software Engineer Intern": "1", "AI Developer Intern": "2", "Robotics Software Intern": "3"})
+        self.assertEqual([(row["company"], row["rank"]) for row in tables["shortlist"] if not row["watched"]], [("Acme", "1")])
         reasons = {row["title"]: row["reason"] for row in tables["dropped"]}
         self.assertEqual(reasons["Machine Learning Intern"], NOT_ON_SITE)
         self.assertEqual(reasons["Legal Intern"], "title: business role")
         self.assertIn("own sites: Tapped 3, Broken 0 (not all of it)", printed)
-        section, chart = self.page.split("</section><h2")
-        self.assertEqual([name in section for name in ("Robotics", "AI Developer", "Acme", "Broken’s own site")],
+        watched, daily = self.page.split('<section class="view" id="daily">')
+        self.assertEqual([name in watched for name in ("Robotics", "AI Developer", "Acme", "Broken’s own site")],
                          [True, True, False, True])
-        self.assertIn("Acme", chart)
+        self.assertIn("Acme", daily)
+        self.assertNotIn("Robotics", daily)
 
     def test_the_best_roles_are_looked_at_again(self):
         """Text kept from an earlier day can be out of date: the job may be filled by now."""

@@ -227,11 +227,11 @@ companies = ["Amazon", "Apple", "Google", "Tesla"]
 abroad = ["China"]   # their roles there as well / 它们在中国的岗位也要
 ```
 
-- Their roles stay for as long as they are open, however long ago they were posted, and have a section of their own at
-  the top of the page. Those that would not have made it onto the chart are folded up below them. All the other rules
-  still apply: a role that you can't take or have applied to is not shown.
+- Their roles stay for as long as they are open, however long ago they were posted, and have a chart of their own: you
+  switch between the two charts at the top of the page. Those that would not have made it onto the other chart are
+  folded up below. All the other rules still apply: a role that you can't take or have applied to is not shown.
 
-  这些公司的岗位只要还开着就一直留着，不管发布了多久，并在网页最上面单独列出来；分数进不了榜的折叠在下面。其他规则不变：你投不了的、已经投过的，照样不显示。
+  这些公司的岗位只要还开着就一直留着，不管发布了多久，并且单独成一个榜，在网页顶部切换；分数进不了另一个榜的折叠在下面。其他规则不变：你投不了的、已经投过的，照样不显示。
 - These sites can be asked: Amazon, Anthropic, Apple, Broadcom, Google, Microsoft, Netflix, NVIDIA, OpenAI and SpaceX.
   For any other company, what the lists have has to do, also with no age limit. Tesla's site turns programs away, and
   Meta's says that it doesn't want its postings collected, so the tool leaves both alone, and you have to open their
@@ -248,7 +248,7 @@ abroad = ["China"]   # their roles there as well / 它们在中国的岗位也�
 | Column 列 | Meaning 含义 |
 |---|---|
 | `rank` | The place on the chart. Empty if the posting couldn't be read, since the score is a guess then<br>榜上的名次。没读到正文的岗位分数是估的，所以是空的 |
-| `watched` | `yes` for the [companies you watch](#companies-you-watch--盯住的公司). They have no rank<br>[盯住的公司](#companies-you-watch--盯住的公司)标 `yes`，它们不排名次 |
+| `watched` | `yes` for the [companies you watch](#companies-you-watch--盯住的公司). They are ranked among themselves<br>[盯住的公司](#companies-you-watch--盯住的公司)标 `yes`，它们单独排名次 |
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `ai_fit`, `ai_note` | How well the work fits you, from 0 to 10, and why. Empty unless the [AI reading](#ai-reading-optional--ai-读-jd可选) is on<br>工作内容有多适合你（0 到 10 分）和理由。没开 [AI 读 JD](#ai-reading-optional--ai-读-jd可选) 就是空的 |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |

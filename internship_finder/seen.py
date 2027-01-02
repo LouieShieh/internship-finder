@@ -33,7 +33,7 @@ def _keys(company, title, urls):
 class Seen:
     def __init__(self, folder, notes=None, today=None):
         self.listed, self.noted = {}, {}  # key -> first day on a shortlist, last day in your notes
-        self.ranks, last = {}, None       # key -> place on the latest chart before today
+        self.ranks, last = {}, None       # (watched, key) -> place on that chart of the latest run before today
         self.runs = 0
         for path in sorted(folder.glob("shortlist_*.csv")):
             day = _day(path)
@@ -52,7 +52,7 @@ class Seen:
                 for key in _keys(row.get("company"), row.get("title"), [row.get("url")]):
                     self.listed[key] = min(day, self.listed.get(key, day))
                     if day == last and rank.isdigit():
-                        self.ranks.setdefault(key, int(rank))
+                        self.ranks.setdefault((bool(row.get("watched")), key), int(rank))
         for path in folder.glob(notes) if notes else ():
             day = _day(path)
             try:
@@ -67,5 +67,6 @@ class Seen:
         for role in roles:
             keys = list(_keys(role.company, role.title, role.urls))
             role.seen = min((self.listed[key] for key in keys if key in self.listed), default=None)
-            role.place_before = next((self.ranks[key] for key in keys if key in self.ranks), None)
+            role.place_before = next((self.ranks[role.watched, key] for key in keys if (role.watched, key) in self.ranks),
+                                     None)
             role.noted = max((self.noted[key] for key in keys if key in self.noted), default=None)

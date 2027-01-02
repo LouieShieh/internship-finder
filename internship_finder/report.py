@@ -1,5 +1,5 @@
 """The shortlist as one web page: a chart of the best roles, and for each of them what the job is, what you have to look
-out for, and where to apply.
+out for, and where to apply. The companies you watch have a chart of their own, behind a second tab.
 
 The page is a single file without any outside resources, so it opens offline and on a phone. How it looks and what its
 buttons do is in data/page.css and data/page.js, its words are in words.py.
@@ -27,9 +27,10 @@ ROW = ("{company}", "{title}", "{url}", "{today}")  # the cells that "Copy as a 
 
 
 class Watched(NamedTuple):
-    """What the page shows about the companies you watch."""
-    roles: list
-    bar: int | None     # the score of the last role on the chart: those below it are folded up
+    """The chart of the companies you watch."""
+    roles: list         # best first
+    unread: list        # those whose posting couldn't be read
+    low: list           # those that suit you less, which are folded up
     sites: list         # employers.Site
     lists_only: list    # names of the companies whose own site can't be read
 
@@ -151,8 +152,8 @@ def _why(role, words):
         for points, reason in parts) + "</table>"
 
 
-def _sheet(number, last, role, posting, check, brief, today, words, cells, warnings, rank):
-    """Everything about one role."""
+def _sheet(number, ends, role, posting, check, brief, today, words, cells, warnings, rank):
+    """Everything about one role. ends: the numbers of the first and the last role of its chart."""
     read = rank or posting and posting.status == OK
     link, sections = _link(role), []
     if role.alike:
@@ -190,8 +191,8 @@ def _sheet(number, last, role, posting, check, brief, today, words, cells, warni
     acts += _tag("button", words("remove"), class_="pill remove", data_away=words("remove"), data_back=words("restore"))
     facts = "".join(f"<div>{_tag('dt', name)}{_tag('dd', value)}</div>"
                     for name, value in _facts(role, brief, today, words))
-    turns = [_tag("button", words("previous"), class_="pill back") if number > 1 else "<span></span>",
-             _tag("button", words("next"), class_="pill on") if number < last else ""]
+    turns = [_tag("button", words("previous"), class_="pill back") if number > ends[0] else "<span></span>",
+             _tag("button", words("next"), class_="pill on") if number < ends[1] else ""]
     return (f'<dialog aria-labelledby="name{number}"><button class="close" aria-label="{words("close")}">{CROSS}</button>'
             f'<div class="sheet"><p class="place">{words("rank", n=rank) if rank else role.company if read else words("unread_one")} · '
             f'{words("points" if read else "guessed", n=role.score)}</p>'
@@ -213,15 +214,15 @@ def _move(number, role, memory, words):
     return f'<span class="move" title="{words(name, n=abs(change))}">{"↑" if change > 0 else "↓"}{abs(change)}</span>'
 
 
-def _item(number, last, role, posting, check, brief, today, memory, words, cells, rank=None, guess=False, named=True):
+def _item(number, ends, role, posting, check, brief, today, memory, words, cells, rank=None, guess=False):
     """One role. number: its position on the page, which is its address (#12). rank: its place on the chart, if it has one.
-    guess: say so if its posting wasn't read. named: False under a heading with the company's name."""
+    guess: say so if its posting wasn't read."""
     warnings, link = _warnings(role, check, words), _link(role)
     readable = bool(posting and posting.status == OK)
     marks = {"fresh": memory and not role.seen, "soon": role.closes and 0 <= (role.closes - today).days <= SOON,
              "clear": readable and not warnings}
     pay = words.pay(_pay(role, brief))
-    firm = [role.company if named else "", words.places(shown(role.locations)), pay if len(pay) <= 30 else ""]
+    firm = [role.company, words.places(shown(role.locations)), pay if len(pay) <= 30 else ""]
     if role.underclass:
         firm.append(words("young"))
     if marks["soon"]:
@@ -240,7 +241,7 @@ def _item(number, last, role, posting, check, brief, today, memory, words, cells
             + (_tag("p", words("guess"), class_="pitch soft") if guess and posting and not readable else "")
             + (_tag("p", " · ".join(what for what, _ in warnings[:2]), class_="warn") if warnings else "")
             + f'</div><div class="go"><button class="pill open">{words("details")}</button>{apply}</div>'
-            + _sheet(number, last, role, posting, check, brief, today, words, cells, warnings, rank) + "</li>")
+            + _sheet(number, ends, role, posting, check, brief, today, words, cells, warnings, rank) + "</li>")
 
 
 def _left_out(barred, words):
@@ -255,29 +256,9 @@ def _left_out(barred, words):
             f'<ul>{"".join(lines)}</ul></details>') if lines else ""
 
 
-def _watched(watched, item, postings, words, today):
-    """The section about the companies you watch, one list for each. item: renders a role as the next one of the page."""
-    def is_read(role):
-        posting = postings.get(role.url)
-        return bool(posting and posting.status == OK)
-
-    groups, low = {}, []
-    for role in watched.roles:
-        if watched.bar is not None and role.score < watched.bar:
-            low.append(role)
-        else:
-            groups.setdefault(company_key(role.company), []).append(role)
-    parts = []
-    for group in sorted(groups.values(), key=lambda group: not any(map(is_read, group))):  # else by their best role
-        unread = sum(not is_read(role) for role in group)
-        note = f'<p>{words("watch_unread")}</p>' if unread == len(group) else ""
-        parts.append(f'<div class="group">{_tag("h3", group[0].company)}{note}<ol class="rest plain">'
-                     + "".join(item(role, guess=not note, named=False) for role in group) + "</ol></div>")
-    if low:
-        parts.append(f'<details class="group"><summary>{words("watch_low", n=len(low))}</summary><ol class="rest plain">'
-                     + "".join(item(role, guess=True) for role in low) + "</ol></details>")
-
-    there = {company_key(role.company) for role in watched.roles}
+def _sources(watched, words, today):
+    """(what to look out for because a site couldn't be read, where the roles of the companies you watch come from)"""
+    there = {company_key(role.company) for role in [*watched.roles, *watched.unread, *watched.low]}
     names, comma = [site.company for site in watched.sites], words("comma")
     notes = [words("watch_sites", names=comma.join(names))] if names else []
     if watched.lists_only:
@@ -285,10 +266,9 @@ def _watched(watched, item, postings, words, today):
     if none := [name for name in [*names, *watched.lists_only] if company_key(name) not in there]:
         notes.append(words("watch_none", names=comma.join(none)))
     late = "".join(_tag("p", words("watch_late" if site.day and site.day != today else "watch_failed",
-                                   company=site.company, day=words.day(site.day) if site.day else ""), class_="warn")
+                                   company=site.company, day=words.day(site.day) if site.day else ""), class_="late")
                    for site in watched.sites if not site.complete)
-    return (f'<section class="watch"><h2>{words("watch", n=len(watched.roles) - len(low))}</h2>'
-            f'<p>{words("watch_note")}</p>{late}{"".join(parts)}<p class="fine">{" ".join(notes)}</p></section>')
+    return late, _tag("p", " ".join(notes), class_="fine")
 
 
 def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs=None, language="en", barred=(),
@@ -296,38 +276,51 @@ def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs
     """The first `limit` roles as an HTML page. now: when the list was made. memory: there were earlier runs to compare
     with. briefs: {url: brief.Brief}, or None if Claude wasn't asked for any. barred: from pipeline.drop_barred().
     unread: from pipeline.split_unread(); those that could have made it onto the chart are shown below it. watched: the
-    roles of the companies you watch, which have a section of their own above the chart."""
+    chart of the companies you watch."""
     words, today, chart, total = Words(language), now.date(), roles[:limit], len(roles) + len(unread)
-    above = watched.roles if watched else []
-    total += len(above)
     unread = [role for role in unread if len(chart) < limit or role.score >= chart[-1].score][:limit]
-    numbers = itertools.count(1)
+    updated = words("updated", month=now.month, day=now.day, time=f"{now:%H:%M}")
+    styles = (PACKAGE_DATA / "page.css").read_text(encoding="utf-8")
 
-    def item(role, **options):
-        return _item(next(numbers), len(above) + len(chart) + len(unread), role, postings.get(role.url),
-                     checks.get(role.url), (briefs or {}).get(role.url), today, memory, words, cells, **options)
+    def view(name, first, headline, lead, chart, unread, low=(), late="", sources=""):
+        """One chart with its headline and everything below it. first: the number of its first role."""
+        ends, numbers = (first, first + len(chart) + len(unread) + len(low) - 1), itertools.count(first)
 
-    top = _watched(watched, item, postings, words, today) if watched else ""
-    items = [item(role, rank=rank, guess=True) for rank, role in enumerate(chart, 1)] + [item(role) for role in unread]
-    new = sum(not role.seen for role in chart + above) if memory else 0
-    short = 0 if briefs is None else sum(
-        role.url not in briefs and bool(posting := postings.get(role.url)) and posting.status == OK for role in chart)
-    marks = re.findall(r'<li id="no\d+"[^>]*>', top + "".join(items))
+        def item(role, **options):
+            return _item(next(numbers), ends, role, postings.get(role.url), checks.get(role.url),
+                         (briefs or {}).get(role.url), today, memory, words, cells, **options)
+
+        items = [item(role, rank=rank, guess=True) for rank, role in enumerate(chart, 1)]
+        below = (f'<section class="unread"><h2>{words("unread", n=len(unread))}</h2><p>{words("unread_note")}</p>'
+                 f'<ol class="rest plain">{"".join(map(item, unread))}</ol></section>') if unread else ""
+        below += (f'<details class="low"><summary>{words("watch_low", n=len(low))}</summary><ol class="rest plain">'
+                  f'{"".join(item(role, guess=True) for role in low)}</ol></details>') if low else ""
+        new = sum(not role.seen for role in [*chart, *(unread if name == "watched" else ())]) if memory else 0
+        short = 0 if briefs is None else sum(
+            role.url not in briefs and bool(posting := postings.get(role.url)) and posting.status == OK for role in chart)
+        return (f'<section class="view" id="{name}"><header class="top"><h1>{headline}</h1>'
+                f'<p>{lead}{words("lead_new", new=new) if new else ""}</p>'
+                f'<p class="when">{updated}{" · " + words("short", n=short) if short else ""}</p>{late}</header>'
+                f'<ol class="lead">{"".join(items[:LEAD])}</ol><ol class="rest" start="{LEAD + 1}">{"".join(items[LEAD:])}</ol>'
+                f'{below}<p class="none" hidden>{words("none")}</p>{sources}'
+                f'{_left_out([pair for pair in barred if not watched or pair[0].watched == (name == "watched")], words)}'
+                "</section>")
+
+    views = view("daily", 1, words("headline", n=len(chart)), words("lead", all=total), chart, unread)
+    tabs = _tag("strong", words("name"))
+    if watched:
+        late, sources = _sources(watched, words, today)
+        views = view("watched", 1 + len(chart) + len(unread), words("watch", n=len(watched.roles) + len(watched.unread)),
+                     words("watch_note"), watched.roles, watched.unread, watched.low, late, sources) + views
+        tabs = '<div class="tabs">' + "".join(
+            f'<button value="{name}" aria-pressed="{str(name == "watched").lower()}">{words("tab_" + name)}</button>'
+            for name in ("watched", "daily")) + "</div>"
+    marks = re.findall(r'<li id="no\d+"[^>]*>', views)
     on = [name for name in FILTERS if name in ("all", "off") or any(f" data-{name}" in mark for mark in marks)]
     filters = "".join(f'<button value="{name}" aria-pressed="{str(name == "all").lower()}">{words(name)}</button>'
                       for name in on)
-    below = (f'<section class="unread"><h2>{words("unread", n=len(unread))}</h2><p>{words("unread_note")}</p>'
-             f'<ol class="rest plain">{"".join(items[len(chart):])}</ol></section>') if unread else ""
-    chart_name = f'<h2 class="name">{words("chart")}</h2>' if top else ""
-    updated = words("updated", month=now.month, day=now.day, time=f"{now:%H:%M}")
     return (f'<!DOCTYPE html><html lang="{words("lang")}"><head><meta charset="utf-8"><title>{words("name")}</title>'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<style>{(PACKAGE_DATA / "page.css").read_text(encoding="utf-8")}</style></head><body>'
-            f'<nav class="bar"><div><strong>{words("name")}</strong><div class="filters">{filters}</div></div></nav>'
-            f'<header class="top"><h1>{words("headline", n=len(chart))}</h1>'
-            f'<p>{words("lead", all=total)}{words("lead_new", new=new) if new else ""}</p>'
-            f'<p class="when">{updated}{" · " + words("short", n=short) if short else ""}</p></header>'
-            f'<main>{top}{chart_name}<ol class="lead">{"".join(items[:min(LEAD, len(chart))])}</ol><ol class="rest" start="{LEAD + 1}">'
-            f'{"".join(items[LEAD:len(chart)])}</ol>{below}<p class="none" hidden>{words("none")}</p>'
-            f'{_left_out(barred, words)}</main>'
+            f"<style>{styles}</style></head><body>"
+            f'<nav class="bar"><div>{tabs}<div class="filters">{filters}</div></div></nav><main>{views}</main>'
             f'<script>{(PACKAGE_DATA / "page.js").read_text(encoding="utf-8")}</script></body></html>')

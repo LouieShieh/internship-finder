@@ -1,14 +1,16 @@
 const all = [...document.querySelectorAll('li[data-id]')], filters = [...document.querySelectorAll('.filters button')];
-const KEY = 'internship-finder-hidden', born = Date.now();
-let off = new Set(), filter = 'all';
-try { off = new Set(JSON.parse(localStorage.getItem(KEY)) || []); } catch (e) {}
+const views = [...document.querySelectorAll('.view')], tabs = [...document.querySelectorAll('.tabs button')];
+const KEY = 'internship-finder-hidden', VIEW = 'internship-finder-view', born = Date.now();
+let off = new Set(), filter = 'all', view = views[0].id;
+try {
+  off = new Set(JSON.parse(localStorage.getItem(KEY)) || []);
+  view = (views.find(one => one.id == localStorage.getItem(VIEW)) || views[0]).id;
+} catch (e) {}
 
 function show() {
-  let count = 0;
   for (const item of all) {
     const out = off.has(item.dataset.id);
     item.hidden = filter == 'off' ? !out : out || (filter != 'all' && !(filter in item.dataset));
-    count += !item.hidden;
     const button = item.querySelector('.remove');
     button.textContent = out ? button.dataset.back : button.dataset.away;
   }
@@ -16,12 +18,19 @@ function show() {
     const shown = [...list.children].filter(item => !item.hidden);
     list.hidden = !shown.length;
     [...list.children].forEach(item => item.classList.toggle('first', item == shown[0]));
-    if (list.closest('.unread, .group')) list.parentElement.hidden = list.hidden;
+    if (list.closest('.unread, .low')) list.parentElement.hidden = list.hidden;
   }
-  const watch = document.querySelector('.watch');
-  if (watch) watch.hidden = filter != 'all' && !watch.querySelector('li[data-id]:not([hidden])');
+  for (const one of views) {
+    one.hidden = one.id != view;
+    one.querySelector('.none').hidden = !!one.querySelector('li[data-id]:not([hidden])');
+  }
   filters.forEach(button => button.setAttribute('aria-pressed', button.value == filter));
-  document.querySelector('.none').hidden = count > 0;
+  tabs.forEach(button => button.setAttribute('aria-pressed', button.value == view));
+}
+function turn_to(name) {
+  view = name;
+  try { localStorage.setItem(VIEW, name); } catch (e) {}
+  show();
 }
 
 // One role. Its number is in the address, so the back button closes it.
@@ -29,7 +38,8 @@ const current = () => document.querySelector('dialog[open]');
 function open(item, still) {
   const before = current(), dialog = item.querySelector('dialog');
   if (before == dialog) return;
-  if (item.closest('details')) item.closest('details').open = true;  // else it couldn't be seen
+  if (item.closest('.view').id != view) turn_to(item.closest('.view').id);  // else it couldn't be seen
+  if (item.closest('details')) item.closest('details').open = true;
   dialog.classList.toggle('still', !!still);
   dialog.showModal();
   dialog.querySelector('.sheet').scrollTop = 0;
@@ -44,7 +54,8 @@ function follow() {
 }
 function shut() { history.replaceState(null, '', location.pathname + location.search); follow(); }
 function turn(step) {
-  const shown = all.filter(item => !item.hidden && !item.closest('details:not([open])')), at = shown.indexOf(current()?.closest('li'));
+  const shown = all.filter(item => !item.hidden && !item.closest('.view[hidden], details:not([open])'));
+  const at = shown.indexOf(current()?.closest('li'));
   const next = shown[at + step];
   if (at >= 0 && next) { history.replaceState(null, '', '#' + next.id.slice(2)); follow(); }
 }
@@ -83,6 +94,7 @@ document.addEventListener('click', event => {
     shut();
     show();
   } else if (at.matches('.filters button')) { filter = at.value; show(); scrollTo({top: 0}); }
+  else if (at.matches('.tabs button')) { turn_to(at.value); scrollTo({top: 0}); }
 });
 document.addEventListener('cancel', event => { event.preventDefault(); shut(); }, true);
 document.addEventListener('keydown', event => {

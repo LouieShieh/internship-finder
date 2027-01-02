@@ -36,14 +36,18 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
 }
 .bar > div { max-width: 1024px; margin: auto; padding: 10px 24px; display: flex; align-items: center; gap: 8px 24px; }
-.bar strong { font-size: 19px; font-weight: 600; white-space: nowrap; }
+.bar strong, .tabs button { font-size: 19px; font-weight: 600; white-space: nowrap; }
+.tabs { display: flex; gap: 20px; }
+.tabs button { color: var(--soft); transition: color .2s; }
+.tabs button:hover, .tabs [aria-pressed=true] { color: var(--ink); }
 .filters { display: flex; margin-left: auto; padding: 3px; border-radius: 999px; background: var(--press); }
 .filters button { padding: 5px 16px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
 .filters [aria-pressed=true] { background: var(--chosen); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); font-weight: 500; }
-.top { max-width: 1024px; margin: auto; padding: 72px 24px 48px; }
+.top { padding: 72px 0 48px; }
 h1 { font-size: clamp(36px, 6.2vw, 60px); line-height: 1.1; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
 .top p { margin-top: 16px; font-size: 21px; line-height: 1.45; color: var(--soft); max-width: 34em; }
-.top .when { font-size: 14px; max-width: none; }
+.top .when, .top .late { font-size: 14px; max-width: none; }
+.top .late { margin-top: 6px; color: var(--orange); }
 
 /* The chart: three cards, then rows */
 main { max-width: 1024px; margin: auto; padding: 0 24px 96px; }
@@ -93,16 +97,11 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .rest .go .main:hover, .rest .go .open:hover { background: var(--press); }
 .lead > li, .rest > li { transition: background .25s; }
 .unread { margin-top: 64px; }
-.watch { margin-bottom: 72px; }
-.unread > h2, .watch > h2, .name { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
-.name { margin-bottom: 20px; }
-.unread > p, .watch > p { margin: 8px 0 20px; color: var(--soft); max-width: 40em; }
-.watch .group { margin-top: 28px; }
-.watch h3, .watch summary { font-size: 19px; line-height: 1.3; font-weight: 600; margin-bottom: 10px; }
-.watch summary { cursor: pointer; }
-.watch .group > p { margin: -6px 0 10px; font-size: 15px; color: var(--soft); }
-.watch > .warn { font-size: 15px; color: var(--orange); margin-bottom: 0; }
-.watch > .fine { margin: 20px 0 0; font-size: 14px; max-width: none; }
+.unread > h2 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.unread > p { margin: 8px 0 20px; color: var(--soft); max-width: 40em; }
+.low { margin-top: 40px; }
+.low summary { font-size: 19px; line-height: 1.3; font-weight: 600; margin-bottom: 10px; cursor: pointer; }
+.view > .fine { margin-top: 32px; font-size: 14px; }
 .rest.plain > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 28px; }
 .rest.plain > li::before { left: 28px; }
 .firm .new { color: var(--orange); font-weight: 500; }
@@ -171,7 +170,7 @@ dialog.still, dialog.still::backdrop { transition: none; }
   .bar > div { flex-wrap: wrap; padding: 10px 16px; }
   .filters { margin: 0; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .filters button { flex: 1 0 auto; padding: 5px 12px; }
-  .top { padding: 40px 20px 32px; }
+  .top { padding: 40px 4px 32px; }
   .top p { font-size: 19px; }
   main { padding: 0 16px 64px; }
   .lead { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
