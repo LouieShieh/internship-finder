@@ -192,7 +192,9 @@ class ReaderTest(unittest.TestCase):
 
     def test_sites_whose_terms_forbid_programs_are_never_asked(self):
         page = {"https://www": "An internship. " * 50}
-        self.assertEqual(self.read("https://www.dreamworkhq.com/job/1", page).status, UNREADABLE)
+        for url in ("https://www.dreamworkhq.com/job/1", "https://www.metacareers.com/jobs/1/",
+                    "https://www.metacareers.com/profile/job_details/1/"):
+            self.assertEqual(self.read(url, page).status, UNREADABLE, url)
         self.assertEqual(self.requests, [])
 
     def test_html_entities_and_markup(self):

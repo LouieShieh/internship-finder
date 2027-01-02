@@ -28,8 +28,8 @@ from .links import SHORT_LINK, posting_keys
 from .net import GAPS, PACER, Blocked, NotAsked, final_url, request, site_of
 
 TIMEOUT = 8
-# Job pages of sites whose terms don't allow programs to read them. Open these yourself.
-OFF_LIMITS = re.compile(r"^https?://(www\.)?dreamworkhq\.com/", re.I)
+# Job pages of sites that say they don't want programs to read them. Open these yourself.
+OFF_LIMITS = re.compile(r"^https?://(www\.)?(dreamworkhq|metacareers)\.com/", re.I)
 OK, CLOSED, BLOCKED, UNREADABLE = "ok", "closed", "blocked", "unreadable"
 SKIPPED = "skipped"  # nothing heard in this run: the site was refusing requests or not answering, or the time was up
 PAUSE = 20           # seconds to leave a refusing site alone before its second round
@@ -495,6 +495,8 @@ def read_posting(url):
     try:
         if SHORT_LINK.search(url):
             url = final_url(url)
+            if OFF_LIMITS.search(url):
+                return Posting(UNREADABLE)
         return _read_with(url) or _greenhouse_by_name(url) or _read_page(url)
     except NotAsked:
         return Posting(SKIPPED)
