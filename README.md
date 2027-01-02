@@ -232,12 +232,13 @@ abroad = ["China"]   # their roles there as well / 它们在中国的岗位也�
   folded up below. All the other rules still apply: a role that you can't take or have applied to is not shown.
 
   这些公司的岗位只要还开着就一直留着，不管发布了多久，并且单独成一个榜，在网页顶部切换；分数进不了另一个榜的折叠在下面。其他规则不变：你投不了的、已经投过的，照样不显示。
-- These sites can be asked: Amazon, Anthropic, Apple, Broadcom, Google, Microsoft, Netflix, NVIDIA, OpenAI and SpaceX.
-  For any other company, what the lists have has to do, also with no age limit. Tesla's site turns programs away, and
-  Meta's says that it doesn't want its postings collected, so the tool leaves both alone, and you have to open their
-  postings yourself.
+- These sites can be asked: Amazon, Anthropic, Apple, Broadcom, ByteDance, Coinbase, Databricks, DoorDash, Google,
+  Microsoft, Netflix, NVIDIA, OpenAI, Palantir, Ramp, Salesforce, SpaceX, Stripe and TikTok. For any other company, what
+  the lists have has to do, also with no age limit. That goes for Adobe and Tesla, whose sites turn programs away, for
+  LinkedIn and Uber, which close their job search to them, and for Meta, which says that it doesn't want its postings
+  collected. Where a posting can't be read, you have to open it yourself.
 
-  能直接查的官网有：Amazon、Anthropic、Apple、Broadcom、Google、Microsoft、Netflix、NVIDIA、OpenAI、SpaceX。其他公司只能靠公开列表，同样不限发布时间。Tesla 的官网拒绝程序访问，Meta 的官网写明不许程序收集岗位，所以这两家程序不去读，岗位要你自己点开看。
+  能直接查的官网有：Amazon、Anthropic、Apple、Broadcom、ByteDance、Coinbase、Databricks、DoorDash、Google、Microsoft、Netflix、NVIDIA、OpenAI、Palantir、Ramp、Salesforce、SpaceX、Stripe、TikTok。其他公司只能靠公开列表，同样不限发布时间。Adobe 和 Tesla 的官网拒绝程序访问，LinkedIn 和 Uber 不让程序用它们的职位搜索，Meta 写明不许程序收集岗位，所以这五家也只靠列表。读不到正文的岗位要你自己点开看。
 - If a site can't be read, the page says so and uses what it had last time. Microsoft's answers only a few requests at
   a time, so the first runs read it bit by bit; after that, only what is new is asked for.
 

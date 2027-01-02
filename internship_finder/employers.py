@@ -2,8 +2,9 @@
 
 The public lists miss some postings, notice others days late and keep some that are long gone. So these sites are asked
 once per run, through the search their own page uses or the list they publish for search engines. Only sites whose
-robots.txt allows it are here. Tesla's turns programs away and Meta's forbids collecting its postings, so for
-companies like these there are only the public lists (without_site).
+robots.txt allows it are here. Adobe's and Tesla's turn programs away, LinkedIn's and Uber's close their job search to
+them, and Meta's forbids collecting its postings, so for companies like these there are only the public lists
+(without_site).
 
 A site that fails doesn't pass unnoticed: what it had on an earlier day is used instead, and the page says so.
 """
@@ -19,7 +20,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from .filters import CO_OP, INTERN, is_underclass_program
-from .net import fetch
+from .net import fetch, request
 from .normalize import company_key
 from .sources import OWN_SITE, Listing, season_of
 
@@ -165,11 +166,42 @@ def _ashby(board):
     return read
 
 
-def _greenhouse(board):
+def _bytedance(host, name):
+    """TikTok and ByteDance share one job system. name: what it calls the site."""
+    def read(countries, site):
+        def load(start):
+            query = {"recruitment_id_list": ["202"], "job_category_id_list": [], "subject_id_list": [],  # 202: interns
+                     "location_code_list": [], "keyword": "", "limit": 100, "offset": start}
+            data = json.loads(request("https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts", 30, 3,
+                                      json.dumps(query).encode(),
+                                      {"Content-Type": "application/json", "website-path": name})[1])["data"]
+            return data["job_post_list"], data["count"]
+
+        for job in _pages(load):
+            place, names = job["city_info"], []  # the city, which has its state or province as parent, and so on
+            while place:
+                names.append(place["en_name"])
+                place = place.get("parent")
+            if names and names[-1].startswith(tuple(countries)):
+                yield job["title"], [", ".join(names)], f"https://{host}/search/{job['id']}", None
+    return read
+
+
+def _lever(board):
+    def read(countries, site):
+        for job in _json(f"https://api.lever.co/v0/postings/{board}?mode=json"):
+            places = job["categories"].get("allLocations") or [job["categories"].get("location") or ""]
+            yield job["text"], places, job["hostedUrl"], _day(job["createdAt"] // 1000)
+    return read
+
+
+def _greenhouse(board, only_cities=False):
+    """only_cities: the company writes its places as "San Francisco, New York", which isn't a city and its state."""
     def read(countries, site):
         for job in _json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs")["jobs"]:
-            yield (job["title"], [job["location"]["name"]], f"https://boards.greenhouse.io/{board}/jobs/{job['id']}",
-                   date.fromisoformat(job["first_published"][:10]))
+            place = job["location"]["name"]
+            yield (job["title"], place.split(", ") if only_cities else [place],
+                   f"https://boards.greenhouse.io/{board}/jobs/{job['id']}", date.fromisoformat(job["first_published"][:10]))
     return read
 
 
@@ -180,7 +212,10 @@ def _workday(address):
         if not links:
             raise ValueError("no openings in the site map")
         for link, place, title in links:
-            yield re.sub("-+", " ", unquote(title)), [unquote(place)], link, None
+            if "---" in place:  # "California---San-Francisco" was "California - San Francisco"
+                place = ", ".join(part.replace("-", " ") for part in reversed(place.split("---")))
+            # XMLNAME comes before titles that start with a number.
+            yield re.sub("-+", " ", unquote(title).removeprefix("XMLNAME-")), [unquote(place)], link, None
     return read
 
 
@@ -189,12 +224,21 @@ SITES = {
     "Anthropic": _greenhouse("anthropic"),
     "Apple": _apple,
     "Broadcom": _workday("https://broadcom.wd1.myworkdayjobs.com/External_Career"),
+    "ByteDance": _bytedance("joinbytedance.com", "en"),
+    "Coinbase": _greenhouse("coinbase"),
+    "Databricks": _greenhouse("databricks"),
+    "DoorDash": _greenhouse("doordashusa"),
     "Google": _google,
     "Microsoft": _eightfold("apply.careers.microsoft.com", "microsoft.com"),
     "Netflix": _netflix,
     "NVIDIA": _eightfold("jobs.nvidia.com", "nvidia.com"),
     "OpenAI": _ashby("openai"),
+    "Palantir": _lever("palantir"),
+    "Ramp": _ashby("ramp"),
+    "Salesforce": _workday("https://salesforce.wd12.myworkdayjobs.com/Futureforce_Internships"),
     "SpaceX": _greenhouse("spacex"),
+    "Stripe": _greenhouse("stripe", only_cities=True),
+    "TikTok": _bytedance("lifeattiktok.com", "tiktok"),
 }
 BIT_BY_BIT = {"Microsoft", "NVIDIA"}
 

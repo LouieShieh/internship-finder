@@ -115,9 +115,47 @@ class SiteTest(unittest.TestCase):
                                 "absolute_url": "https://x.y", "first_published": "2026-09-01T10:00:00-04:00"}]}
         row, = self.read("SpaceX", {"boards/spacex": greenhouse}).rows
         self.assertEqual((row.url, row.posted), ("https://boards.greenhouse.io/spacex/jobs/5", date(2026, 9, 1)))
+        self.assertEqual(row.locations, ["Starbase, TX"])
+        greenhouse["jobs"][0]["location"]["name"] = "San Francisco, New York"
+        row, = self.read("Stripe", {"boards/stripe": greenhouse}).rows
+        self.assertEqual(row.locations, ["San Francisco", "New York"])
         netflix = {"count": 1, "positions": [{"name": "ML Intern", "locations": ["Los Gatos"], "t_create": 1767225600,
                                               "canonicalPositionUrl": "https://explore.jobs.netflix.net/careers/job/7"}]}
         self.assertEqual(self.titles(self.read("Netflix", {"netflix": netflix})), ["ML Intern"])
+        lever = [{"text": "Security Engineer, Internship", "hostedUrl": "https://jobs.lever.co/palantir/1",
+                  "createdAt": 1767225600000, "categories": {"location": "New York, NY", "allLocations": [
+                      "New York, NY", "Denver, CO"]}},
+                 {"text": "Design Intern", "hostedUrl": "https://jobs.lever.co/palantir/2", "createdAt": 1767225600000,
+                  "categories": {"location": "Paris, France"}}]
+        one, two = self.read("Palantir", {"postings/palantir": json.dumps(lever)}).rows
+        self.assertEqual((one.locations, one.posted), (["New York, NY", "Denver, CO"], date(2026, 1, 1)))
+        self.assertEqual((two.locations, two.url), (["Paris, France"], "https://jobs.lever.co/palantir/2"))
+
+    def test_tiktok_and_bytedance(self):
+        def job(number, *places):
+            city = None
+            for name in reversed(places):
+                city = {"en_name": name, "parent": city}
+            return {"id": str(number), "title": f"Engineer Intern {number}", "city_info": city}
+
+        jobs = [job(1, "Seattle", "Washington", "United States of America"), job(2, "Singapore", "Singapore")] + [
+            job(number, "San Jose", "California", "United States of America") for number in range(3, 103)]
+        asked = []
+
+        def request(url, timeout, retries, data, headers):
+            query = json.loads(data)
+            asked.append((headers["website-path"], query["recruitment_id_list"], query["offset"]))
+            page = jobs[query["offset"]:query["offset"] + query["limit"]]
+            return url, json.dumps({"data": {"job_post_list": page, "count": len(jobs)}}).encode()
+
+        with mock.patch.object(employers, "request", request):
+            site = self.read("TikTok", {})
+            self.assertEqual(asked, [("tiktok", ["202"], 0), ("tiktok", ["202"], 100)])
+            self.assertEqual((len(site.rows), site.complete), (101, True))  # all but the one in Singapore
+            self.assertEqual((site.rows[0].locations, site.rows[0].url), (["Seattle, Washington, United States of America"],
+                                                                          "https://lifeattiktok.com/search/1"))
+            self.assertEqual(self.read("ByteDance", {}).rows[0].url, "https://joinbytedance.com/search/1")
+            self.assertEqual(asked[-1][0], "en")
 
     def test_a_site_map(self):
         link = "https://broadcom.wd1.myworkdayjobs.com/External_Career/job/USA-California/{}_R01"
@@ -126,6 +164,9 @@ class SiteTest(unittest.TestCase):
         self.assertEqual((row.title, row.locations, row.url, row.posted),
                          ("Software Intern", ["USA-California"], link.format("Software-Intern"), None))
         self.assertFalse(self.read("Broadcom", {"siteMap.xml": "<html>Be right back</html>"}).complete)
+        link = "https://salesforce.wd12.myworkdayjobs.com/F/job/California---San-Francisco/XMLNAME-2027-AI-Intern_JR1"
+        row, = self.read("Salesforce", {"Futureforce_Internships/siteMap.xml": f"<loc>{link}</loc>"}).rows
+        self.assertEqual((row.title, row.locations, row.url), ("2027 AI Intern", ["San Francisco, California"], link))
 
     def test_a_site_that_was_rebuilt_is_not_a_site_without_jobs(self):
         before = self.read("Google", {"results": google([("1", "Intern", "New York, NY, USA")], 1)})

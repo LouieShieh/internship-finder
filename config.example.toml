@@ -25,10 +25,11 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 
 [watch]
 # Companies you never want to miss a role of. Their own career sites are asked in every run, their roles stay on the page
-# however long ago they were posted, and they get a chart of their own. Sites that can be read: Amazon,
-# Anthropic, Apple, Broadcom, Google, Microsoft, Netflix, NVIDIA, OpenAI, SpaceX. For others you get what the lists have.
+# however long ago they were posted, and they get a chart of their own. Sites that can be read: Amazon, Anthropic, Apple,
+# Broadcom, ByteDance, Coinbase, Databricks, DoorDash, Google, Microsoft, Netflix, NVIDIA, OpenAI, Palantir, Ramp,
+# Salesforce, SpaceX, Stripe, TikTok. For others you get what the lists have.
 # 一个岗位都不想漏的公司。每次运行都会去查它们自己的招聘官网，岗位不管发布多久都留着，并单独成一个榜。
-# 能直接查官网的是上面这十家；写别的公司也行，只是只能靠公开列表。
+# 能直接查官网的是上面这十九家；写别的公司也行，只是只能靠公开列表。
 # companies = ["Google", "Apple", "Tesla"]
 # abroad = ["China"]     # also their roles in this country; only "China" so far / 它们在这个国家的岗位也要；目前只支持 "China"
 
