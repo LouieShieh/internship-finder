@@ -204,6 +204,23 @@ class PostingKeysTest(unittest.TestCase):
         self.assertEqual(posting_keys("https://www.amazon.jobs/en/jobs/10553907/data-engineer-intern"),
                          ("amazon:amazon:10553907", "amazon:amazon"))
 
+    def test_big_companies_with_several_addresses_for_one_job(self):
+        for key, *urls in (
+                ("apple:apple:200673612", "https://jobs.apple.com/en-us/details/200673612-0157/data-program?team=STDNT",
+                 "https://jobs.apple.com/en-us/details/200673612/x", "https://jobs.apple.com/details/200673612-0836"),
+                ("meta:metacareers:1952991802037374", "https://www.metacareers.com/jobs/1952991802037374",
+                 "https://www.metacareers.com/profile/job_details/1952991802037374/"),
+                ("eightfold:nvidia:893399639961", "https://jobs.nvidia.com/careers/job/893399639961",
+                 "https://nvidia.eightfold.ai/careers/job/893399639961?hl=en",
+                 "https://nvidia.eightfold.ai/careers?domain=nvidia.com&pid=893399639961"),
+                ("eightfold:microsoft:1970393557168499",
+                 "https://apply.careers.microsoft.com/careers/job/1970393557168499"),
+                ("eightfold:netflix:790312345", "https://explore.jobs.netflix.net/careers/job/790312345"),
+                ("google:google:131518356678156998", "https://www.google.com/about/careers/applications/jobs/results/"
+                                                     "131518356678156998-software-engineering-intern?q=intern")):
+            for url in urls:
+                self.assertEqual(posting_keys(url)[0], key, url)
+
     def test_bytedance_jobs_have_several_addresses(self):
         for url in ("https://joinbytedance.com/search/7721601232116353333?spread=1",
                     "https://jobs.bytedance.com/en/position/7721601232116353333/detail"):

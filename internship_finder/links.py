@@ -30,6 +30,13 @@ ATS_LINKS = [
     ("cornerstone", re.compile(r"//([a-z0-9-]+)\.csod\.com/ux/ats/careersite/\d+/(?:home/)?requisition/(\d+)", re.I)),
     ("successfactors", re.compile(r"(?=.*[?&]company=([^&#]+))(?=.*[?&]career_job_req_id=(\d+))", re.I)),
     ("amazon", re.compile(r"(amazon)\.jobs/(?:[a-z]{2}/)?jobs/(\d+)", re.I)),
+    ("google", re.compile(r"(google)\.com/about/careers/applications/jobs/results/(\d+)", re.I)),
+    # Apple gives one job a link for every city: /details/200673612-0157/..., /details/200673612-0836/...
+    ("apple", re.compile(r"jobs\.(apple)\.com/(?:[a-z]{2}-[a-z]{2}/)?details/(\d+)", re.I)),
+    ("meta", re.compile(r"(metacareers)\.com/(?:v2/)?(?:jobs|profile/job_details)/(\d+)", re.I)),
+    # NVIDIA's jobs open under jobs.nvidia.com and nvidia.eightfold.ai
+    ("eightfold", re.compile(r"//(?:jobs\.|apply\.careers\.|explore\.jobs\.)?(nvidia|microsoft|netflix)"
+                             r"\.(?:com|net|eightfold\.ai)/careers(?:/job/|\?(?:[^#]*&)?pid=)(\d+)", re.I)),
     ("ibm", re.compile(r"careers\.(ibm)\.com/(?:[a-z]{2}_[a-z]{2}/)?careers/JobDetail/?\?(?:[^#]*&)?jobId=(\d+)", re.I)),
     ("tesla", re.compile(r"[/.](tesla)\.com/(?:[a-z]{2}_[a-z]{2}/)?careers/search/job/(?:[^/?#]*-)?(\d+)", re.I)),
     # One job, several addresses: joinbytedance.com/search/..., jobs.bytedance.com/en/position/.../detail
