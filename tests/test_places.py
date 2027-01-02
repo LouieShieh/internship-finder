@@ -1,6 +1,6 @@
 import unittest
 
-from internship_finder.places import cities, shown, where, with_state
+from internship_finder.places import cities, in_country, shown, where, with_state
 
 
 class WhereTest(unittest.TestCase):
@@ -26,6 +26,12 @@ class WhereTest(unittest.TestCase):
     def test_unknown_is_not_abroad(self):
         self.check("unknown", "Remote", "Toronto, Canada +2", "")
         self.assertEqual(where([]), "unknown")
+
+    def test_one_country(self):
+        for place in ("Shanghai", "China, Beijing", "Shenzhen, Guangdong, CHN", "Beijing, China"):
+            self.assertTrue(in_country([place], "China"), place)
+        for place in ("Taipei, Taiwan", "Austin, TX", "Remote", "", "China Grove, TX"):
+            self.assertFalse(in_country([place], "China"), place)
 
 
 class ShownTest(unittest.TestCase):

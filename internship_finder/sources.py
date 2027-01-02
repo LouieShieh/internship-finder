@@ -24,6 +24,7 @@ SOURCE_URLS = {
 }
 SOURCE_LABELS = {"simplify": "Simplify", "vansh": "vansh", "speedyapply": "Speedy", "automated": "Automated",
                  "boardsweep": "Boardsweep", "dreamwork": "DreamWork"}
+OWN_SITE = "Own site"  # the source of the rows that employers.py reads
 BOARDSWEEP_FIELDS = ("software", "aiml", "security", "quant")
 
 # The sponsorship markers each list uses, mapped to one vocabulary.
@@ -152,7 +153,7 @@ def parse_automated(data, year):
     return rows
 
 
-def _season(title, year):
+def season_of(title, year):
     """(season_known, other_season) from the title alone, for lists that don't say."""
     named = re.search(r"\b(spring|summer|fall|autumn|winter)\b[^a-z]{0,3}(20\d\d)", title, re.I)
     if not named:
@@ -188,7 +189,7 @@ def parse_boardsweep(markdown, today, year):
         title = re.sub(r"<[^>]+>|[^\w\s!-~‐-‟&]", "", cells[1]).strip()
         place, _, pay = cells[2].partition("<br>")
         place = "" if re.fullmatch(r"-|\d+ locations", place, re.I) else place
-        known, other = _season(title, year)
+        known, other = season_of(title, year)
         rows.append(Listing(
             company=company, title=title, locations=[place], url=link.group(1), posted=_month_day(cells[3], today),
             source="Boardsweep", salary=re.sub(r"<[^>]+>", "", pay).strip(" -"), season_known=known, other_season=other,
@@ -202,7 +203,7 @@ def parse_dreamwork(data, year):
     them, so a role that only this list carries is shown without its posting (see readers.OFF_LIMITS)."""
     rows = []
     for item in data.get("listings", []):
-        known, other = _season(item.get("title") or "", year)
+        known, other = season_of(item.get("title") or "", year)
         try:
             posted = datetime.fromisoformat((item.get("postedAt") or item["firstIndexedAt"]).replace("Z", "+00:00")).date()
         except (KeyError, ValueError):

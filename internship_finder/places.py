@@ -179,6 +179,13 @@ def where(locations):
     return "abroad" if answers == {"abroad"} else "unknown"
 
 
+def in_country(locations, country):
+    """True if one of the places names this country or a town there: "Shanghai" and "China, Beijing" for "China"."""
+    code = COUNTRIES.get(country.lower())
+    names = {_bare(part) for place in locations for part in re.split(r"[,;/()|]|\s[-–—]\s", place or "")}
+    return bool(code) and any(code in (COUNTRIES.get(name), FOREIGN_CITIES.get(name)) for name in names)
+
+
 SAME_CITY = {"nyc": "New York, NY", "new york city": "New York, NY", "new york city, ny": "New York, NY",
              "new york": "New York, NY", "sf": "San Francisco, CA",
              "san francisco": "San Francisco, CA", "dc": "Washington, DC", "washington dc": "Washington, DC"}
