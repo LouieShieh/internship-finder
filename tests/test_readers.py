@@ -173,6 +173,7 @@ class ReaderTest(unittest.TestCase):
         url = "https://careers.example.com/1"
         for text in ("Sorry, this position has been filled.", "Page not found. Contact this webpage's owner.",
                      "This position is no longer accepting candidates.",
+                     "Sorry, the job you’re looking for is not available",
                      "The page you are trying to access is for employees. Please login."):
             self.assertEqual(self.read(url, {url: text}).status, CLOSED, text)
 

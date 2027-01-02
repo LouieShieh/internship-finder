@@ -38,7 +38,7 @@ PAUSE = 20           # seconds to leave a refusing site alone before its second 
 GONE = re.compile(r"no longer (accepting (applications|candidates)|available|open|active|posted)|"
                   r"(position|job|posting) (has been|is) "
                   r"(filled|closed|removed|expired)|page you are trying to access is for employees|"
-                  r"job (you are looking for|posting) (could not be|was not|isn['’]t|is not) (found|available)", re.I)
+                  r"job (you( are|['’]re) looking for|posting) (could not be|was not|isn['’]t|is not) (found|available)", re.I)
 NOT_FOUND = re.compile(r"page (was |is )?not found|(page|job) is (currently )?unavailable|404 error", re.I)
 # Signs that a page's text is a real posting rather than an empty shell. Avoid words such as "skills" or "Job
 # Description" that also appear as menu labels.
