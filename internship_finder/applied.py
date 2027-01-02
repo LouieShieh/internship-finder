@@ -118,6 +118,11 @@ def read_applied(path, sheet=None, header_row=None, first_data_row=None, columns
     return applied
 
 
+def title_key(title):
+    """A title without case and punctuation: "Intern – 2027 (US)" and "Intern - 2027 US" are the same."""
+    return re.sub(r"\W+", " ", title.lower()).strip()
+
+
 class Applied(NamedTuple):
     """One row of yours."""
     title: str
@@ -158,13 +163,16 @@ class AppliedIndex:
 
         Two openings of one team often have nearly the same title, and only their job numbers tell them apart. So a
         role whose title is like one of yours, but whose number on the same job site is another, is a different job:
-        status is "" and alike is the title of yours. If several of your titles are alike, the closest one decides.
+        status is "" and alike is the title of yours. If several of your titles are alike, the closest one decides; a
+        row of yours that has this very title but no link may be this very job.
         """
         keys = [posting_keys(url) for url in urls]
         employers = {employer for _, employer in keys if employer}
         previous = self.previous(company, employers)
         if any(posting in self.postings for posting, _ in keys if posting):
             return len(previous), "same posting", ""
+        if any(row.title and not row.employer and title_key(row.title) == title_key(title) for row in previous):
+            return len(previous), "similar title", ""
         tokens = title_tokens(title)
         alike = [(similarity(tokens, row.tokens), row.employer in employers, row.title) for row in previous]
         closest = max((one for one in alike if one[0] >= threshold), default=None)

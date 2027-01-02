@@ -122,6 +122,13 @@ class AppliedIndexTest(unittest.TestCase):
         self.assertEqual(index.check("Acme", "Data Science Intern", [url]), (2, "similar title", ""))
         self.assertEqual(index.check("Acme", "Data Science Intern, Ads", [url]), (2, "", "Data Science Intern - Ads"))
 
+    def test_the_same_title_without_a_link(self):
+        index = AppliedIndex([("Acme", "Data Science Intern – Summer 2027 (US)", "///"),
+                              ("Acme", "Data Science Intern", "https://boards.greenhouse.io/acme/jobs/42")])
+        url = "https://boards.greenhouse.io/acme/jobs/43"
+        self.assertEqual(index.check("Acme", "Data Science Intern - Summer 2027 (US)", [url]), (2, "similar title", ""))
+        self.assertEqual(index.check("Acme", "Data Science Intern - Ads", [url])[1], "")
+
     def test_other_role_at_company(self):
         self.assertEqual(self.index.check("Acme", "Backend Engineer Intern", []), (2, "", ""))
 
