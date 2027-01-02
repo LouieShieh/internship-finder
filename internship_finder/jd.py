@@ -160,7 +160,10 @@ CHECKS = [
     (LONG, re.compile(
         r"(?<![-–~])(?<![-–~] )\b" + MANY + r"[- ]months?,? (full[- ]time,? )?(paid )?(internship|co-?op\b|placement)|"
         r"\b(duration|length|internship|join us|commitment)\b[^.;]{0,40}?(?<!less than )(?<![-–~])(?<![-–~] )\b" + MANY
-        + r"[- ]months?\b(?! (of|until|after|before|prior|from|following))", re.I),
+        + r"[- ]months?\b(?! (of|until|after|before|prior|from|following))|"
+        # "available for an onsite internship for 6-12 months", "full-time internship, 6~12 months"
+        r"\b(internship|available|duration|commit\w*)\b[^.;]{0,60}?\b[6-9]\s?(-|–|~|to)\s?1?\d\+? months?\b|"
+        r"(至少|不少于|最少)[^.;]{0,8}?([4-9]|1[0-2]|[四五六])\s?个月|([4-9]|1[0-2]|[四五六])\s?个月(及)?以上", re.I),
      re.compile(r"\b(within|graduat\w*|completed|experience)\b[^.;]{0,40}", re.I)),
     # F-1 students can't work off campus during the school year without separate authorization.
     (LOCAL, re.compile(
@@ -192,13 +195,13 @@ UNDERGRAD = re.compile(r"bachelor|undergrad|\bb\.?s\.?c?\b|\bba/bs\b|college stu
                        r"\byears? of college\b|\b(4|four)[- ]year (accredited )?(college|university|degree|institution)",
                        re.I)
 GRAD_ONLY = re.compile(
-    r"(enrolled (in|as)|enrollment in|matriculated in|studying for|pursuing|working towards?|candidate for|completing|"
+    r"(enrolled (full[- ]time )?(in|as)|enrollment in|matriculated in|studying for|pursuing|working towards?|candidate for|completing|"
     r"(process of|scheduled to) obtain\w*|\battained|recently finished)[^.;]{0,50}?"
     r"(master['’]?s|master of (science|eng)|\bm\.?s\.?\b|ph\.?\s?d|doctora|"
     r"graduate([- ]level)? (degree|program|student))|"
     r"\b(seeking|looking for|intended for|designed for|welcome|we need)\b[^.;]{0,40}?"
     r"\b(ph\.?\s?d|master['’]?s|doctoral|(post-?)?graduate)([- ]level)? ?(students?|candidates?)\b|"
-    r"\bpost[- ]?graduate students?\b|"
+    r"\bpost[- ]?graduate students?\b|\b(m\.?s\.?|master['’]?s?) or ph\.?\s?d\.? (students?|candidates?)\b(?! (are )?prefer)|"
     r"\b(master['’]?s?|graduate) degree or (above|higher|ph\.?\s?d)|\bmasters? or ph\.?\s?d degree\b", re.I)
 # These name an undergraduate degree without being open to undergraduates: pay tables, a degree you already have.
 HAS_BACHELOR = re.compile(r"undergraduate (rate|major|pay)\b|\b(completed|earned|holds?|received|AND) (an? |your )?"
@@ -241,6 +244,7 @@ OR_GRADUATED = re.compile(r"\bor (?:(?:has|have|recently|just|already) ){0,2}gra
 MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
           "nov": 11, "dec": 12, "spring": 5, "summer": 8, "fall": 12, "autumn": 12, "winter": 12}
 MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS) + r")\w*\.?,?(?: of)?\s*(20[2-3]\d)\b", re.I)
+CHINESE_MONTH = re.compile(r"(20[2-3]\d)\s?年\s?(1[0-2]|0?[1-9])\s?月")
 OR_LATER = re.compile(r"(20[2-3]\d)\W{0,2}\s*(?:(?:or|and)\s*(?:later|after|beyond)|minimum|at the earliest|onwards?)\b|"
                       r"(?:no (?:earlier|sooner) than|not before|\bafter)[^.;\d]{0,20}(?:\d\d?(?:st|nd|rd|th)?,? )?"
                       r"(20[2-3]\d)", re.I)
@@ -485,7 +489,8 @@ def scan(text, window=None, year=None):
     """Search a job description for restrictions. Returns a JDCheck."""
     text = html.unescape(text or "").replace("\xa0", " ")
     text = re.sub(r"\b(e)\.\s?(g)\.|\b(i)\.\s?(e)\.", r"\1\2\3\4", text, flags=re.I)  # not the end of a sentence
-    text = US.sub("US", text)
+    text = CHINESE_MONTH.sub(lambda m: f" {list(MONTHS)[int(m[2]) - 1]} {m[1]} ", US.sub("US", text))
+    text = re.sub("毕业(时间|日期|年份)?", " graduation ", re.sub("[●。；]", ". ", text))
     result = JDCheck()
     published = PUBLISHED.search(text)
     result.published = date.fromisoformat(published.group(1)) if published else None

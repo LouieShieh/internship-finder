@@ -539,6 +539,29 @@ class CompanyRulesTest(unittest.TestCase):
         self.assertFalse(any(checks[number].elsewhere for number in "2345"))
 
 
+class JobsInChinaTest(unittest.TestCase):
+    """Sentences from the sites of the companies you can watch abroad."""
+
+    def barred(self, text):
+        found = scan(f"Software engineer intern. {text}", WINDOW, 2027).barred()
+        return found and found[0]
+
+    def test_longer_than_a_summer(self):
+        for text in ("Available for an onsite internship in Shanghai for 6-12 months.",
+                     "Available for a full-time internship, 6~12 months.", "● 实习时间：每周5天，至少持续4个月及以上"):
+            self.assertEqual(self.barred(text), jd.LONG, text)
+        for text in ("An internship of 3-6 months.", "Internship of 12 weeks. 6-12 months of Python.", "实习时间：至少3个月"):
+            self.assertIsNone(self.barred(text), text)
+
+    def test_graduation_dates(self):
+        self.assertEqual(self.barred("● 毕业时间：2027年9月 - 2028年6月之间毕业 ● 实习入职日期：2027年6月"), jd.GRADUATION)
+        self.assertIsNone(self.barred("● 毕业时间：2028年9月 - 2029年8月 ● 实习入职日期：2027年6月"))
+
+    def test_graduate_students_only(self):
+        for text in ("MS or PhD student in Computer Science.", "Enrolled full time in a Doctoral Degree program."):
+            self.assertEqual(self.barred(text), jd.GRADUATE, text)
+
+
 class StatusRulesTest(unittest.TestCase):
     def test_who_may_work_in_the_us_matters_only_there(self):
         roles = [Role(company="Apple", title="Data Intern", urls=[place], place=place) for place in ("abroad", "us")]
