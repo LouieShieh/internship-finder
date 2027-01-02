@@ -16,8 +16,10 @@ function show() {
     const shown = [...list.children].filter(item => !item.hidden);
     list.hidden = !shown.length;
     [...list.children].forEach(item => item.classList.toggle('first', item == shown[0]));
-    if (list.closest('.unread')) list.parentElement.hidden = list.hidden;
+    if (list.closest('.unread, .group')) list.parentElement.hidden = list.hidden;
   }
+  const watch = document.querySelector('.watch');
+  if (watch) watch.hidden = filter != 'all' && !watch.querySelector('li[data-id]:not([hidden])');
   filters.forEach(button => button.setAttribute('aria-pressed', button.value == filter));
   document.querySelector('.none').hidden = count > 0;
 }
@@ -27,6 +29,7 @@ const current = () => document.querySelector('dialog[open]');
 function open(item, still) {
   const before = current(), dialog = item.querySelector('dialog');
   if (before == dialog) return;
+  if (item.closest('details')) item.closest('details').open = true;  // else it couldn't be seen
   dialog.classList.toggle('still', !!still);
   dialog.showModal();
   dialog.querySelector('.sheet').scrollTop = 0;
@@ -41,7 +44,7 @@ function follow() {
 }
 function shut() { history.replaceState(null, '', location.pathname + location.search); follow(); }
 function turn(step) {
-  const shown = all.filter(item => !item.hidden), at = shown.indexOf(current()?.closest('li'));
+  const shown = all.filter(item => !item.hidden && !item.closest('details:not([open])')), at = shown.indexOf(current()?.closest('li'));
   const next = shown[at + step];
   if (at >= 0 && next) { history.replaceState(null, '', '#' + next.id.slice(2)); follow(); }
 }

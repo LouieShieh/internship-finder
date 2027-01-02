@@ -93,10 +93,18 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .rest .go .main:hover, .rest .go .open:hover { background: var(--press); }
 .lead > li, .rest > li { transition: background .25s; }
 .unread { margin-top: 64px; }
-.unread > h2 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
-.unread > p { margin: 8px 0 20px; color: var(--soft); max-width: 40em; }
-.unread .rest > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 28px; }
-.unread .rest > li::before { left: 28px; }
+.watch { margin-bottom: 72px; }
+.unread > h2, .watch > h2, .name { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.name { margin-bottom: 20px; }
+.unread > p, .watch > p { margin: 8px 0 20px; color: var(--soft); max-width: 40em; }
+.watch .group { margin-top: 28px; }
+.watch h3, .watch summary { font-size: 19px; line-height: 1.3; font-weight: 600; margin-bottom: 10px; }
+.watch summary { cursor: pointer; }
+.watch .group > p { margin: -6px 0 10px; font-size: 15px; color: var(--soft); }
+.watch > .warn { font-size: 15px; color: var(--orange); margin-bottom: 0; }
+.watch > .fine { margin: 20px 0 0; font-size: 14px; max-width: none; }
+.rest.plain > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 28px; }
+.rest.plain > li::before { left: 28px; }
 .firm .new { color: var(--orange); font-weight: 500; }
 .none { padding: 64px 24px; text-align: center; color: var(--soft); }
 .out { margin: 40px 0 0; padding: 20px 24px; border-radius: 18px; background: var(--card); font-size: 14px; }
@@ -170,8 +178,8 @@ dialog.still, dialog.still::backdrop { transition: none; }
   .lead > li { padding: 24px; }
   .rest > li { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 8px; padding: 16px; }
   .rest > li::before { left: 68px; right: 16px; }
-  .unread .rest > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
-  .unread .rest > li::before { left: 16px; }
+  .rest.plain > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+  .rest.plain > li::before { left: 16px; }
   .rank { font-size: 20px; }
   .rest .go { flex-direction: column; align-items: stretch; text-align: center; }
   .rest .go .pill { padding: 5px 13px; font-size: 14px; }

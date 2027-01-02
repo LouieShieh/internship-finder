@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
+from typing import NamedTuple
 
 from . import jd
 from .filters import (CO_OP, INTERN, NO, POSSIBLE, SCHOOL_YEAR, SUMMER, UNSURE, grade_title, is_underclass_program,
@@ -11,10 +12,17 @@ from .filters import (CO_OP, INTERN, NO, POSSIBLE, SCHOOL_YEAR, SUMMER, UNSURE, 
 from .links import SHORT_LINK, posting_keys
 from .normalize import (company_key, job_words, one_letter_apart, same_company, similarity, tidy_company,
                         title_tokens)
-from .places import cities, where, with_state
+from .places import cities, in_country, where, with_state
 from .readers import OFF_LIMITS, OK
 from .score import software_work
-from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP
+from .sources import BLOCKING, CITIZENS_ONLY, NO_SPONSORSHIP, OWN_SITE
+
+
+class Watch(NamedTuple):
+    """The companies you never want to miss a role of. Their roles stay however long ago they were posted."""
+    companies: frozenset = frozenset()    # company keys
+    lists_only: frozenset = frozenset()   # those whose own site can't be read
+    countries: tuple = ()                 # where else than in the US their roles are welcome: "China"
 
 
 @dataclass
@@ -32,7 +40,8 @@ class Role:
     salary: str = ""
     skills: set = field(default_factory=set)
     grade: int = 0             # filters.STRONG, LIKELY, POSSIBLE or UNSURE
-    place: str = "us"          # "us", or "unknown" when the lists don't say
+    place: str = "us"          # "us", "unknown" when the lists don't say, or "abroad" at a company you watch
+    watched: bool = False      # its company is one you watch
     season_known: bool = False
     other_season: str = ""     # what the lists say instead of this summer, e.g. "Winter 2027"
     refusals: tuple = (0, 0)   # (postings of this company that a list marks as closed to F-1, all its postings)
@@ -67,19 +76,27 @@ UNREAD_REFUSAL = "list says no sponsorship, and the posting couldn't be read"
 TOO_OLD = "posted more than {days} days ago"
 BARRED = "its posting rules you out: "
 COPY = "the same job as another role here"
+NOT_ON_SITE = "not on the company's own site, and the posting couldn't be read"
 APPLIED = "already applied"
 APPLIED_COPY = f"{APPLIED} (the same text under another job number)"
 
 
-def keep(listing, today, days, excluded):
-    """Return the reason a listing is dropped, or None to keep it."""
-    if listing.posted and (today - listing.posted).days > days:
+def keep(listing, today, days, excluded, watch=Watch()):
+    """Return the reason a listing is dropped, or None to keep it.
+
+    What a watched company has on its own site is open, however old it is. Old rows of a list may be long gone, so they
+    only count for the companies that have no site we can read.
+    """
+    key = company_key(listing.company)
+    ageless = listing.source == OWN_SITE or key in watch.lists_only
+    if listing.posted and (today - listing.posted).days > days and not ageless:
         return TOO_OLD.format(days=days)
     if listing.sponsorship == CITIZENS_ONLY:
         return "list says citizens only"
-    if company_key(listing.company) in excluded:
+    if key in excluded:
         return "company in exclusion list"
-    if where(listing.locations) == "abroad":
+    if where(listing.locations) == "abroad" and not (
+            key in watch.companies and any(in_country(listing.locations, country) for country in watch.countries)):
         return "not in the US"
     grade, reason = grade_title(listing.title, listing.category)
     if grade == NO:
@@ -167,7 +184,7 @@ def merge(listings, links):
     for item in sorted(listings, key=lambda row: (bool(row.other_season), bool(OFF_LIMITS.search(row.url)))):
         url = links.get(item.url, item.url)
         name_key = (company_key(item.company), " ".join(sorted(title_tokens(item.title, item.locations))),
-                    bool(item.other_season))
+                    bool(item.other_season), where(item.locations) == "abroad")
         posting, _ = posting_keys(url)
         role = (by_posting.get(posting) if posting else None) or by_name.get(name_key)
         if role is None and OFF_LIMITS.search(url) and not item.other_season:
@@ -226,6 +243,19 @@ def second_look(roles, checks, postings=None):
             role.hidden = f"title: {grade_title(role.title)[1]}"
         else:
             role.grade = max(role.grade, POSSIBLE)
+            kept.append(role)
+    return kept
+
+
+def drop_gone(roles, checks, sites):
+    """Take off the roles of the companies whose own site was read in full (sites, company keys) and doesn't have them,
+    unless their posting could be read: a list went on showing them."""
+    kept = []
+    for role in roles:
+        check = checks.get(role.url)
+        if company_key(role.company) in sites and OWN_SITE not in role.sources and not (check and check.readable):
+            role.hidden = NOT_ON_SITE
+        else:
             kept.append(role)
     return kept
 

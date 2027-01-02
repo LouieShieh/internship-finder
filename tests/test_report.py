@@ -93,6 +93,7 @@ class PageTest(unittest.TestCase):
     def test_roles_that_could_not_be_read(self):
         read = [self.role(title=f"Role {n}", score=60 - n) for n in range(5)]
         others = [self.role(title="Likely", score=58), self.role(title="Unlikely", score=10)]
+        others[0].urls = ["https://acme.com/unread"]
         page = self.page(*read, limit=4, unread=others, language="zh")
         chart, below = page.split('<section class="unread">')
         self.assertIn("今天最值得投的 4 个实习", chart)

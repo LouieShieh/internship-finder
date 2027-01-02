@@ -8,11 +8,12 @@ from internship_finder.config import ALL, build_settings, load_config, parse_cou
 from internship_finder.filters import POSSIBLE
 from internship_finder.h1b import H1BIndex, normalize, read_export
 from internship_finder.jd import CITIZEN, GRADUATE, JDCheck, check
-from internship_finder.pipeline import (COPY, OTHER_SEASON, UNREAD_REFUSAL, Role, add_h1b, compare_with_applied,
-                                        drop_barred, first_dates, join_copies, keep, maybe_applied, merge,
-                                        name_employers, refusal_history, second_look, switch_versions, versions)
+from internship_finder.pipeline import (COPY, NOT_ON_SITE, OTHER_SEASON, UNREAD_REFUSAL, Role, Watch, add_h1b,
+                                        compare_with_applied, drop_barred, drop_gone, first_dates, join_copies, keep,
+                                        maybe_applied, merge, name_employers, refusal_history, second_look,
+                                        switch_versions, versions)
 from internship_finder.readers import BLOCKED, OK, Posting
-from internship_finder.sources import Listing
+from internship_finder.sources import OWN_SITE, Listing
 
 ARCHIVE_CSV = (
     '"Fiscal Year",Employer,"Initial Approval","Initial Denial","Continuing Approval","Continuing Denial",NAICS\n'
@@ -116,6 +117,34 @@ class PipelineTest(unittest.TestCase):
         self.assertIsNone(keep(listing(locations=["Remote"]), self.today, 14, set()))
         self.assertIn("days", keep(listing(posted=date(2026, 10, 1)), self.today, 14, set()))
         self.assertIsNone(keep(listing(posted=None), self.today, 14, set()))
+
+    def test_companies_you_watch(self):
+        watch = Watch(frozenset({"apple", "tesla"}), frozenset({"tesla"}), ("China",))
+
+        def reason(company, source="Simplify", posted=date(2026, 8, 1), **fields):
+            return keep(listing(company, posted=posted, source=source, **fields), self.today, 14, set(), watch)
+
+        self.assertIsNone(reason("Apple", OWN_SITE))
+        self.assertIn("days", reason("Apple"))  # an old row of a list, and the company's own site would have it
+        self.assertIsNone(reason("Tesla"))      # which can't be read here
+        self.assertIn("days", reason("Apple Bank"))
+        self.assertIsNone(reason("Apple", OWN_SITE, locations=["Shanghai, China"]))
+        self.assertIn("US", reason("Apple", OWN_SITE, locations=["Munich, Germany"]))
+        self.assertIn("US", reason("Acme", posted=self.today, locations=["Shanghai"]))
+        self.assertIn("title", reason("Apple", OWN_SITE, title="Legal Intern"))
+        role, = merge([listing("Apple", locations=["Shanghai"])], {})
+        self.assertEqual(role.place, "abroad")
+
+    def test_a_list_still_shows_a_job_that_the_company_took_down(self):
+        roles = merge([listing("Apple", f"{name} Software Intern", f"https://jobs.apple.com/en-us/details/{n}-1/x", source=source)
+                       for n, (name, source) in enumerate([("Siri", "Simplify"), ("Maps", "Simplify"), ("iOS", OWN_SITE)], 1)],
+                      {})
+        checks = {role.url: JDCheck(BLOCKED) for role in roles}
+        checks[next(role.url for role in roles if "Maps" in role.title)] = check(Posting(OK, "You will write Swift."))
+        kept = drop_gone(roles, checks, {"apple"})
+        self.assertEqual(sorted(role.title for role in kept), ["Maps Software Intern", "iOS Software Intern"])
+        self.assertEqual([role.hidden for role in roles if role not in kept], [NOT_ON_SITE])
+        self.assertEqual(len(drop_gone(roles, checks, set())), 3)
 
     def test_unstated_season_needs_an_internship_title(self):
         row = listing(title="Software Engineer")
@@ -346,7 +375,7 @@ class ConfigTest(unittest.TestCase):
             path = Path(tmp) / "config.toml"
             for text in ("[search]\ndayz = 7\n", "[serach]\ndays = 7\n", "[weights]\nfresh = 2\n",
                          "[weights]\nh1b = -1\n", '[weights]\nh1b = "high"\n',
-                         '[output]\nlanguage = "fr"\n'):
+                         '[output]\nlanguage = "fr"\n', '[watch]\nabroad = ["Narnia"]\n'):
                 path.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     load_config(path)

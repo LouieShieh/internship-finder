@@ -539,6 +539,16 @@ class CompanyRulesTest(unittest.TestCase):
         self.assertFalse(any(checks[number].elsewhere for number in "2345"))
 
 
+class StatusRulesTest(unittest.TestCase):
+    def test_who_may_work_in_the_us_matters_only_there(self):
+        roles = [Role(company="Apple", title="Data Intern", urls=[place], place=place) for place in ("abroad", "us")]
+        text = "We do not sponsor visas. Currently pursuing a Master's degree. Graduate students only."
+        checks = {place: scan(text) for place in ("abroad", "us")}
+        jd.drop_status_rules(roles, checks)
+        self.assertEqual([label for label, _ in checks["abroad"].flags], [jd.GRADUATE])
+        self.assertEqual({label for label, _ in checks["us"].flags}, {jd.GRADUATE, jd.NO_SPONSOR})
+
+
 class SchoolRuleTest(unittest.TestCase):
     def flagged(self, text, company="Acme", schools=("University of Maryland", "UMD")):
         role = Role(company=company, title="Data Intern", urls={"1"})

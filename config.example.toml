@@ -23,6 +23,15 @@ read_minutes = 10        # Workday is read slowly; stop after this long and go o
 # 你住的州和附近的州。写了以后，别的州里写明"只收当地人"的岗位就会拿掉。
 # near = ["MD", "DC", "VA"]
 
+[watch]
+# Companies you never want to miss a role of. Their own career sites are asked in every run, their roles stay on the page
+# however long ago they were posted, and they get a section of their own at the top. Sites that can be read: Amazon,
+# Anthropic, Apple, Broadcom, Google, Microsoft, Netflix, NVIDIA, OpenAI, SpaceX. For others you get what the lists have.
+# 一个岗位都不想漏的公司。每次运行都会去查它们自己的招聘官网，岗位不管发布多久都留着，并在网页最上面单独列出来。
+# 能直接查官网的是上面这十家；写别的公司也行，只是只能靠公开列表。
+# companies = ["Google", "Apple", "Tesla"]
+# abroad = ["China"]     # also their roles in this country; only "China" so far / 它们在这个国家的岗位也要；目前只支持 "China"
+
 [weights]
 # Makes a part of the score count for more or less: 2 is double, 0 leaves it out. The rest of the ranking stays the same.
 # 让某一项分数更重或更轻：2 是两倍，0 是不算。其他规则不变。

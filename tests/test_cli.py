@@ -9,12 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from internship_finder import brief, claude, cli, daily, jd
+from internship_finder import brief, claude, cli, daily, employers, jd
 from internship_finder.ai import Reading
+from internship_finder.pipeline import NOT_ON_SITE
 from internship_finder.questions import Question
 from internship_finder.readers import BLOCKED, CLOSED, OK, SKIPPED, Posting
 from internship_finder.senders import API
-from internship_finder.sources import Listing
+from internship_finder.sources import OWN_SITE, Listing
 
 BOARD = "https://boards.greenhouse.io/acme/jobs/"
 READER = claude.Reader  # the real one, for tests that replace it
@@ -47,7 +48,7 @@ class RunTest(unittest.TestCase):
         BOARD + "6": Posting(BLOCKED),
     }
 
-    def run_cli(self, *flags, reader=None, earlier=None, read_all=None):
+    def run_cli(self, *flags, reader=None, earlier=None, read_all=None, settings=""):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         folder = Path(folder.name)
@@ -55,7 +56,7 @@ class RunTest(unittest.TestCase):
                                             "Sent,Software Engineer Intern (Payments),\n", encoding="utf-8")
         (folder / "config.toml").write_text(
             '[applied]\npath = "applied.csv"\n[output]\ndir = "out"\ncache_dir = "cache"\n'
-            '[h1b]\nenabled = false\n[profile]\nskills = ["Python", "React"]\n', encoding="utf-8")
+            '[h1b]\nenabled = false\n[profile]\nskills = ["Python", "React"]\n' + settings, encoding="utf-8")
         if earlier:
             (folder / "out").mkdir()
             (folder / "out" / "shortlist_2026-01-02.csv").write_text(earlier, encoding="utf-8-sig")
@@ -103,6 +104,30 @@ class RunTest(unittest.TestCase):
         chart, left_out = self.page.split('<details class="out">')
         self.assertNotIn("Acme", chart)
         self.assertIn("Acme", left_out)
+
+    def test_companies_you_watch(self):
+        """What is on their own sites stays however old it is, has its own part of the page, and is read first."""
+        old = date.today() - timedelta(days=90)
+        rows = [replace(listing("Tapped", title, number), posted=old, source=OWN_SITE, locations=[place])
+                for title, number, place in (("Robotics Software Intern", 7, "Austin, TX"), ("AI Developer Intern", 8, "Shanghai"),
+                                             ("Legal Intern", 9, "Austin, TX"))]
+        texts = {BOARD + "7": Posting(OK, "You will write Python."), BOARD + "8": Posting(OK, "We do not sponsor visas.")}
+        sites = [employers.Site("Tapped", rows, True, date.today()), employers.Site("Broken", [], False, None)]
+        with mock.patch.object(cli, "load_sites", lambda settings, today: sites), mock.patch.dict(self.POSTINGS, texts), \
+                mock.patch.object(cli.employers, "without_site", lambda companies: ["Beta"]):
+            tables, printed = self.run_cli(settings='[watch]\ncompanies = ["Tapped", "Beta", "Broken"]\nabroad = ["China"]\n')
+        watched = {row["title"]: row["rank"] for row in tables["shortlist"] if row["watched"]}
+        # The Machine Learning Intern of a list is not on the company's site, and its posting couldn't be read.
+        self.assertEqual(watched, {"Robotics Software Intern": "", "AI Developer Intern": "", "Software Engineer Intern": ""})
+        self.assertEqual([row["company"] for row in tables["shortlist"] if row["rank"]], ["Acme"])
+        reasons = {row["title"]: row["reason"] for row in tables["dropped"]}
+        self.assertEqual(reasons["Machine Learning Intern"], NOT_ON_SITE)
+        self.assertEqual(reasons["Legal Intern"], "title: business role")
+        self.assertIn("own sites: Tapped 3, Broken 0 (not all of it)", printed)
+        section, chart = self.page.split("</section><h2")
+        self.assertEqual([name in section for name in ("Robotics", "AI Developer", "Acme", "Broken’s own site")],
+                         [True, True, False, True])
+        self.assertIn("Acme", chart)
 
     def test_the_best_roles_are_looked_at_again(self):
         """Text kept from an earlier day can be out of date: the job may be filled by now."""

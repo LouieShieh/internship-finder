@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from .brief import LANGUAGES
+from .employers import COUNTRIES, HOME
 from .report import ROW
 from .score import WEIGHTS
 from .sources import SOURCE_URLS
@@ -19,6 +20,9 @@ class Settings:
     days: int = 14
     check_jd: int = ALL            # how many job descriptions to read, best-looking roles first
     read_minutes: float = 10       # time limit for sites that have to be read slowly (Workday)
+    # Companies you never want to miss a role of (employers.py)
+    watch: list = field(default_factory=list)
+    watch_abroad: list = field(default_factory=list)  # countries where their roles are welcome, too
     # What you can do and want: used for the ranking
     skills: list = field(default_factory=list)
     roles: list = field(default_factory=list)
@@ -87,6 +91,7 @@ def parse_window(values):
 CONFIG_KEYS = {
     "search": {"year": "year", "days": "days", "check_jd": "check_jd", "read_minutes": "read_minutes",
                "sources": "sources", "source_urls": "source_urls"},
+    "watch": {"companies": "watch", "abroad": "watch_abroad"},
     "profile": {"skills": "skills", "roles": "roles", "schools": "schools", "near": "near"},
     "applied": {"path": "applied", "sheet": "applied_sheet", "header_row": "applied_header_row",
                 "first_data_row": "applied_first_data_row", "columns": "applied_columns"},
@@ -136,6 +141,9 @@ def load_config(path):
         raise ValueError(f"{path}: copy_row needs a list of texts, one per cell")
     if values.get("language", "en") not in LANGUAGES:
         raise ValueError(f"{path}: language: {values['language']!r} is not one of {', '.join(LANGUAGES)}")
+    if wrong := [name for name in values.get("watch_abroad", ()) if name not in COUNTRIES or name == HOME]:
+        raise ValueError(f"{path}: [watch] abroad: {', '.join(wrong)}: only "
+                         f"{', '.join(name for name in COUNTRIES if name != HOME)} can be asked for")
     if "check_jd" in values:
         values["check_jd"] = parse_count(values["check_jd"])
     if "grad_window" in values:

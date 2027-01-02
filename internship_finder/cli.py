@@ -9,22 +9,22 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
 
-from . import brief, careers, claude, forms, jd, report, score
+from . import brief, careers, claude, employers, forms, jd, report, score
 from .applied import AppliedIndex, read_applied
 from .config import build_settings, parse_count, parse_window
 from .filters import load_exclusions
 from .h1b import load_index
 from .links import posting_keys, resolve_short_links
 from .normalize import company_key
-from .pipeline import (APPLIED_COPY, BARRED, COPY, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, add_h1b,
-                       compare_with_applied, drop_barred, first_dates, join_copies, keep, maybe_applied, merge,
+from .pipeline import (APPLIED_COPY, BARRED, COPY, NOT_ON_SITE, OTHER_SEASON, TOO_OLD, UNREAD_REFUSAL, Watch, add_h1b,
+                       compare_with_applied, drop_barred, drop_gone, first_dates, join_copies, keep, maybe_applied, merge,
                        name_employers, refusal_history, second_look, split_unread, switch_versions, versions)
 from .places import shown
 from .readers import BLOCKED, CLOSED, OK, SKIPPED, UNREADABLE, PostingCache, read_all
 from .seen import Seen
 from .sources import SOURCE_LABELS, SOURCE_URLS, load_source
 
-COLUMNS = ["rank", "score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted",
+COLUMNS = ["rank", "watched", "score", "why", "ai_fit", "ai_note", "underclass", "company", "title", "locations", "posted",
            "first_listed", "closes", "salary", "h1b_approvals", "h1b_employer", "list_sponsorship", "applied_at_company",
            "applied_alike", "jd_check", "form", "seen", "noted", "sources", "url"]
 DROPPED_COLUMNS = ["reason", "score", "company", "title", "locations", "posted", "applied_at_company", "sources", "url"]
@@ -93,6 +93,12 @@ def load_all(settings, today):
     return listings, counts
 
 
+def load_sites(settings, today):
+    """What the companies you watch have on their own sites: [employers.Site]."""
+    return employers.read_all(settings.watch, [employers.HOME, *settings.watch_abroad], settings.year,
+                              settings.cache_dir / "employers.json", today)
+
+
 def as_text(value):
     """Lists are public: a title like =HYPERLINK(...) must not run as a formula when Excel opens the file."""
     return "'" + value if isinstance(value, str) and re.match(r"\s*[=@+-]", value) else value
@@ -115,6 +121,7 @@ def older(role):
 def shortlist_row(role):
     return {
         "rank": role.rank or "",
+        "watched": "yes" if role.watched else "",
         "score": role.score,
         "why": role.why,
         "ai_fit": "" if role.ai_fit is None else role.ai_fit,
@@ -228,7 +235,13 @@ def main(argv=None):
         if reader.stopped:
             warn(f"no new AI readings in this run: {reader.stopped}")
 
-    listings, counts = load_all(settings, today)
+    with ThreadPoolExecutor(max_workers=1) as pool:  # at the same time, because some of the sites are slow
+        job = pool.submit(load_sites, settings, today)
+        listings, counts = load_all(settings, today)
+        own_sites = job.result()
+    listings = listings + [row for site in own_sites for row in site.rows]
+    watch = Watch(frozenset(map(company_key, settings.watch)),
+                  frozenset(map(company_key, employers.without_site(settings.watch))), tuple(settings.watch_abroad))
     if not listings:
         sys.exit("no list could be loaded; check your connection")
 
@@ -236,7 +249,7 @@ def main(argv=None):
     too_old = TOO_OLD.format(days=settings.days)
     kept, dropped, drop_counts = [], [], {}
     for item in listings:
-        reason = keep(item, today, settings.days, excluded)
+        reason = keep(item, today, settings.days, excluded, watch)
         if reason is None:
             kept.append(item)
             continue
@@ -262,6 +275,7 @@ def main(argv=None):
     def put_together():
         roles, first = merge(kept, links), first_dates(listings, links)
         for role in roles:
+            role.watched = company_key(role.company) in watch.companies
             role.refusals = history.get(company_key(role.company), (0, 0))
             role.first_listed = min((first[key] for key, _ in map(posting_keys, role.urls) if key in first),
                                     default=None)
@@ -294,18 +308,21 @@ def main(argv=None):
              for url, posting in postings.items() if posting.form}
     checks = {url: jd.with_form(jd.check(posting, settings.grad_window, settings.year), asked.get(url))
               for url, posting in postings.items()}
+    jd.drop_status_rules(shortlist, checks)
     switch_versions(shortlist, checks, settings.need_sponsor, today)
     jd.add_school_rule(shortlist, checks, postings, settings.schools)
     jd.add_company_rules(shortlist, checks)
+    shortlist = drop_gone(shortlist, checks, {company_key(site.company) for site in own_sites if site.complete})
     shortlist = join_copies(second_look(shortlist, checks, postings), postings, applied_before)
     shortlist = score_roles(shortlist, today, profile, postings, checks)
     readings = {}
 
     def ask_ai(roles):
-        found = read_with_ai(reader, roles, postings, checks)
+        found = read_with_ai(reader, sorted(roles, key=lambda role: not role.watched), postings, checks)
         readings.update(found)
         checks.update({url: jd.with_reading(checks[url], reading, settings.grad_window, settings.year)
                        for url, reading in found.items()})
+        jd.drop_status_rules(roles, checks)
 
     if reader:  # in this order, so that a run that reaches its limit has read the best roles
         ask_ai(shortlist)
@@ -315,7 +332,7 @@ def main(argv=None):
     barred = []
     for again in (False, True):
         if again:
-            look_again(shortlist, postings, checks, settings, today)
+            look_again(sorted(shortlist, key=lambda role: not role.watched), postings, checks, settings, today)
         jd.add_title_rule(shortlist, checks, postings, settings.year)
         switched = False
         while changed := switch_versions(shortlist, checks, settings.need_sponsor, today):
@@ -330,7 +347,7 @@ def main(argv=None):
         shortlist, out = drop_barred(shortlist, checks, settings.need_sponsor, today)
         barred += out
     for reason, count in Counter(role.hidden for role in roles if role.hidden).most_common():
-        if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY, APPLIED_COPY) or reason.startswith((BARRED, "title: ")):
+        if reason in (OTHER_SEASON, UNREAD_REFUSAL, COPY, NOT_ON_SITE, APPLIED_COPY) or reason.startswith((BARRED, "title: ")):
             hidden[reason] = count
     hidden_roles = [role for role in roles if role.hidden]
     add_h1b(hidden_roles, h1b_index)
@@ -339,7 +356,11 @@ def main(argv=None):
     folder = Path(settings.output_dir)
     memory = Seen(folder, settings.notes, today)
     memory.mark(shortlist)
-    chart, unread = split_unread(shortlist, postings)
+    watched = [role for role in shortlist if role.watched]
+    chart, unread = split_unread([role for role in shortlist if not role.watched], postings)
+    # Those that would not make it onto the chart are shown as well, but folded up.
+    bar = chart[:settings.report_rows][-1].score if settings.report_rows and len(chart) >= settings.report_rows else None
+    watched_well = [role for role in watched if bar is None or role.score >= bar]
     out = folder / f"shortlist_{today.isoformat()}.csv"
     write_csv(out, COLUMNS, [shortlist_row(role) for role in shortlist])
     out_dropped = folder / f"dropped_{today.isoformat()}.csv"
@@ -348,13 +369,18 @@ def main(argv=None):
     if settings.report_rows:
         if reader:
             writer = reader.then(brief.task(settings))
-            briefs = read_with_ai(writer, chart[:settings.report_rows], postings, checks)
+            briefs = read_with_ai(writer, watched_well + chart[:settings.report_rows], postings, checks)
         text = report.page(chart, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
-                           settings.copy_row, briefs, settings.language, barred, unread)
+                           settings.copy_row, briefs, settings.language, barred, unread,
+                           report.Watched(watched, bar, own_sites, employers.without_site(settings.watch))
+                           if settings.watch else None)
         for path in (out_page, folder / "index.html"):  # the second one always is the latest
             path.write_text(text, encoding="utf-8")
 
     print("lists: " + ", ".join(f"{name} {n}" for name, n in counts.items()))
+    if own_sites:
+        print("own sites: " + ", ".join(f"{site.company} {len(site.rows)}" + ("" if site.complete else " (not all of it)")
+                                        for site in own_sites))
     print(f"kept {len(kept)} rows -> {len(roles)} distinct roles -> {len(shortlist)} on the shortlist")
     for reason, n in sorted(drop_counts.items(), key=lambda kv: -kv[1]):
         print(f"  dropped {n:5}: {reason}")
@@ -380,6 +406,11 @@ def main(argv=None):
     if settings.report_rows:
         print(f"saved: {out_page} (open it in a browser)")
     print(f"saved: {out}\nsaved: {out_dropped} (what was left out, and why)")
+    if watched:
+        print(f"at the companies you watch ({len(watched)}):")
+        for role in watched_well:
+            print(f"{role.score:4} {'+' if memory.runs and not role.seen else ' '} {role.company[:12]:12} | "
+                  f"{role.title[:66]:66} | {shown(role.locations, 2)[:30]:30} | {role.url}")
     for role in chart[: settings.console_rows]:
         star = ("+" if memory.runs and not role.seen else " ") + ("★" if role.underclass else " ")
         posted = role.posted.isoformat()[5:] if role.posted else "     "

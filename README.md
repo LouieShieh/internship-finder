@@ -65,6 +65,10 @@ International students applying for internships run into the same problems again
 1. **Collects** open Summer internships from six public lists (see [Data sources](#data-sources--数据来源)).
 
    **收集**：从六个公开列表里取出仍在招的暑期实习（见[数据来源](#data-sources--数据来源)）。
+   Companies you never want to miss can be [watched](#companies-you-watch--盯住的公司): then their own career sites are
+   asked, too.
+
+   不想漏掉的公司可以[单独盯住](#companies-you-watch--盯住的公司)，程序会直接去查它们的招聘官网。
 2. **Filters** to US, recent, tech roles for undergraduates. It drops roles a list marks as "citizens
    only". When a list gives no clear location or season, the role is kept and
    marked instead of dropped. Four kinds of roles are decided by their own posting: one filed under another season
@@ -208,11 +212,42 @@ A page that is still open in a tab loads the new chart when you come back to it.
 
 到点时电脑在睡眠，就等你打开它再跑；关着机，就等你登录后再跑。如果有超过 5% 的正文没读到（网站太慢，或者你又合上了电脑），会再补读，最多两轮。网页一直开着也没关系，切回那个标签页就会换成新的榜单。Linux 上用 cron 就行。
 
+## Companies you watch / 盯住的公司
+
+The lists don't have everything: on one day in January 2027, internships that Amazon and Apple had had open since the
+fall were on none of them, or only among the rows that are too old. Name the companies you care about most, and the
+tool asks their own career sites in every run:
+
+公开列表并不全：2027 年 1 月的某一天，Amazon 和 Apple 有些秋天就开放的实习，六个列表里要么没有，要么因为发布太久被筛掉了。把你最在意的公司写下来，程序每次运行都会直接去查它们的招聘官网：
+
+```toml
+[watch]
+companies = ["Amazon", "Apple", "Google", "Tesla"]
+abroad = ["China"]   # their roles there as well / 它们在中国的岗位也要
+```
+
+- Their roles stay for as long as they are open, however long ago they were posted, and have a section of their own at
+  the top of the page. Those that would not have made it onto the chart are folded up below them. All the other rules
+  still apply: a role that you can't take or have applied to is not shown.
+
+  这些公司的岗位只要还开着就一直留着，不管发布了多久，并在网页最上面单独列出来；分数进不了榜的折叠在下面。其他规则不变：你投不了的、已经投过的，照样不显示。
+- These sites can be asked: Amazon, Anthropic, Apple, Broadcom, Google, Microsoft, Netflix, NVIDIA, OpenAI and SpaceX.
+  For any other company, what the lists have has to do, also with no age limit. Tesla's site turns programs away, and
+  Meta's says that it doesn't want its postings collected, so the tool leaves both alone, and you have to open their
+  postings yourself.
+
+  能直接查的官网有：Amazon、Anthropic、Apple、Broadcom、Google、Microsoft、Netflix、NVIDIA、OpenAI、SpaceX。其他公司只能靠公开列表，同样不限发布时间。Tesla 的官网拒绝程序访问，Meta 的官网写明不许程序收集岗位，所以这两家程序不去读，岗位要你自己点开看。
+- If a site can't be read, the page says so and uses what it had last time. Microsoft's answers only a few requests at
+  a time, so the first runs read it bit by bit; after that, only what is new is asked for.
+
+  哪家官网没查到，网页上会写明，并用上一次的结果顶上。Microsoft 一次只回答几个请求，所以头几次运行会分段读完，之后每次只问新的。
+
 ## Output columns / 输出列
 
 | Column 列 | Meaning 含义 |
 |---|---|
 | `rank` | The place on the chart. Empty if the posting couldn't be read, since the score is a guess then<br>榜上的名次。没读到正文的岗位分数是估的，所以是空的 |
+| `watched` | `yes` for the [companies you watch](#companies-you-watch--盯住的公司). They have no rank<br>[盯住的公司](#companies-you-watch--盯住的公司)标 `yes`，它们不排名次 |
 | `score`, `why` | The ranking score and the reasons behind it, largest first<br>排序分数，以及分数的来源（影响大的写在前面） |
 | `ai_fit`, `ai_note` | How well the work fits you, from 0 to 10, and why. Empty unless the [AI reading](#ai-reading-optional--ai-读-jd可选) is on<br>工作内容有多适合你（0 到 10 分）和理由。没开 [AI 读 JD](#ai-reading-optional--ai-读-jd可选) 就是空的 |
 | `underclass` | `yes` for programs aimed at first- and second-year students<br>面向大一、大二的项目标 `yes` |
@@ -548,12 +583,13 @@ students doesn't speak for the other teams of that company.
 ## Development / 开发
 
 ```bash
-python3 -m unittest discover -s tests -v    # offline; about 290 tests / 离线运行，约 290 个测试
+python3 -m unittest discover -s tests -v    # offline; about 380 tests / 离线运行，约 380 个测试
 ```
 
 | Module 模块 | Responsibility 职责 |
 |---|---|
 | `sources.py` | Download and parse each list into `Listing` records<br>下载并解析每个列表，转成 `Listing` 记录 |
+| `employers.py` | Ask the career sites of the companies you watch<br>查你盯住的公司的招聘官网 |
 | `filters.py` | Grade titles (software / technical / vague / not a fit, with a reason), underclass programs, exclusion list<br>给职位名分级（软件 / 技术 / 笼统 / 不合适，并写明原因）、低年级项目识别、排除表规则 |
 | `places.py` | Tell US locations from foreign and unclear ones<br>判断地点在美国、在国外还是不清楚 |
 | `normalize.py` | Company keys, title tokens<br>公司名归一化、职位名关键词 |

@@ -552,6 +552,15 @@ def check(posting, window=None, year=None):
     return scan(posting.text, window, year) if posting.status == OK else JDCheck(posting.status)
 
 
+def drop_status_rules(roles, checks):
+    """Who may work in the US doesn't matter for a job in another country, so those flags are taken off there."""
+    for role in roles:
+        for url in role.urls if role.place == "abroad" else ():
+            if url in checks:
+                checks[url] = replace(checks[url], flags=[(label, words) for label, words in checks[url].flags if label
+                                                          not in ABOUT_STATUS | {EXPORT, ASKS_STATUS, COUNTS_OPT}])
+
+
 def add_company_rules(roles, checks):
     """For the postings that couldn't be read, note the rules that other postings of the same company state.
 
