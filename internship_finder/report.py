@@ -11,7 +11,7 @@ from html import escape
 from pathlib import Path
 from typing import NamedTuple
 
-from . import jd
+from . import jd, logos
 from .links import apply_link
 from .normalize import company_key
 from .places import shown
@@ -33,6 +33,7 @@ class Watched(NamedTuple):
     low: list           # those that suit you less, which are folded up
     sites: list         # employers.Site
     lists_only: list    # names of the companies whose own site can't be read
+    logos: Path | None = None  # a folder with logos of your own
 
 
 _YOU_WILL = r"(?:[Yy]ou|YOU)(?:['’]ll| [Ww]ill|['’]LL| WILL)"
@@ -214,7 +215,15 @@ def _move(number, role, memory, words):
     return f'<span class="move" title="{words(name, n=abs(change))}">{"↑" if change > 0 else "↓"}{abs(change)}</span>'
 
 
-def _item(number, ends, role, posting, check, brief, today, memory, words, cells, rank=None, guess=False):
+def _logo(company, pictures):
+    """A tile with the company's logo, or with its first letter. The pictures themselves are in the page's styles, so that
+    each is there only once. pictures: {company key: address}"""
+    key = company_key(company)
+    return (f'<span class="logo logo-{key}" aria-hidden="true"></span>' if pictures.get(key) else
+            _tag("span", company.strip()[:1].upper(), class_="logo", aria_hidden="true"))
+
+
+def _item(number, ends, role, posting, check, brief, today, memory, words, cells, rank=None, guess=False, logo=""):
     """One role. number: its position on the page, which is its address (#12). rank: its place on the chart, if it has one.
     guess: say so if its posting wasn't read."""
     warnings, link = _warnings(role, check, words), _link(role)
@@ -231,7 +240,7 @@ def _item(number, ends, role, posting, check, brief, today, memory, words, cells
                  aria_label=f"{words('apply')}: {role.title}") if link else ""
     return (f'<li id="no{number}" data-id="{escape(link or role.title)}"'
             + "".join(f" data-{name}" for name, on in marks.items() if on)
-            + ">" + (f'<div class="rank">{rank}{_move(rank, role, memory, words)}</div>' if rank else "") + "<div>"
+            + ">" + (f'<div class="rank">{rank}{_move(rank, role, memory, words)}</div>' if rank else "") + f"{logo}<div>"
             + f'<h2 class="title"><button class="open">{escape(role.title)}</button></h2><p class="firm">'
             + (_tag("span", words("new"), class_="new") if marks["fresh"] and not rank else "")
             + "".join(_tag("span", part) for part in firm if part)
@@ -280,7 +289,10 @@ def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs
     words, today, chart, total = Words(language), now.date(), roles[:limit], len(roles) + len(unread)
     unread = [role for role in unread if len(chart) < limit or role.score >= chart[-1].score][:limit]
     updated = words("updated", month=now.month, day=now.day, time=f"{now:%H:%M}")
-    styles = (PACKAGE_DATA / "page.css").read_text(encoding="utf-8")
+    pictures = {company_key(role.company): logos.find(role.company, watched.logos)
+                for role in [*watched.roles, *watched.unread, *watched.low]} if watched else {}
+    styles = (PACKAGE_DATA / "page.css").read_text(encoding="utf-8") + "".join(
+        f'.logo-{key} {{ background-image: url("{picture}"); }}\n' for key, picture in pictures.items() if picture)
 
     def view(name, first, headline, lead, chart, unread, low=(), late="", sources=""):
         """One chart with its headline and everything below it. first: the number of its first role."""
@@ -288,7 +300,8 @@ def page(roles, postings, checks, now, limit=100, memory=True, cells=ROW, briefs
 
         def item(role, **options):
             return _item(next(numbers), ends, role, postings.get(role.url), checks.get(role.url),
-                         (briefs or {}).get(role.url), today, memory, words, cells, **options)
+                         (briefs or {}).get(role.url), today, memory, words, cells,
+                         logo=_logo(role.company, pictures) if name == "watched" else "", **options)
 
         items = [item(role, rank=rank, guess=True) for rank, role in enumerate(chart, 1)]
         below = (f'<section class="unread"><h2>{words("unread", n=len(unread))}</h2><p>{words("unread_note")}</p>'

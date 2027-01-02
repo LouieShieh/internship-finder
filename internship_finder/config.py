@@ -23,6 +23,7 @@ class Settings:
     # Companies you never want to miss a role of (employers.py)
     watch: list = field(default_factory=list)
     watch_abroad: list = field(default_factory=list)  # countries where their roles are welcome, too
+    watch_logos: Path | None = None  # a folder with more logos, such as ramp.png (logos.py)
     # What you can do and want: used for the ranking
     skills: list = field(default_factory=list)
     roles: list = field(default_factory=list)
@@ -91,7 +92,7 @@ def parse_window(values):
 CONFIG_KEYS = {
     "search": {"year": "year", "days": "days", "check_jd": "check_jd", "read_minutes": "read_minutes",
                "sources": "sources", "source_urls": "source_urls"},
-    "watch": {"companies": "watch", "abroad": "watch_abroad"},
+    "watch": {"companies": "watch", "abroad": "watch_abroad", "logos": "watch_logos"},
     "profile": {"skills": "skills", "roles": "roles", "schools": "schools", "near": "near"},
     "applied": {"path": "applied", "sheet": "applied_sheet", "header_row": "applied_header_row",
                 "first_data_row": "applied_first_data_row", "columns": "applied_columns"},
@@ -104,7 +105,7 @@ CONFIG_KEYS = {
     "output": {"dir": "output_dir", "cache_dir": "cache_dir", "console_rows": "console_rows",
                "notes": "notes", "report_rows": "report_rows", "language": "language", "copy_row": "copy_row"},
 }
-PATH_FIELDS = {"applied", "output_dir", "cache_dir"}
+PATH_FIELDS = {"applied", "output_dir", "cache_dir", "watch_logos"}
 PATH_LIST_FIELDS = {"exclude_files", "h1b_csv"}
 
 

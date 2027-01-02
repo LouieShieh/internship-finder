@@ -2,8 +2,10 @@ import re
 import unittest
 from datetime import date, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from xml.dom import minidom
 
-from internship_finder import ai, jd, report, words
+from internship_finder import ai, jd, logos, report, words
 from internship_finder.brief import Brief
 from internship_finder.employers import Site
 from internship_finder.pipeline import Role
@@ -189,6 +191,35 @@ class PageTest(unittest.TestCase):
         self.assertEqual([watched.count('class="pill back"'), watched.count('class="pill on"')], [3, 3])
         self.assertNotIn('class="tabs"', self.page(self.role()))  # without companies to watch there is only one
 
+    def test_logos(self):
+        """Every role of a company you watch has a logo. Where there is none, the first letter takes its place."""
+        names = ["NVIDIA", "Nvidia Corporation", "<Ramp>", "Élan"]
+        roles = [self.role(company=name, watched=True, urls=[f"https://a.b/{n}"]) for n, name in enumerate(names)]
+        other = self.role(company="Amazon")
+
+        def page(folder=None):
+            watched = report.Watched(roles[:2], roles[2:3], roles[3:], [], names, folder)
+            return report.page([other], {}, {}, NOW, watched=watched)
+
+        text = page()
+        self.assertEqual(text.count('<span class="logo logo-nvidia" aria-hidden="true"></span>'), 2)
+        self.assertEqual(text.count("data:image/svg+xml;base64,"), 1)  # the picture itself is there once
+        self.assertEqual(re.findall(r'<span class="logo" aria-hidden="true">(.*?)</span>', text), ["&lt;", "É"])
+        self.assertNotIn("logo-amazon", text)  # the other chart has none
+        with TemporaryDirectory() as folder:
+            (Path(folder) / "ramp.png").write_bytes(b"picture")
+            text = page(folder)
+        self.assertIn('.logo-ramp { background-image: url("data:image/png;base64,cGljdHVyZQ=="); }', text)
+        self.assertIn('<span class="logo logo-ramp" aria-hidden="true"></span>', text)
+
+    def test_the_logos_that_come_with_the_tool(self):
+        drawings = sorted(logos.OURS.glob("*.svg"))
+        self.assertGreater(len(drawings), 20)
+        for path in drawings:
+            self.assertTrue(logos.find(path.stem), path.name)  # the file is called what the company's key is
+            picture = minidom.parse(str(path)).documentElement
+            self.assertTrue(picture.getAttribute("viewBox"), path.name)
+            self.assertLess(path.stat().st_size, 5000, path.name)
 
 
 class WordsTest(unittest.TestCase):

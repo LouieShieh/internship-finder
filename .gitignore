@@ -3,6 +3,7 @@ config.toml
 *.xlsx
 *.xlsm
 my_*.txt
+my_logos/
 output/
 .cache/
 

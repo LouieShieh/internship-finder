@@ -376,7 +376,7 @@ def main(argv=None):
         text = report.page(chart, postings, checks, datetime.now(), settings.report_rows, bool(memory.runs),
                            settings.copy_row, briefs, settings.language, barred, unread,
                            report.Watched(watched_chart, watched_unread, watched_low, own_sites,
-                                          employers.without_site(settings.watch))
+                                          employers.without_site(settings.watch), settings.watch_logos)
                            if settings.watch else None)
         for path in (out_page, folder / "index.html"):  # the second one always is the latest
             path.write_text(text, encoding="utf-8")

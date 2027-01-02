@@ -243,6 +243,12 @@ abroad = ["China"]   # their roles there as well / 它们在中国的岗位也�
   a time, so the first runs read it bit by bit; after that, only what is new is asked for.
 
   哪家官网没查到，网页上会写明，并用上一次的结果顶上。Microsoft 一次只回答几个请求，所以头几次运行会分段读完，之后每次只问新的。
+- Each role on this chart has its company's logo. They come with the tool for all the companies named here but Ramp,
+  drawn from two [public-domain collections](internship_finder/data/logos/SOURCES.md). For other companies, put a picture
+  named after the company, such as `ramp.png`, into a folder and add `logos = "my_logos"` under `[watch]`. Without one you
+  see the first letter.
+
+  这个榜上每个岗位都带公司的 logo。上面提到的公司除了 Ramp 都自带，图来自两个[放弃版权的图库](internship_finder/data/logos/SOURCES.md)。其他公司可以自己放：把图按公司名命名（比如 `ramp.png`），放进一个文件夹，再在 `[watch]` 下面写 `logos = "my_logos"`。没有图就显示公司名的第一个字母。
 
 ## Output columns / 输出列
 
@@ -610,6 +616,7 @@ python3 -m unittest discover -s tests -v    # offline; about 380 tests / 离线�
 | `careers.py` | Finds a posting on its employer's own Workday site<br>去雇主自己的 Workday 网站找原帖 |
 | `seen.py` | Remember earlier shortlists<br>记住以前的清单 |
 | `report.py`, `words.py`, `data/page.*` | Write the web page; its words in both languages; its style and script<br>生成网页；网页上的中英文；样式和脚本 |
+| `logos.py`, `data/logos` | The logos on the chart of the companies you watch<br>盯住的公司那个榜上的 logo |
 | `daily.py` | Run the program every day on a Mac<br>在 Mac 上每天自动运行 |
 | `h1b.py` | Parse USCIS exports and match company names to employers<br>解析 USCIS 数据，把公司名匹配到雇主 |
 | `config.py`, `cli.py` | Settings (defaults → `config.toml` → flags) and the command line<br>配置（默认值 → `config.toml` → 命令行参数）和命令行入口 |

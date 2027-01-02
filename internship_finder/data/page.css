@@ -105,6 +105,17 @@ li:has(.title button:focus-visible) { outline: 3px solid var(--link); outline-of
 .rest.plain > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 28px; }
 .rest.plain > li::before { left: 28px; }
 .firm .new { color: var(--orange); font-weight: 500; }
+.logo {
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 9px; border-radius: 11px; color: #1d1d1f;
+  font-size: 21px; font-weight: 600; background: #fff center / contain no-repeat content-box;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1);
+}
+.lead .logo { position: absolute; top: 24px; right: 24px; width: 64px; height: 64px; padding: 13px; border-radius: 15px; font-size: 28px; }
+.rank:has(+ .logo) { justify-content: flex-start; gap: 12px; }
+#watched .rest > li { grid-template-columns: 52px 48px minmax(0, 1fr) auto; column-gap: 16px; }
+#watched .rest > li::before { left: 156px; }
+#watched .rest.plain > li { grid-template-columns: 48px minmax(0, 1fr) auto; }
+#watched .rest.plain > li::before { left: 92px; }
 .none { padding: 64px 24px; text-align: center; color: var(--soft); }
 .out { margin: 40px 0 0; padding: 20px 24px; border-radius: 18px; background: var(--card); font-size: 14px; }
 .out summary { cursor: pointer; font-size: 17px; font-weight: 600; }
@@ -179,6 +190,11 @@ dialog.still, dialog.still::backdrop { transition: none; }
   .rest > li::before { left: 68px; right: 16px; }
   .rest.plain > li { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
   .rest.plain > li::before { left: 16px; }
+  .rest .logo { width: 40px; height: 40px; padding: 7px; border-radius: 9px; }
+  #watched .rest > li { grid-template-columns: 30px 40px minmax(0, 1fr) auto; column-gap: 10px; }
+  #watched .rest > li::before { left: 106px; }
+  #watched .rest.plain > li { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  #watched .rest.plain > li::before { left: 66px; }
   .rank { font-size: 20px; }
   .rest .go { flex-direction: column; align-items: stretch; text-align: center; }
   .rest .go .pill { padding: 5px 13px; font-size: 14px; }
