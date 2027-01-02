@@ -265,7 +265,7 @@ def main(argv=None):
         except (OSError, ValueError) as error:
             sys.exit(f"could not read {settings.applied}: {error}")
 
-    links = resolve_short_links([url for _, _, url in applied_rows] + [item.url for item in kept],
+    links = resolve_short_links([url for _, _, url, _ in applied_rows] + [item.url for item in kept],
                                 settings.cache_dir / "url_cache.json")
     finder = careers.Finder(settings.cache_dir / "own_sites.json", today)
     links.update(finder.links)

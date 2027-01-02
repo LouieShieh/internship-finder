@@ -67,7 +67,7 @@ class ReadAppliedTest(unittest.TestCase):
         path = self.dir / "applied.csv"
         path.write_text("Company,Role,Link,Status\nAcme,SWE Intern,https://x.com/job/12345,Applied\n,,,\n",
                         encoding="utf-8")
-        self.assertEqual(read_applied(path), [("Acme", "SWE Intern", "https://x.com/job/12345")])
+        self.assertEqual(read_applied(path), [("Acme", "SWE Intern", "https://x.com/job/12345", "")])
 
     def test_title_beats_position(self):
         rows = [(1, {0: "Position Format", 1: "Company", 2: "Job Title"})]
@@ -77,7 +77,8 @@ class ReadAppliedTest(unittest.TestCase):
         path = self.dir / "tracker.xlsx"
         make_xlsx(path)
         self.assertEqual(read_applied(path, sheet="tracker", first_data_row=5), [
-            ("Acme", "SWE Intern", "https://boards.greenhouse.io/acme/jobs/42"), ("Beta", "Data Intern", "")])
+            ("Acme", "SWE Intern", "https://boards.greenhouse.io/acme/jobs/42", ""),
+            ("Beta", "Data Intern", "", "Data Intern")])
         self.assertEqual(len(read_applied(path, sheet="tracker")), 3)  # includes the example row
         with self.assertRaises(ValueError):
             read_applied(path, sheet="missing")
@@ -128,6 +129,16 @@ class AppliedIndexTest(unittest.TestCase):
         url = "https://boards.greenhouse.io/acme/jobs/43"
         self.assertEqual(index.check("Acme", "Data Science Intern - Summer 2027 (US)", [url]), (2, "similar title", ""))
         self.assertEqual(index.check("Acme", "Data Science Intern - Ads", [url])[1], "")
+
+    def test_a_job_number_in_the_notes(self):
+        index = AppliedIndex([("Acme", "Software Intern (Summer or Winter)", "///", "no. 7000042; sent in May"),
+                              ("Beta", "Data Intern", "///", "JR700001")])
+        at = "https://boards.greenhouse.io/acme/jobs/"
+        self.assertEqual(index.check("Acme", "Software Intern (Summer)", [at + "7000042"])[1], "same posting")
+        self.assertEqual(index.check("Acme", "Platform Intern", [at + "70000421"])[1], "")
+        self.assertEqual(index.check("Gamma", "Platform Intern", [at.replace("acme", "gamma") + "7000042"])[1], "")
+        workday = "https://beta.wd1.myworkdayjobs.com/careers/job/FL/Analytics_JR700001"
+        self.assertEqual(index.check("Beta", "Analytics Intern", [workday])[1], "same posting")
 
     def test_other_role_at_company(self):
         self.assertEqual(self.index.check("Acme", "Backend Engineer Intern", []), (2, "", ""))

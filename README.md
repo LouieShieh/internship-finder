@@ -164,9 +164,10 @@ first_data_row = 7
 # columns = { company = "D", title = "E", url = "F" }
 ```
 
-The file is opened read-only and never modified.
+A row without a link still counts as the same job if the posting's job number (six digits or more) is anywhere in that row,
+for example in your notes. The file is opened read-only and never modified.
 
-文件只会以只读方式打开，永远不会被修改。
+没有链接的行，只要在这一行的任何地方（比如备注里）写了职位编号（六位以上），也能认出是同一个岗位。文件只会以只读方式打开，永远不会被修改。
 
 ## The web page / 网页
 

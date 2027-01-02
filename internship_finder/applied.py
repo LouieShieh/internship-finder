@@ -21,6 +21,7 @@ HEADERS = {
     "title": [re.compile(r"title", re.I), re.compile(r"position|role", re.I)],
     "url": [re.compile(r"url|link", re.I)],
 }
+JOB_NUMBER = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]{1,4}-?)?\d{6,}(?![A-Za-z0-9])")
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
 
@@ -97,7 +98,10 @@ def find_columns(rows, header_row=None, scan=30):
 
 
 def read_applied(path, sheet=None, header_row=None, first_data_row=None, columns=None):
-    """Return [(company, title, url)] for every filled row of your applications file."""
+    """Return [(company, title, url, notes)] for every filled row of your applications file.
+
+    notes is the text of the row's other cells, and only for a row without a link: the job number may be there.
+    """
     path = Path(path).expanduser()
     rows = read_xlsx(path, sheet) if path.suffix.lower() in (".xlsx", ".xlsm") else read_csv(path)
     if columns:
@@ -113,8 +117,10 @@ def read_applied(path, sheet=None, header_row=None, first_data_row=None, columns
             continue
         company, title = cells.get(cols["company"], ""), cells.get(cols["title"], "")
         url = cells.get(cols["url"], "") if cols.get("url") is not None else ""
+        linked = url.lower().startswith("http")
+        notes = "" if linked else " ".join(text for i, text in sorted(cells.items()) if i != cols["company"] and text)
         if company or title:
-            applied.append((company, title, url))
+            applied.append((company, title, url, notes))
     return applied
 
 
@@ -139,9 +145,11 @@ class AppliedIndex:
         self.rows = defaultdict(list)         # company key -> [Applied]
         self.names = {}                       # company key -> the name as you wrote it
         self.postings = set()                 # posting keys of applied links
+        self.numbers = defaultdict(set)       # company key -> job numbers written in rows that have no link
         self.employer_names = defaultdict(set)  # job-site account -> company keys seen under it
-        for company, title, url in rows:
+        for company, title, url, *notes in rows:
             key = company_key(company)
+            self.numbers[key].update(number.lower() for number in JOB_NUMBER.findall(" ".join(notes)))
             posting, employer = posting_keys(links.get(url, url))
             self.rows[key].append(Applied(title, title_tokens(title), posting, employer))
             self.names.setdefault(key, company)
@@ -170,6 +178,9 @@ class AppliedIndex:
         employers = {employer for _, employer in keys if employer}
         previous = self.previous(company, employers)
         if any(posting in self.postings for posting, _ in keys if posting):
+            return len(previous), "same posting", ""
+        noted = {number for key, name in self.names.items() if same_company(company, name) for number in self.numbers[key]}
+        if noted and any(noted & set(JOB_NUMBER.findall(posting)) for posting, _ in keys if posting):
             return len(previous), "same posting", ""
         if any(row.title and not row.employer and title_key(row.title) == title_key(title) for row in previous):
             return len(previous), "similar title", ""
